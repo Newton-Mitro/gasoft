@@ -169,7 +169,7 @@ function toCashFlowClassifications(value: unknown): CashFlowClassification[] {
 function isCashFlowAccountBalance(value: unknown): boolean {
   return isRecord(value) &&
     isPositiveId(value['accountId']) &&
-    typeof value['accountCode'] === 'string' &&
+    typeof value['code'] === 'string' &&
     typeof value['accountName'] === 'string' &&
     typeof value['bankName'] === 'string' &&
     isNumeric(value['openingBalance']) &&

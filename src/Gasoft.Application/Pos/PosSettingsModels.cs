@@ -10,7 +10,13 @@ public sealed record PosSettingsDto(
     long? TaxCodeId,
     long? TaxAccountId,
     long? InventoryAccountId,
-    long? CostOfGoodsSoldAccountId);
+    long? CostOfGoodsSoldAccountId,
+    long? CardSettlementAccountId,
+    long? BankTransferSettlementAccountId,
+    long? MobileWalletSettlementAccountId,
+    long? OtherSettlementAccountId,
+    long? LoyaltyLiabilityAccountId,
+    long? LoyaltyExpenseAccountId);
 
 public sealed record SavePosSettingsRequest(
     long? WarehouseId,
@@ -22,7 +28,13 @@ public sealed record SavePosSettingsRequest(
     long? TaxCodeId,
     long? TaxAccountId,
     long? InventoryAccountId,
-    long? CostOfGoodsSoldAccountId);
+    long? CostOfGoodsSoldAccountId,
+    long? CardSettlementAccountId,
+    long? BankTransferSettlementAccountId,
+    long? MobileWalletSettlementAccountId,
+    long? OtherSettlementAccountId,
+    long? LoyaltyLiabilityAccountId,
+    long? LoyaltyExpenseAccountId);
 
 public sealed class PosSettingsValidationException(IReadOnlyDictionary<string, string[]> errors)
     : Exception("The POS settings request is invalid.")

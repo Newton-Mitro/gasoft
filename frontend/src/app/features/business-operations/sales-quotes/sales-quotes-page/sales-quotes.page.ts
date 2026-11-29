@@ -88,8 +88,8 @@ export class SalesQuotesPageComponent implements OnInit {
         this.changeDetector.markForCheck();
       },
       error: error => {
-        this.supportDataError = '';
-        this.notifications.error(errorMessage(error, 'Could not load sales quote form options.'));
+        this.supportDataError = errorMessage(error, 'Could not load sales quote form options.');
+        this.notifications.error(this.supportDataError);
         this.supportDataLoading = false;
         this.changeDetector.markForCheck();
       },

@@ -53,9 +53,21 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
         await ValidateAccountAsync(
             errors, "settlementAccountId", request.SettlementAccountId, companyId, "Asset", cancellationToken);
         await ValidateAccountAsync(
+            errors, "cardSettlementAccountId", request.CardSettlementAccountId, companyId, "Asset", cancellationToken);
+        await ValidateAccountAsync(
+            errors, "bankTransferSettlementAccountId", request.BankTransferSettlementAccountId, companyId, "Asset", cancellationToken);
+        await ValidateAccountAsync(
+            errors, "mobileWalletSettlementAccountId", request.MobileWalletSettlementAccountId, companyId, "Asset", cancellationToken);
+        await ValidateAccountAsync(
+            errors, "otherSettlementAccountId", request.OtherSettlementAccountId, companyId, "Asset", cancellationToken);
+        await ValidateAccountAsync(
             errors, "inventoryAccountId", request.InventoryAccountId, companyId, "Asset", cancellationToken);
         await ValidateAccountAsync(
             errors, "costOfGoodsSoldAccountId", request.CostOfGoodsSoldAccountId, companyId, "Expense", cancellationToken);
+        await ValidateAccountAsync(
+            errors, "loyaltyLiabilityAccountId", request.LoyaltyLiabilityAccountId, companyId, "Liability", cancellationToken);
+        await ValidateAccountAsync(
+            errors, "loyaltyExpenseAccountId", request.LoyaltyExpenseAccountId, companyId, "Expense", cancellationToken);
 
         if (request.TaxCodeId is not null)
         {
@@ -91,10 +103,16 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
         settings.RevenueAccountId = request.RevenueAccountId!.Value;
         settings.ReceivableAccountId = request.ReceivableAccountId!.Value;
         settings.SettlementAccountId = request.SettlementAccountId!.Value;
+        settings.CardSettlementAccountId = request.CardSettlementAccountId!.Value;
+        settings.BankTransferSettlementAccountId = request.BankTransferSettlementAccountId!.Value;
+        settings.MobileWalletSettlementAccountId = request.MobileWalletSettlementAccountId!.Value;
+        settings.OtherSettlementAccountId = request.OtherSettlementAccountId!.Value;
         settings.TaxCodeId = request.TaxCodeId;
         settings.TaxAccountId = request.TaxAccountId;
         settings.InventoryAccountId = request.InventoryAccountId!.Value;
         settings.CostOfGoodsSoldAccountId = request.CostOfGoodsSoldAccountId!.Value;
+        settings.LoyaltyLiabilityAccountId = request.LoyaltyLiabilityAccountId!.Value;
+        settings.LoyaltyExpenseAccountId = request.LoyaltyExpenseAccountId!.Value;
         await db.SaveChangesAsync(cancellationToken);
         return ToDto(settings);
     }
@@ -145,7 +163,8 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
     }
 
     private static PosSettingsDto EmptySettings() => new(
-        null, null, null, null, null, null, null, null, null, null);
+        null, null, null, null, null, null, null, null, null, null,
+        null, null, null, null, null, null);
 
     private static PosSettingsDto ToDto(PosSettings settings) => new(
         settings.WarehouseId,
@@ -157,5 +176,11 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
         settings.TaxCodeId,
         settings.TaxAccountId,
         settings.InventoryAccountId,
-        settings.CostOfGoodsSoldAccountId);
+        settings.CostOfGoodsSoldAccountId,
+        settings.CardSettlementAccountId,
+        settings.BankTransferSettlementAccountId,
+        settings.MobileWalletSettlementAccountId,
+        settings.OtherSettlementAccountId,
+        settings.LoyaltyLiabilityAccountId,
+        settings.LoyaltyExpenseAccountId);
 }

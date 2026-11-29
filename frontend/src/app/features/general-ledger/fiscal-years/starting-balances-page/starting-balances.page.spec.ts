@@ -64,6 +64,16 @@ describe('StartingBalancesPageComponent', () => {
     expect(notifications.success).toHaveBeenCalled();
   });
 
+  it('preselects every existing balance-sheet account from the opening-balance options', () => {
+    const { page } = createPage(firstYear, [firstYear]);
+
+    page.ngOnInit();
+
+    expect(page.lines).toEqual([
+      { accountId: 10, debit: null, credit: null },
+    ]);
+  });
+
   it('rejects starting balances for a fiscal year with a predecessor', () => {
     const previousYear: FiscalYear = {
       id: 1,

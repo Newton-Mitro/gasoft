@@ -246,6 +246,33 @@ public sealed record PosSaleLineRequest(
     decimal Quantity,
     decimal UnitPrice);
 
+public sealed record PosPaymentTenderRequest(
+    string Method,
+    decimal Amount,
+    long SettlementAccountId);
+
+public sealed record PosSaleQuoteRequest(
+    long PartyId,
+    DateOnly SaleDate,
+    string CurrencyCode,
+    decimal ExchangeRate,
+    IReadOnlyList<PosSaleLineRequest> Lines,
+    string DiscountType,
+    decimal DiscountValue,
+    long PointsToRedeem);
+
+public sealed record PosSaleQuoteDto(
+    decimal Subtotal,
+    decimal DiscountAmount,
+    decimal NetTotal,
+    decimal TaxTotal,
+    decimal GrandTotal,
+    long AvailablePoints,
+    long PointsRedeemed,
+    decimal PointsRedemptionAmount,
+    decimal AmountDue,
+    long PointsEarned);
+
 public sealed record CheckoutPosSaleRequest(
     long PartyId,
     string InvoiceNumber,
@@ -261,9 +288,23 @@ public sealed record CheckoutPosSaleRequest(
     IReadOnlyList<TaxAccountMapping> TaxAccounts,
     long SettlementAccountId,
     long InventoryAccountId,
-    long CostOfGoodsSoldAccountId);
+    long CostOfGoodsSoldAccountId,
+    string DiscountType = "None",
+    decimal DiscountValue = 0,
+    long PointsToRedeem = 0,
+    long LoyaltyLiabilityAccountId = 0,
+    long LoyaltyExpenseAccountId = 0,
+    IReadOnlyList<PosPaymentTenderRequest>? Tenders = null);
 
-public sealed record PosSaleDto(InvoiceDto Invoice, PaymentDto Payment);
+public sealed record PosSaleDto(
+    InvoiceDto Invoice,
+    PaymentDto Payment,
+    IReadOnlyList<PaymentDto> Payments,
+    decimal DiscountAmount,
+    long PointsRedeemed,
+    decimal PointsRedemptionAmount,
+    long PointsEarned,
+    long PointsBalance);
 
 public sealed record PaymentDto(
     long Id,
@@ -277,7 +318,8 @@ public sealed record PaymentDto(
     decimal ExchangeRate,
     decimal Amount,
     decimal AllocatedAmount,
-    string Status);
+    string Status,
+    string? PaymentMethod = null);
 
 public sealed class BillingValidationException(IReadOnlyDictionary<string, string[]> errors)
     : Exception("The billing request is invalid.")

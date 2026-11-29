@@ -49,6 +49,7 @@ public sealed class AppDbContext(
     public DbSet<CostCenter> CostCenters => Set<CostCenter>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
+    public DbSet<LoyaltyPointTransaction> LoyaltyPointTransactions => Set<LoyaltyPointTransaction>();
     public DbSet<SalesInvoiceLine> SalesInvoiceLines => Set<SalesInvoiceLine>();
     public DbSet<SalesQuote> SalesQuotes => Set<SalesQuote>();
     public DbSet<SalesQuoteLine> SalesQuoteLines => Set<SalesQuoteLine>();
@@ -330,6 +331,34 @@ public sealed class AppDbContext(
                 .HasForeignKey(x => new { x.TenantId, x.CompanyId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id })
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
+        });
+
+        builder.Entity<LoyaltyPointTransaction>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.CompanyId, x.SalesInvoiceId, x.Type }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.CompanyId, x.PartyId });
+            entity.Property(x => x.Type).HasMaxLength(12).IsRequired();
+            entity.Property(x => x.CurrencyAmount).HasPrecision(20, 6);
+            entity.HasOne<Company>()
+                .WithMany()
+                .HasForeignKey(x => new { x.TenantId, x.CompanyId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Party>()
+                .WithMany()
+                .HasForeignKey(x => new { x.TenantId, x.PartyId })
+                .HasPrincipalKey(x => new { x.TenantId, Id = x.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<SalesInvoice>()
+                .WithMany()
+                .HasForeignKey(x => new { x.TenantId, x.CompanyId, x.SalesInvoiceId })
+                .HasPrincipalKey(x => new { x.TenantId, x.CompanyId, x.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_LoyaltyPointTransactions_Values",
+                "\"Points\" > 0 AND \"CurrencyAmount\" > 0 AND \"Type\" IN ('Earn', 'Redeem')"));
             entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
         });
 
@@ -1383,6 +1412,7 @@ public sealed class AppDbContext(
             entity.HasIndex(x => new { x.TenantId, x.CompanyId, x.PaymentNumber }).IsUnique();
             entity.Property(x => x.PaymentNumber).HasMaxLength(40).IsRequired();
             entity.Property(x => x.Direction).HasMaxLength(10).IsRequired();
+            entity.Property(x => x.PaymentMethod).HasMaxLength(30);
             entity.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsRequired();
             entity.Property(x => x.ExchangeRate).HasPrecision(20, 10);
             entity.Property(x => x.Amount).HasPrecision(20, 6);

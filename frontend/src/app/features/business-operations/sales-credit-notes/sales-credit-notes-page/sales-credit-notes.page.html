@@ -32,7 +32,13 @@
       <label><span>Credit note date</span><app-input name="creditNoteDate" type="date" [(ngModel)]="creditNoteDate" /></label>
       <label class="reason-field"><span>Reason</span><app-input name="reason" maxlength="500" [(ngModel)]="reason" placeholder="Returned items, pricing adjustment…" /></label>
     </div>
-    @if (selectedInvoiceId) {
+    @if (invoiceLinesLoading) {
+      <div class="loading-card"><span class="spinner"></span> Loading invoice lines…</div>
+    }
+    @if (invoiceLinesError) {
+      <div class="alert error" role="alert">{{ invoiceLinesError }}</div>
+    }
+    @if (selectedInvoiceId && !invoiceLinesLoading && !invoiceLinesError && lines.length) {
       <div class="table-scroll"><table>
         <thead><tr><th>Invoice line</th><th>Original quantity</th><th>Credit quantity</th><th>Unit price</th></tr></thead>
         <tbody>
@@ -48,7 +54,7 @@
       </table></div>
     }
     <div class="form-actions">
-      <button class="button primary" type="button" [disabled]="saving" (click)="create()">{{ saving ? 'Saving…' : 'Save draft credit note' }}</button>
+      <button class="button primary" type="button" [disabled]="saving || invoiceLinesLoading || !!invoiceLinesError" (click)="create()">{{ saving ? 'Saving…' : 'Save draft credit note' }}</button>
       <button class="button secondary" type="button" [disabled]="saving" (click)="cancel()">Cancel</button>
     </div>
   </section>
@@ -122,12 +128,12 @@
 @if (!loading && !creating && !postingNote && !refundingNote) {
   <section class="table-panel panel">
     <div class="table-header"><div><h2>Credit notes</h2><span>{{ totalCount }} {{ totalCount === 1 ? 'record' : 'records' }}</span></div></div>
-    @if (!notes.length) {
+    @if (!notes.length && !error) {
       <div class="empty-state"><span class="empty-icon"><i class="fa-solid fa-file-circle-minus" aria-hidden="true"></i></span><h3>No credit notes yet</h3>
         <p>Credit an existing posted invoice to record a customer return or adjustment.</p>
         @if (creditableInvoices.length) { <button class="button secondary" type="button" (click)="beginCreate()">Create first credit note</button> }
       </div>
-    } @else {
+    } @else if (notes.length) {
       <div class="table-scroll"><table>
         <thead><tr><th>Credit note</th><th>Invoice</th><th>Date</th><th>Reason</th><th>Currency</th><th>Total</th><th>Refunded</th><th>Refundable</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>@for (note of notes; track note.id) {

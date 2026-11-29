@@ -23,6 +23,42 @@ export interface PosSalePayload {
   settlementAccountId: number;
   inventoryAccountId: number;
   costOfGoodsSoldAccountId: number;
+  loyaltyLiabilityAccountId: number;
+  loyaltyExpenseAccountId: number;
+  discountType: 'None' | 'Percentage' | 'Fixed';
+  discountValue: number;
+  pointsToRedeem: number;
+  tenders: PosPaymentTender[];
+}
+
+export interface PosPaymentTender {
+  method: 'Cash' | 'Card' | 'Bank transfer' | 'Mobile wallet' | 'Other';
+  amount: number;
+  settlementAccountId: number;
+}
+
+export interface PosSaleQuotePayload {
+  partyId: number;
+  saleDate: string;
+  currencyCode: string;
+  exchangeRate: number;
+  lines: PosSaleLinePayload[];
+  discountType: 'None' | 'Percentage' | 'Fixed';
+  discountValue: number;
+  pointsToRedeem: number;
+}
+
+export interface PosSaleQuote {
+  subtotal: number | string;
+  discountAmount: number | string;
+  netTotal: number | string;
+  taxTotal: number | string;
+  grandTotal: number | string;
+  availablePoints: number;
+  pointsRedeemed: number;
+  pointsRedemptionAmount: number | string;
+  amountDue: number | string;
+  pointsEarned: number;
 }
 
 export interface PosSettings {
@@ -36,6 +72,12 @@ export interface PosSettings {
   taxAccountId: number | null;
   inventoryAccountId: number | null;
   costOfGoodsSoldAccountId: number | null;
+  cardSettlementAccountId: number | null;
+  bankTransferSettlementAccountId: number | null;
+  mobileWalletSettlementAccountId: number | null;
+  otherSettlementAccountId: number | null;
+  loyaltyLiabilityAccountId: number | null;
+  loyaltyExpenseAccountId: number | null;
 }
 
 export interface PosSaleResult {
@@ -50,6 +92,18 @@ export interface PosSaleResult {
       grossAmount: number | string;
     }>;
   };
+  payments: Array<{
+    id: number;
+    paymentNumber: string;
+    paymentMethod: string | null;
+    amount: number | string;
+    status: string;
+  }>;
+  discountAmount: number | string;
+  pointsRedeemed: number;
+  pointsRedemptionAmount: number | string;
+  pointsEarned: number;
+  pointsBalance: number;
   payment: {
     id: number;
     paymentNumber: string;

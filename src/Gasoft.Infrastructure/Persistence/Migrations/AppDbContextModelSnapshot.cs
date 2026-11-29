@@ -1886,6 +1886,56 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gasoft.Domain.Entities.LoyaltyPointTransaction", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("CurrencyAmount")
+                        .HasPrecision(20, 6)
+                        .HasColumnType("numeric(20,6)");
+
+                    b.Property<long>("PartyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Points")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SalesInvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("TransactionDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "PartyId");
+
+                    b.HasIndex("TenantId", "CompanyId", "PartyId");
+
+                    b.HasIndex("TenantId", "CompanyId", "SalesInvoiceId", "Type")
+                        .IsUnique();
+
+                    b.ToTable("LoyaltyPointTransactions", t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyPointTransactions_Values", "\"Points\" > 0 AND \"CurrencyAmount\" > 0 AND \"Type\" IN ('Earn', 'Redeem')");
+                        });
+                });
+
             modelBuilder.Entity("Gasoft.Domain.Entities.NotificationEmailOutbox", b =>
                 {
                     b.Property<long>("Id")
@@ -2129,6 +2179,10 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("PaymentDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<string>("PaymentNumber")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -2219,6 +2273,12 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.Property<long>("AccountingPeriodId")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("BankTransferSettlementAccountId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("CardSettlementAccountId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
 
@@ -2229,6 +2289,18 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.Property<long>("JournalId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("LoyaltyExpenseAccountId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("LoyaltyLiabilityAccountId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("MobileWalletSettlementAccountId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("OtherSettlementAccountId")
                         .HasColumnType("bigint");
 
                     b.Property<long>("ReceivableAccountId")
@@ -5808,6 +5880,30 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "CompanyId", "JournalEntryId")
                         .HasPrincipalKey("TenantId", "CompanyId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gasoft.Domain.Entities.LoyaltyPointTransaction", b =>
+                {
+                    b.HasOne("Gasoft.Domain.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CompanyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Gasoft.Domain.Entities.Party", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Gasoft.Domain.Entities.SalesInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CompanyId", "SalesInvoiceId")
+                        .HasPrincipalKey("TenantId", "CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

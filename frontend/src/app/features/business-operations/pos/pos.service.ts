@@ -1,7 +1,13 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
-import { PosSalePayload, PosSaleResult, PosSettings } from './pos.model';
+import {
+  PosSalePayload,
+  PosSaleQuote,
+  PosSaleQuotePayload,
+  PosSaleResult,
+  PosSettings,
+} from './pos.model';
 
 @Injectable({ providedIn: 'root' })
 export class PosService {
@@ -17,5 +23,9 @@ export class PosService {
 
   checkout(payload: PosSalePayload): Observable<PosSaleResult> {
     return this.api.post<PosSaleResult>('pos/checkout', payload, true);
+  }
+
+  quote(payload: PosSaleQuotePayload): Observable<PosSaleQuote> {
+    return this.api.post<PosSaleQuote>('pos/quote', payload, true);
   }
 }

@@ -543,7 +543,8 @@ public sealed partial class BillingService
     private static PaymentDto ToDto(Payment payment) =>
         new(payment.Id, payment.CompanyId, payment.PartyId, payment.JournalEntryId,
             payment.PaymentNumber, payment.Direction, payment.PaymentDate, payment.CurrencyCode,
-            payment.ExchangeRate, payment.Amount, payment.AllocatedAmount, payment.Status);
+            payment.ExchangeRate, payment.Amount, payment.AllocatedAmount, payment.Status,
+            payment.PaymentMethod);
 
     private sealed record CalculatedLine(
         long AccountId,

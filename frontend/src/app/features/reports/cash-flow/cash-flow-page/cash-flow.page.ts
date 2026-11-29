@@ -28,6 +28,7 @@ export class CashFlowPageComponent implements OnInit {
   report: CashFlowReport | null = null;
   classifications: CashFlowClassification[] = [];
   method: 'direct' | 'indirect' = 'direct';
+  activeView: 'overview' | 'statement' | 'cash-accounts' | 'classifications' = 'overview';
   loading = false;
   classificationsLoading = false;
   error = '';
@@ -52,6 +53,13 @@ export class CashFlowPageComponent implements OnInit {
       currency: this.report?.currencyCode ?? 'USD',
       maximumFractionDigits: 2,
     }).format(amount);
+  }
+
+  get selectedNetCashIncrease(): number {
+    if (!this.report) return 0;
+    return this.method === 'direct'
+      ? this.report.direct.netCashIncrease
+      : this.report.indirect.netCashIncrease;
   }
 
   get cashFlowVisuals(): CashFlowVisual[] {

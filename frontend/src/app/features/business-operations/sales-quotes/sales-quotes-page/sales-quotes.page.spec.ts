@@ -102,4 +102,34 @@ describe('SalesQuotesPageComponent validation', () => {
       'Due date must be on or after the invoice date.',
     ]);
   });
+
+  it('keeps quote actions unavailable when required form options fail to load', () => {
+    const notifications = { success: vi.fn(), error: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        FormValidationService,
+        { provide: NotificationService, useValue: notifications },
+      ],
+    });
+    const page = TestBed.runInInjectionContext(() => new SalesQuotesPageComponent(
+      {
+        getPage: vi.fn(() => of({ items: [], page: 1, pageSize: 25, totalCount: 0, totalPages: 0 })),
+      } as unknown as SalesQuotesService,
+      { getOptions: vi.fn(() => of([])) } as unknown as OptionDataService,
+      {
+        get: vi.fn(() => throwError(() => new HttpErrorResponse({
+          status: 503,
+          error: { detail: 'Customer options are unavailable.' },
+        }))),
+      } as unknown as ApiService,
+      { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
+    ));
+
+    page.ngOnInit();
+    page.beginCreate();
+
+    expect(page.supportDataError).toBe('Customer options are unavailable.');
+    expect(page.editing).toBe(false);
+    expect(notifications.error).toHaveBeenCalledWith('Customer options are unavailable.');
+  });
 });

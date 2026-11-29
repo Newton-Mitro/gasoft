@@ -1,6 +1,6 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin, timeout } from 'rxjs';
+import { Subscription, forkJoin, timeout } from 'rxjs';
 import { SalesInvoice } from '../../sales-invoices/sales-invoice.model';
 import { SalesInvoiceService } from '../../sales-invoices/sales-invoice.service';
 import { Choice } from '../../../../shared/models/shared.models';
@@ -31,7 +31,7 @@ interface CreditLineInput {
   templateUrl: './sales-credit-notes.page.html',
   styleUrls: ['../../../../shared/styles/feature-page.css', './sales-credit-notes.page.css'],
 })
-export class SalesCreditNotesPageComponent implements OnInit {
+export class SalesCreditNotesPageComponent implements OnInit, OnDestroy {
   readonly notifications = inject(NotificationService);
   notes: SalesCreditNote[] = [];
   totalCount = 0;
@@ -46,6 +46,8 @@ export class SalesCreditNotesPageComponent implements OnInit {
   loading = true;
   supportDataLoading = true;
   supportDataError = '';
+  invoiceLinesLoading = false;
+  invoiceLinesError = '';
   saving = false;
   creating = false;
   error = '';
@@ -67,6 +69,7 @@ export class SalesCreditNotesPageComponent implements OnInit {
   refundJournalId: number | null = null;
   refundPeriodId: number | null = null;
   cashAccountId: number | null = null;
+  private invoiceLinesSubscription?: Subscription;
 
   constructor(
     private readonly service: SalesCreditNotesService,
@@ -95,12 +98,17 @@ export class SalesCreditNotesPageComponent implements OnInit {
         this.changeDetector.markForCheck();
       },
       error: error => {
-        this.supportDataError = '';
-        this.notifications.error(errorMessage(error, 'Could not load credit note form options.'));
+        this.supportDataError = errorMessage(error, 'Could not load credit note form options.') ||
+          'Could not load credit note form options.';
+        this.notifications.error(this.supportDataError);
         this.supportDataLoading = false;
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  ngOnDestroy(): void {
+    this.invoiceLinesSubscription?.unsubscribe();
   }
 
   get creditableInvoices(): SalesInvoice[] {
@@ -126,6 +134,9 @@ export class SalesCreditNotesPageComponent implements OnInit {
 
   beginCreate(): void {
     if (this.supportDataLoading || this.supportDataError) return;
+    this.invoiceLinesSubscription?.unsubscribe();
+    this.invoiceLinesLoading = false;
+    this.invoiceLinesError = '';
     this.creating = true;
     this.postingNote = null;
     this.selectedInvoiceId = null;
@@ -137,19 +148,51 @@ export class SalesCreditNotesPageComponent implements OnInit {
   }
 
   selectInvoice(invoiceId: number | null): void {
+    this.invoiceLinesSubscription?.unsubscribe();
     this.selectedInvoiceId = invoiceId;
-    const invoice = this.invoices.find(item => item.id === invoiceId);
-    this.lines = (invoice?.lines ?? []).map(line => ({
-      invoiceLineId: line.id,
-      description: line.description,
-      originalQuantity: Number(line.quantity),
-      quantity: 0,
-    }));
+    this.lines = [];
+    this.invoiceLinesError = '';
+    this.invoiceLinesLoading = invoiceId !== null;
+    if (invoiceId === null) return;
+
+    this.invoiceLinesSubscription = this.invoicesService.getById(invoiceId).subscribe({
+      next: invoice => {
+        if (this.selectedInvoiceId !== invoiceId) return;
+        this.invoiceLinesLoading = false;
+        if (invoice.status !== 'Posted' || Number(invoice.creditedTotal) >= Number(invoice.grandTotal)) {
+          this.invoiceLinesError = 'This invoice is no longer available for a credit note.';
+        } else if (!invoice.lines?.length) {
+          this.invoiceLinesError = 'The selected invoice has no line details to credit.';
+        } else {
+          this.invoices = this.invoices.map(item => item.id === invoiceId ? invoice : item);
+          this.lines = invoice.lines.map(line => ({
+            invoiceLineId: line.id,
+            description: line.description,
+            originalQuantity: Number(line.quantity),
+            quantity: 0,
+          }));
+        }
+        if (this.invoiceLinesError) this.notifications.error(this.invoiceLinesError);
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        if (this.selectedInvoiceId !== invoiceId) return;
+        this.invoiceLinesLoading = false;
+        this.invoiceLinesError = errorMessage(error, 'Could not load invoice lines for this credit note.');
+        this.notifications.error(this.invoiceLinesError);
+        this.changeDetector.markForCheck();
+      },
+    });
   }
 
   create(): void {
+    if (this.invoiceLinesLoading || this.invoiceLinesError) return;
     const selected = this.lines.filter(line => Number(line.quantity) > 0);
-    if (!this.selectedInvoiceId || !this.creditNoteNumber.trim() || !this.creditNoteDate ||
+    if (!isDateOnly(this.creditNoteDate)) {
+      this.error = 'Enter a valid credit note date.';
+      return;
+    }
+    if (!this.selectedInvoiceId || !this.creditNoteNumber.trim() ||
       !this.reason.trim() || !selected.length ||
       selected.some(line => !Number.isFinite(Number(line.quantity)) ||
         Number(line.quantity) > line.originalQuantity)) {
@@ -175,8 +218,9 @@ export class SalesCreditNotesPageComponent implements OnInit {
         this.refresh();
       },
       error: error => {
-        this.error = '';
-        this.notifications.error(errorMessage(error, 'Could not create this credit note.'));
+        this.error = errorMessage(error, 'Could not create this credit note.') ||
+          'Please review the credit note details and try again.';
+        this.notifications.error(this.error);
         this.saving = false;
         this.changeDetector.markForCheck();
       },
@@ -226,8 +270,9 @@ export class SalesCreditNotesPageComponent implements OnInit {
         this.refresh();
       },
       error: error => {
-        this.error = '';
-        this.notifications.error(errorMessage(error, 'Could not post this credit note.'));
+        this.error = errorMessage(error, 'Could not post this credit note.') ||
+          'Please review the posting details and try again.';
+        this.notifications.error(this.error);
         this.saving = false;
         this.changeDetector.markForCheck();
       },
@@ -260,10 +305,10 @@ export class SalesCreditNotesPageComponent implements OnInit {
       accountingPeriodId: Number(this.refundPeriodId),
       cashAccountId: Number(this.cashAccountId),
     };
-    if (!payload.refundNumber || !payload.refundDate || !Number.isFinite(payload.amount) ||
+    if (!payload.refundNumber || !isDateOnly(payload.refundDate) || !Number.isFinite(payload.amount) ||
       payload.amount <= 0 || payload.amount > Number(note.refundableAmount) ||
       ![payload.journalId, payload.accountingPeriodId, payload.cashAccountId].every(isPositiveId)) {
-      this.error = 'Enter a refund number, date, valid amount within the remaining balance, journal, period, and cash account.';
+      this.error = 'Enter a refund number, valid date, amount within the remaining balance, journal, period, and cash account.';
       return;
     }
     this.saving = true;
@@ -276,8 +321,9 @@ export class SalesCreditNotesPageComponent implements OnInit {
         this.refresh();
       },
       error: error => {
-        this.error = '';
-        this.notifications.error(errorMessage(error, 'Could not post this customer refund.'));
+        this.error = errorMessage(error, 'Could not post this customer refund.') ||
+          'Please review the refund details and try again.';
+        this.notifications.error(this.error);
         this.saving = false;
         this.changeDetector.markForCheck();
       },
@@ -285,6 +331,8 @@ export class SalesCreditNotesPageComponent implements OnInit {
   }
 
   cancel(): void {
+    this.invoiceLinesSubscription?.unsubscribe();
+    this.invoiceLinesLoading = false;
     this.creating = false;
     this.postingNote = null;
     this.refundingNote = null;
@@ -303,8 +351,9 @@ export class SalesCreditNotesPageComponent implements OnInit {
         this.changeDetector.markForCheck();
       },
       error: error => {
-        this.error = '';
-        this.notifications.error(errorMessage(error, 'The operation succeeded, but credit notes could not be refreshed.'));
+        this.error = errorMessage(error, 'The operation succeeded, but credit notes could not be refreshed.') ||
+          'The operation succeeded, but credit notes could not be refreshed.';
+        this.notifications.error(this.error);
         this.changeDetector.markForCheck();
       },
     });
@@ -318,6 +367,7 @@ export class SalesCreditNotesPageComponent implements OnInit {
 
   private loadNotes(): void {
     this.loading = true;
+    this.error = '';
     this.service.getPage(this.page, this.pageSize).pipe(timeout({ first: 15000 })).subscribe({
       next: result => {
         this.notes = result.items;
@@ -329,8 +379,11 @@ export class SalesCreditNotesPageComponent implements OnInit {
         this.changeDetector.markForCheck();
       },
       error: error => {
-        this.error = '';
-        this.notifications.error(errorMessage(error, 'Could not load sales credit notes.'));
+        this.error = errorMessage(error, 'Could not load sales credit notes.');
+        this.notes = [];
+        this.totalCount = 0;
+        this.totalPages = 0;
+        this.notifications.error(this.error);
         this.loading = false;
         this.changeDetector.markForCheck();
       },
@@ -340,4 +393,10 @@ export class SalesCreditNotesPageComponent implements OnInit {
 
 function isPositiveId(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
+}
+
+function isDateOnly(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 }

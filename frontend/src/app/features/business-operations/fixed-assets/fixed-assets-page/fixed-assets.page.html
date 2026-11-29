@@ -13,47 +13,75 @@
 @if (loading) { <div class="loading-card"><span class="spinner"></span> Loading fixed assets…</div> }
 
 @if (!loading && creating) {
-  <section class="asset-form panel">
-    <div class="section-heading"><div><h2>Acquire fixed asset</h2><p>Acquisition posts a balanced journal entry in the company’s functional currency.</p></div></div>
-    <div class="asset-fields">
-      <label><span>Asset number</span><app-input name="assetNumber" maxlength="40" [(ngModel)]="assetNumber" /></label>
-      <label><span>Asset name</span><app-input name="name" maxlength="160" [(ngModel)]="name" /></label>
-      <label><span>Acquisition date</span><app-input name="acquisitionDate" type="date" [(ngModel)]="acquisitionDate" /></label>
-      <label><span>In-service date</span><app-input name="inServiceDate" type="date" [(ngModel)]="inServiceDate" /></label>
-      <label><span>Acquisition cost ({{ currencyCode }})</span><app-input name="acquisitionCost" type="number" min="0.01" step="0.01" [(ngModel)]="acquisitionCost" /></label>
-      <label><span>Residual value ({{ currencyCode }})</span><app-input name="residualValue" type="number" min="0" step="0.01" [(ngModel)]="residualValue" /></label>
-      <label><span>Useful life (months)</span><app-input name="usefulLifeMonths" type="number" min="1" max="1200" step="1" [(ngModel)]="usefulLifeMonths" /></label>
-      <label><span>Acquisition period</span><select appSearchableSelect name="acquisitionPeriod" [(ngModel)]="acquisitionPeriodId">
-        <option [ngValue]="null" disabled>Select period</option>
-        @for (period of openPeriods; track period.id) { <option [ngValue]="period.id">{{ period.startsOn }} – {{ period.endsOn }}</option> }
-      </select></label>
-      <label><span>Journal</span><select appSearchableSelect name="acquisitionJournal" [(ngModel)]="acquisitionJournalId">
-        <option [ngValue]="null" disabled>Select journal</option>
-        @for (journal of journals; track journal.id) { <option [ngValue]="journal.id">{{ journal.code }} · {{ journal.name }}</option> }
-      </select></label>
-      <label><span>Fixed asset account</span><select appSearchableSelect name="assetAccount" [(ngModel)]="assetAccountId">
-        <option [ngValue]="null" disabled>Select account</option>
-        @for (account of assetAccounts; track account.accountId) { <option [ngValue]="account.accountId">{{ account.code }} · {{ account.name }}</option> }
-      </select></label>
-      <label><span>Accumulated depreciation account</span><select appSearchableSelect name="accumulatedAccount" [(ngModel)]="accumulatedDepreciationAccountId">
-        <option [ngValue]="null" disabled>Select account</option>
-        @for (account of assetAccounts; track account.accountId) { <option [ngValue]="account.accountId">{{ account.code }} · {{ account.name }}</option> }
-      </select></label>
-      <label><span>Depreciation expense account</span><select appSearchableSelect name="depreciationExpenseAccount" [(ngModel)]="depreciationExpenseAccountId">
-        <option [ngValue]="null" disabled>Select account</option>
-        @for (account of expenseAccounts; track account.accountId) { <option [ngValue]="account.accountId">{{ account.code }} · {{ account.name }}</option> }
-      </select></label>
-      <label><span>Acquisition credit account</span><select appSearchableSelect name="creditAccount" [(ngModel)]="acquisitionCreditAccountId">
-        <option [ngValue]="null" disabled>Select cash, bank, or payable account</option>
-        @for (account of fundingAccounts; track account.accountId) { <option [ngValue]="account.accountId">{{ account.code }} · {{ account.name }} ({{ account.accountType }})</option> }
-      </select></label>
-      <label class="description-field"><span>Description</span><app-input name="description" maxlength="500" [(ngModel)]="description" /></label>
-    </div>
-    <div class="form-actions">
-      <button class="button primary" type="button" [disabled]="saving" (click)="create()">{{ saving ? 'Posting…' : 'Post acquisition' }}</button>
-      <button class="button secondary" type="button" [disabled]="saving" (click)="cancel()">Cancel</button>
-    </div>
-  </section>
+  <div class="asset-acquisition-layout has-preview">
+    <section class="asset-form asset-create-panel panel">
+      <header class="asset-create-heading">
+        <div>
+          <p class="eyebrow">ASSET REGISTER</p>
+          <h2>Acquire fixed asset</h2>
+        </div>
+        <div class="asset-create-heading-side">
+          <span class="asset-create-mode">NEW ASSET</span>
+          <span class="asset-create-mark" aria-hidden="true"><i class="fa-solid fa-plus"></i></span>
+        </div>
+      </header>
+      <form class="asset-create-form" novalidate (ngSubmit)="create()">
+        <div class="asset-section-caption">
+          <div><strong>Asset details</strong><small>Enter the acquisition and depreciation information. Required fields are marked with an asterisk.</small></div>
+          <small class="required-note"><span aria-hidden="true">*</span> Required</small>
+        </div>
+        <div class="asset-fields">
+          <label><span>Asset number <span class="required-marker" aria-hidden="true">*</span></span><app-input name="assetNumber" required maxlength="40" [(ngModel)]="assetNumber" /></label>
+          <label><span>Asset name <span class="required-marker" aria-hidden="true">*</span></span><app-input name="name" required maxlength="160" [(ngModel)]="name" /></label>
+          <label><span>Acquisition date <span class="required-marker" aria-hidden="true">*</span></span><app-input name="acquisitionDate" type="date" required [(ngModel)]="acquisitionDate" /></label>
+          <label><span>In-service date <span class="required-marker" aria-hidden="true">*</span></span><app-input name="inServiceDate" type="date" required [(ngModel)]="inServiceDate" /></label>
+          <label><span>Acquisition cost ({{ currencyCode }}) <span class="required-marker" aria-hidden="true">*</span></span><app-input name="acquisitionCost" type="number" min="0.01" step="0.01" required [(ngModel)]="acquisitionCost" /></label>
+          <label><span>Residual value ({{ currencyCode }}) <span class="required-marker" aria-hidden="true">*</span></span><app-input name="residualValue" type="number" min="0" step="0.01" required [(ngModel)]="residualValue" /></label>
+          <label><span>Useful life (months) <span class="required-marker" aria-hidden="true">*</span></span><app-input name="usefulLifeMonths" type="number" min="1" max="1200" step="1" required [(ngModel)]="usefulLifeMonths" /></label>
+          <label><span>Acquisition period <span class="required-marker" aria-hidden="true">*</span></span><select appSearchableSelect name="accountingPeriodId" required [(ngModel)]="acquisitionPeriodId">
+            <option [ngValue]="null" disabled>Select period</option>
+            @for (period of openPeriods; track period.id) { <option [ngValue]="period.id">{{ period.startsOn }} – {{ period.endsOn }}</option> }
+          </select></label>
+          <label><span>Journal <span class="required-marker" aria-hidden="true">*</span></span><select appSearchableSelect name="journalId" required [(ngModel)]="acquisitionJournalId">
+            <option [ngValue]="null" disabled>Select journal</option>
+            @for (journal of journals; track journal.id) { <option [ngValue]="journal.id">{{ journal.code }} · {{ journal.name }}</option> }
+          </select></label>
+          <label><span>Fixed asset account <span class="required-marker" aria-hidden="true">*</span></span><select appSearchableSelect name="assetAccountId" required [(ngModel)]="assetAccountId">
+            <option [ngValue]="null" disabled>Select account</option>
+            @for (account of assetAccounts; track account.accountId) { <option [ngValue]="account.accountId">{{ account.code }} · {{ account.name }}</option> }
+          </select></label>
+          <label><span>Accumulated depreciation account <span class="required-marker" aria-hidden="true">*</span></span><select appSearchableSelect name="accumulatedDepreciationAccountId" required [(ngModel)]="accumulatedDepreciationAccountId">
+            <option [ngValue]="null" disabled>Select account</option>
+            @for (account of assetAccounts; track account.accountId) { <option [ngValue]="account.accountId">{{ account.code }} · {{ account.name }}</option> }
+          </select></label>
+          <label><span>Depreciation expense account <span class="required-marker" aria-hidden="true">*</span></span><select appSearchableSelect name="depreciationExpenseAccountId" required [(ngModel)]="depreciationExpenseAccountId">
+            <option [ngValue]="null" disabled>Select account</option>
+            @for (account of expenseAccounts; track account.accountId) { <option [ngValue]="account.accountId">{{ account.code }} · {{ account.name }}</option> }
+          </select></label>
+          <label><span>Acquisition credit account <span class="required-marker" aria-hidden="true">*</span></span><select appSearchableSelect name="creditAccountId" required [(ngModel)]="acquisitionCreditAccountId">
+            <option [ngValue]="null" disabled>Select cash, bank, or payable account</option>
+            @for (account of fundingAccounts; track account.accountId) { <option [ngValue]="account.accountId">{{ account.code }} · {{ account.name }} ({{ account.accountType }})</option> }
+          </select></label>
+          <label class="description-field"><span>Description</span><app-input name="description" maxlength="500" [(ngModel)]="description" /></label>
+        </div>
+        <footer class="asset-create-actions">
+          <p>Acquisition will post a balanced entry in {{ currencyCode }}.</p>
+          <div>
+            <button class="button secondary" type="button" [disabled]="saving" (click)="cancel()">Cancel</button>
+            <button class="button primary" [disabled]="saving">{{ saving ? 'Posting…' : 'Post acquisition' }}</button>
+          </div>
+        </footer>
+      </form>
+    </section>
+    @if (showAssetPreview) {
+      <app-record-preview
+        pageKey="fixed-assets"
+        formMode="create"
+        [fields]="assetPreviewFields"
+        [form]="assetPreviewForm"
+      />
+    }
+  </div>
 }
 
 @if (!loading && depreciatingAsset) {
@@ -61,13 +89,13 @@
     <div class="section-heading"><div><h2>Depreciate {{ depreciatingAsset.assetNumber }} · {{ depreciatingAsset.name }}</h2>
       <p>Straight-line depreciation is calculated by service days, capped at residual value, and posted for each due open accounting period through the selection.</p></div></div>
     <div class="asset-fields">
-      <label><span>Depreciate through period</span><select appSearchableSelect name="depreciationThroughPeriod" [(ngModel)]="depreciationThroughPeriodId">
+      <label><span>Depreciate through period</span><select appSearchableSelect name="throughAccountingPeriodId" required [(ngModel)]="depreciationThroughPeriodId">
         <option [ngValue]="null" disabled>Select period</option>
         @for (period of openPeriods; track period.id) {
           @if (period.endsOn >= depreciatingAsset.inServiceDate) { <option [ngValue]="period.id">{{ period.startsOn }} – {{ period.endsOn }}</option> }
         }
       </select></label>
-      <label><span>Journal</span><select appSearchableSelect name="depreciationJournal" [(ngModel)]="depreciationJournalId">
+      <label><span>Journal</span><select appSearchableSelect name="journalId" required [(ngModel)]="depreciationJournalId">
         <option [ngValue]="null" disabled>Select journal</option>
         @for (journal of journals; track journal.id) { <option [ngValue]="journal.id">{{ journal.code }} · {{ journal.name }}</option> }
       </select></label>
@@ -84,27 +112,27 @@
     <div class="section-heading"><div><h2>Dispose {{ disposingAsset.assetNumber }} · {{ disposingAsset.name }}</h2>
       <p>Depreciation through the disposal period must be posted first. Disposals are recorded at accounting-period end.</p></div></div>
     <div class="asset-fields">
-      <label><span>Disposal period</span><select appSearchableSelect name="disposalPeriod" [ngModel]="disposalPeriodId" (ngModelChange)="onDisposalPeriodChange($event)">
+      <label><span>Disposal period</span><select appSearchableSelect name="accountingPeriodId" required [ngModel]="disposalPeriodId" (ngModelChange)="onDisposalPeriodChange($event)">
         <option [ngValue]="null" disabled>Select open period</option>
         @for (period of openPeriods; track period.id) {
           @if (period.endsOn >= disposingAsset.inServiceDate) { <option [ngValue]="period.id">{{ period.startsOn }} – {{ period.endsOn }}</option> }
         }
       </select></label>
       <label><span>Disposal date</span><app-input name="disposalDate" type="date" [value]="disposalDate" readonly /></label>
-      <label><span>Proceeds ({{ currencyCode }})</span><app-input name="disposalProceeds" type="number" min="0" step="0.01" [(ngModel)]="disposalProceeds" /></label>
-      <label><span>Journal</span><select appSearchableSelect name="disposalJournal" [(ngModel)]="disposalJournalId">
+      <label><span>Proceeds ({{ currencyCode }})</span><app-input name="proceeds" type="number" min="0" step="0.01" required [(ngModel)]="disposalProceeds" /></label>
+      <label><span>Journal</span><select appSearchableSelect name="journalId" required [(ngModel)]="disposalJournalId">
         <option [ngValue]="null" disabled>Select journal</option>
         @for (journal of journals; track journal.id) { <option [ngValue]="journal.id">{{ journal.code }} · {{ journal.name }}</option> }
       </select></label>
-      <label><span>Proceeds account</span><select appSearchableSelect name="disposalCashAccount" [(ngModel)]="disposalCashAccountId">
+      <label><span>Proceeds account</span><select appSearchableSelect name="cashAccountId" [required]="!!disposalProceeds" [(ngModel)]="disposalCashAccountId">
         <option [ngValue]="null" disabled>Select asset account</option>
         @for (account of assetAccounts; track account.accountId) { <option [ngValue]="account.accountId">{{ account.code }} · {{ account.name }}</option> }
       </select></label>
-      <label><span>Gain account</span><select appSearchableSelect name="disposalGainAccount" [(ngModel)]="disposalGainAccountId">
+      <label><span>Gain account</span><select appSearchableSelect name="gainAccountId" required [(ngModel)]="disposalGainAccountId">
         <option [ngValue]="null" disabled>Select revenue account</option>
         @for (account of revenueAccounts; track account.accountId) { <option [ngValue]="account.accountId">{{ account.code }} · {{ account.name }}</option> }
       </select></label>
-      <label><span>Loss account</span><select appSearchableSelect name="disposalLossAccount" [(ngModel)]="disposalLossAccountId">
+      <label><span>Loss account</span><select appSearchableSelect name="lossAccountId" required [(ngModel)]="disposalLossAccountId">
         <option [ngValue]="null" disabled>Select expense account</option>
         @for (account of expenseAccounts; track account.accountId) { <option [ngValue]="account.accountId">{{ account.code }} · {{ account.name }}</option> }
       </select></label>

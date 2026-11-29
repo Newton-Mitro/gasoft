@@ -119,6 +119,16 @@ const PREVIEW_CONFIGURATIONS: Record<string, PreviewConfiguration> = {
     detailFields: ['warehouseId', 'countDate', 'itemId', 'countedQuantity', 'adjustmentUnitCost'],
     description: 'Physical stock count',
   },
+  'fixed-assets': {
+    title: 'Fixed asset preview',
+    eyebrow: 'ASSET ACQUISITION',
+    icon: 'fa-building-columns',
+    primaryField: 'acquisitionCost',
+    detailFields: ['assetNumber', 'name', 'acquisitionDate', 'inServiceDate', 'residualValue', 'usefulLifeMonths'],
+    primarySuffixField: 'currencyCode',
+    formatPrimaryAmount: true,
+    description: 'Initial acquisition cost',
+  },
   'tax-codes': {
     title: 'Tax code preview',
     eyebrow: 'TAX SETTINGS',

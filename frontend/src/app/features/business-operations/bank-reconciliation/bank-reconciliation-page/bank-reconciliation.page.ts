@@ -50,6 +50,7 @@ export class BankReconciliationPageComponent implements OnInit {
   chartOfAccountId: number | null = null;
   selectedFile: File | null = null;
   statementFileError = '';
+  activeSection: 'account' | 'import' | 'transactions' = 'transactions';
   showAccountForm = false;
   matchTransactionId: number | null = null;
   adjustmentTransactionId: number | null = null;
@@ -140,6 +141,27 @@ export class BankReconciliationPageComponent implements OnInit {
     this.loadTransactions();
   }
 
+  onSectionTabKeydown(event: KeyboardEvent, section: 'account' | 'import' | 'transactions'): void {
+    const sections = ['account', 'import', 'transactions'] as const;
+    const currentIndex = sections.indexOf(section);
+    const nextIndex = event.key === 'ArrowRight'
+      ? (currentIndex + 1) % sections.length
+      : event.key === 'ArrowLeft'
+        ? (currentIndex + sections.length - 1) % sections.length
+        : event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? sections.length - 1
+            : -1;
+    if (nextIndex < 0) return;
+    event.preventDefault();
+    const nextSection = sections[nextIndex];
+    if (!nextSection) return;
+    this.activeSection = nextSection;
+    const tabs = (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabs?.item(nextIndex)?.focus();
+  }
+
   createAccount(): void {
     this.formValidation.clear();
     const validationErrors = validateBankAccount(
@@ -172,6 +194,7 @@ export class BankReconciliationPageComponent implements OnInit {
         this.selectedAccountId = account.id;
         this.page = 1;
         this.showAccountForm = false;
+        this.activeSection = 'account';
         this.name = '';
         this.bankName = '';
         this.accountNumberLastFour = '';
@@ -204,6 +227,7 @@ export class BankReconciliationPageComponent implements OnInit {
 
   openAccountForm(): void {
     this.formValidation.clear();
+    this.activeSection = 'account';
     this.showAccountForm = true;
     this.error = '';
   }
@@ -241,6 +265,7 @@ export class BankReconciliationPageComponent implements OnInit {
         this.selectedFile = null;
         this.statementFileError = '';
         this.page = 1;
+        this.activeSection = 'transactions';
         this.optionCache.clear();
         this.loadTransactions();
         this.changeDetector.markForCheck();

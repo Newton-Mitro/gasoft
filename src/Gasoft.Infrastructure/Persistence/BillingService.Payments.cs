@@ -78,38 +78,41 @@ public sealed partial class BillingService
         CheckoutPosSaleRequest request,
         CancellationToken cancellationToken)
     {
-        var company = await EnsureCompanyAsync(companyId, cancellationToken);
-        if (request.Lines is null || request.Lines.Count is < 1 or > 100)
-            throw Validation("lines", "A POS sale must contain 1–100 lines.");
-        if (!string.Equals(
-                request.CurrencyCode,
-                company.FunctionalCurrencyCode,
-                StringComparison.OrdinalIgnoreCase) ||
-            request.ExchangeRate != 1)
-            throw Validation("currencyCode", "POS sales must use the company's functional currency.");
-        if (request.ReceivableAccountId == request.SettlementAccountId)
-            throw Validation("settlementAccountId", "Choose a settlement account different from the receivable account.");
-        var itemIds = request.Lines.Select(line => line.ItemId).Distinct().ToArray();
-        var pricedItemIds = await db.CompanyItemPrices
-            .Where(price =>
-                price.CompanyId == companyId &&
-                price.CurrencyCode == company.FunctionalCurrencyCode &&
-                price.UnitSellingPrice.HasValue &&
-                itemIds.Contains(price.ItemId))
-            .Select(price => price.ItemId)
-            .ToHashSetAsync(cancellationToken);
-        if (pricedItemIds.Count != itemIds.Length)
-            throw Validation(
-                "lines",
-                "Configure a selling price in the selected company's functional currency for every item before checkout.");
-
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var invoiceLines = request.Lines.Select(line => new CreateDocumentLineRequest(
-            line.RevenueAccountId,
-            line.TaxCodeId,
-            line.Description,
-            line.Quantity,
-            line.UnitPrice)).ToArray();
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM \"Parties\" WHERE \"TenantId\" = {EnsureTenant()} AND \"Id\" = {request.PartyId} FOR UPDATE",
+                cancellationToken);
+        }
+        var quoteRequest = new PosSaleQuoteRequest(
+            request.PartyId,
+            request.SaleDate,
+            request.CurrencyCode,
+            request.ExchangeRate,
+            request.Lines,
+            request.DiscountType,
+            request.DiscountValue,
+            request.PointsToRedeem);
+        var calculation = await CalculatePosSaleAsync(companyId, quoteRequest, cancellationToken);
+        var quote = calculation.Quote;
+        var tenders = ResolvePosTenders(request, quote);
+        if (tenders.Sum(tender => tender.Amount) != quote.AmountDue)
+            throw Validation("tenders", "Payment amounts must equal the amount due after points are redeemed.");
+        foreach (var tender in tenders)
+        {
+            if (tender.SettlementAccountId == request.ReceivableAccountId)
+                throw Validation("tenders", "Choose settlement accounts different from the receivable account.");
+            await EnsureAccountAsync(companyId, tender.SettlementAccountId, "Asset", cancellationToken);
+        }
+        if (request.PointsToRedeem > 0)
+            await EnsureAccountAsync(companyId, request.LoyaltyLiabilityAccountId, "Liability", cancellationToken);
+        if (quote.PointsEarned > 0)
+        {
+            await EnsureAccountAsync(companyId, request.LoyaltyLiabilityAccountId, "Liability", cancellationToken);
+            await EnsureAccountAsync(companyId, request.LoyaltyExpenseAccountId, "Expense", cancellationToken);
+        }
+
         var invoice = await CreateInvoiceAsync(
             companyId,
             new CreateInvoiceRequest(
@@ -119,7 +122,7 @@ public sealed partial class BillingService
                 request.SaleDate,
                 request.CurrencyCode,
                 request.ExchangeRate,
-                invoiceLines),
+                calculation.InvoiceLines),
             cancellationToken);
         var postedInvoice = await PostInvoiceAsync(
             companyId,
@@ -132,33 +135,101 @@ public sealed partial class BillingService
             cancellationToken)
             ?? throw new KeyNotFoundException("The POS invoice could not be found for posting.");
 
-        var payment = await CreatePaymentAsync(
-            companyId,
-            new CreatePaymentRequest(
-                request.PartyId,
-                request.PaymentNumber,
-                "Receive",
-                request.SaleDate,
-                request.CurrencyCode,
-                request.ExchangeRate,
-                postedInvoice.GrandTotal),
-            cancellationToken);
-        var allocatedPayment = await AllocatePaymentAsync(
-            companyId,
-            payment.Id,
-            new AllocatePaymentRequest(postedInvoice.GrandTotal, postedInvoice.Id, null),
-            cancellationToken)
-            ?? throw new KeyNotFoundException("The POS payment could not be found for allocation.");
-        var postedPayment = await PostPaymentAsync(
-            companyId,
-            allocatedPayment.Id,
-            new PostPaymentRequest(
-                request.JournalId,
-                request.AccountingPeriodId,
-                request.SettlementAccountId,
-                request.ReceivableAccountId),
-            cancellationToken)
-            ?? throw new KeyNotFoundException("The POS payment could not be found for posting.");
+        var postedPayments = new List<PaymentDto>();
+        var paymentNumber = 0;
+        foreach (var tender in tenders)
+        {
+            paymentNumber++;
+            postedPayments.Add(await CreateAndPostPosPaymentAsync(
+                companyId,
+                request,
+                postedInvoice,
+                $"{request.PaymentNumber}-{paymentNumber:00}",
+                tender.Method,
+                tender.Amount,
+                tender.SettlementAccountId,
+                cancellationToken));
+        }
+
+        if (request.PointsToRedeem > 0)
+        {
+            paymentNumber++;
+            postedPayments.Add(await CreateAndPostPosPaymentAsync(
+                companyId,
+                request,
+                postedInvoice,
+                $"{request.PaymentNumber}-{paymentNumber:00}",
+                "Loyalty points",
+                quote.PointsRedemptionAmount,
+                request.LoyaltyLiabilityAccountId,
+                cancellationToken));
+            db.LoyaltyPointTransactions.Add(new LoyaltyPointTransaction
+            {
+                TenantId = EnsureTenant(),
+                CompanyId = companyId,
+                PartyId = request.PartyId,
+                SalesInvoiceId = postedInvoice.Id,
+                Type = "Redeem",
+                Points = request.PointsToRedeem,
+                CurrencyAmount = quote.PointsRedemptionAmount,
+                TransactionDate = request.SaleDate
+            });
+        }
+
+        if (quote.PointsEarned > 0)
+        {
+            var earnedAmount = quote.PointsEarned / 100m;
+            var tenantId = EnsureTenant();
+            db.JournalEntries.Add(new JournalEntry
+            {
+                TenantId = tenantId,
+                CompanyId = companyId,
+                JournalId = request.JournalId,
+                AccountingPeriodId = request.AccountingPeriodId,
+                EntryDate = request.SaleDate,
+                Description = $"POS loyalty points earned · {postedInvoice.InvoiceNumber}",
+                Status = "Posted",
+                TotalDebit = earnedAmount,
+                TotalCredit = earnedAmount,
+                Lines =
+                [
+                    new JournalLine
+                    {
+                        TenantId = tenantId,
+                        CompanyId = companyId,
+                        TransactionCurrencyCode = request.CurrencyCode,
+                        AccountId = request.LoyaltyExpenseAccountId,
+                        Debit = earnedAmount,
+                        FunctionalDebit = earnedAmount,
+                        ExchangeRate = request.ExchangeRate,
+                        Description = "Loyalty rewards expense"
+                    },
+                    new JournalLine
+                    {
+                        TenantId = tenantId,
+                        CompanyId = companyId,
+                        TransactionCurrencyCode = request.CurrencyCode,
+                        AccountId = request.LoyaltyLiabilityAccountId,
+                        Credit = earnedAmount,
+                        FunctionalCredit = earnedAmount,
+                        ExchangeRate = request.ExchangeRate,
+                        Description = "Loyalty points liability"
+                    }
+                ]
+            });
+            db.LoyaltyPointTransactions.Add(new LoyaltyPointTransaction
+            {
+                TenantId = tenantId,
+                CompanyId = companyId,
+                PartyId = request.PartyId,
+                SalesInvoiceId = postedInvoice.Id,
+                Type = "Earn",
+                Points = quote.PointsEarned,
+                CurrencyAmount = earnedAmount,
+                TransactionDate = request.SaleDate
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
 
         var movementNumber = 0;
         foreach (var lineGroup in request.Lines.GroupBy(line => line.ItemId))
@@ -181,7 +252,94 @@ public sealed partial class BillingService
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return new PosSaleDto(postedInvoice, postedPayment);
+        return new PosSaleDto(
+            postedInvoice,
+            postedPayments[0],
+            postedPayments,
+            quote.DiscountAmount,
+            quote.PointsRedeemed,
+            quote.PointsRedemptionAmount,
+            quote.PointsEarned,
+            calculation.PointsBalance);
+    }
+
+    private async Task<PaymentDto> CreateAndPostPosPaymentAsync(
+        long companyId,
+        CheckoutPosSaleRequest request,
+        InvoiceDto invoice,
+        string paymentNumber,
+        string method,
+        decimal amount,
+        long settlementAccountId,
+        CancellationToken cancellationToken)
+    {
+        var payment = await CreatePaymentAsync(
+            companyId,
+            new CreatePaymentRequest(
+                request.PartyId,
+                paymentNumber,
+                "Receive",
+                request.SaleDate,
+                request.CurrencyCode,
+                request.ExchangeRate,
+                amount),
+            cancellationToken);
+        var paymentEntity = await db.Payments.SingleAsync(
+            item => item.Id == payment.Id && item.CompanyId == companyId,
+            cancellationToken);
+        paymentEntity.PaymentMethod = method;
+        await db.SaveChangesAsync(cancellationToken);
+
+        var allocatedPayment = await AllocatePaymentAsync(
+            companyId,
+            payment.Id,
+            new AllocatePaymentRequest(amount, invoice.Id, null),
+            cancellationToken)
+            ?? throw new KeyNotFoundException("The POS payment could not be found for allocation.");
+        return await PostPaymentAsync(
+            companyId,
+            allocatedPayment.Id,
+            new PostPaymentRequest(
+                request.JournalId,
+                request.AccountingPeriodId,
+                settlementAccountId,
+                request.ReceivableAccountId),
+            cancellationToken)
+            ?? throw new KeyNotFoundException("The POS payment could not be found for posting.");
+    }
+
+    private static IReadOnlyList<PosPaymentTenderRequest> ResolvePosTenders(
+        CheckoutPosSaleRequest request,
+        PosSaleQuoteDto quote)
+    {
+        if (request.Tenders is null)
+            return quote.AmountDue == 0
+                ? []
+                : [new PosPaymentTenderRequest("Cash", quote.AmountDue, request.SettlementAccountId)];
+        if (request.Tenders.Count > 5)
+            throw Validation("tenders", "A POS sale can use at most five payment methods.");
+        var allowedMethods = new HashSet<string>(
+            ["Cash", "Card", "Bank transfer", "Mobile wallet", "Other"],
+            StringComparer.OrdinalIgnoreCase);
+        var normalized = request.Tenders.Select((tender, index) =>
+        {
+            var method = Normalize(tender.Method);
+            if (!allowedMethods.Contains(method))
+                throw Validation($"tenders[{index}].method", "Choose a supported payment method.");
+            if (tender.Amount <= 0)
+                throw Validation($"tenders[{index}].amount", "Each payment amount must be greater than zero.");
+            if (tender.SettlementAccountId <= 0)
+                throw Validation($"tenders[{index}].settlementAccountId", "Choose a settlement account.");
+            return tender with
+            {
+                Method = allowedMethods.Single(value => string.Equals(value, method, StringComparison.OrdinalIgnoreCase))
+            };
+        }).ToArray();
+        if (normalized.Select(tender => tender.Method).Distinct(StringComparer.OrdinalIgnoreCase).Count() != normalized.Length)
+            throw Validation("tenders", "Use each payment method at most once.");
+        if (quote.AmountDue > 0 && normalized.Length == 0)
+            throw Validation("tenders", "Choose a payment method for the amount due.");
+        return normalized;
     }
 
     public async Task<IReadOnlyList<PaymentDto>> GetPaymentsAsync(
@@ -416,7 +574,12 @@ public sealed partial class BillingService
         EnsureDraft(payment.Status);
         var period = await GetPostingPeriodAsync(companyId, request.AccountingPeriodId, payment.PaymentDate, cancellationToken);
         await EnsureJournalAsync(companyId, request.JournalId, cancellationToken);
-        await EnsureAccountAsync(companyId, request.CashAccountId, "Asset", cancellationToken);
+        var loyaltyRedemption = payment.PaymentMethod == "Loyalty points";
+        await EnsureAccountAsync(
+            companyId,
+            request.CashAccountId,
+            loyaltyRedemption ? "Liability" : "Asset",
+            cancellationToken);
         await EnsureAccountAsync(companyId, request.ControlAccountId,
             payment.Direction == "Receive" ? "Asset" : "Liability", cancellationToken);
 
@@ -455,7 +618,9 @@ public sealed partial class BillingService
                     FunctionalDebit = isReceipt ? functionalAmount : 0,
                     FunctionalCredit = isReceipt ? 0 : functionalAmount,
                     ExchangeRate = payment.ExchangeRate,
-                    Description = isReceipt ? "Cash received" : "Supplier balance settled"
+                    Description = isReceipt
+                        ? loyaltyRedemption ? "Loyalty points redeemed" : $"{payment.PaymentMethod ?? "Cash"} received"
+                        : "Supplier balance settled"
                 },
                 new JournalLine
                 {
@@ -468,7 +633,9 @@ public sealed partial class BillingService
                     FunctionalDebit = isReceipt ? 0 : functionalAmount,
                     FunctionalCredit = isReceipt ? functionalAmount : 0,
                     ExchangeRate = payment.ExchangeRate,
-                    Description = isReceipt ? "Customer balance settled" : "Cash paid"
+                    Description = isReceipt
+                        ? "Customer balance settled"
+                        : $"{payment.PaymentMethod ?? "Cash"} paid"
                 }
             ]
         };

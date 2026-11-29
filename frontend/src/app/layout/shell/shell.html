@@ -159,17 +159,49 @@
       >
       <div class="topbar-right">
         <app-notification-inbox />
-        <span class="avatar-small">
-          @if (auth.profile()?.profileImageUrl; as profileImageUrl) {
-            <app-authenticated-image
-              [src]="profileImageUrl"
-              [fallback]="profileInitial"
-              [alt]="auth.profile()?.displayName + ' profile image'"
-            />
-          } @else {
-            {{ profileInitial }}
+        <div class="topbar-profile-menu">
+          <button
+            class="topbar-profile-trigger"
+            type="button"
+            aria-label="Open account menu"
+            [attr.aria-expanded]="topbarProfileMenuOpen"
+            aria-haspopup="menu"
+            (click)="toggleTopbarProfileMenu()"
+          >
+            <span class="avatar-small">
+              @if (auth.profile()?.profileImageUrl; as profileImageUrl) {
+                <app-authenticated-image
+                  [src]="profileImageUrl"
+                  [fallback]="profileInitial"
+                  [alt]="auth.profile()?.displayName + ' profile image'"
+                />
+              } @else {
+                {{ profileInitial }}
+              }
+            </span>
+            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+          </button>
+          @if (topbarProfileMenuOpen) {
+            <div class="topbar-profile-dropdown" role="menu">
+              <div class="topbar-profile-summary">
+                <strong>{{ auth.profile()?.displayName || 'Your profile' }}</strong>
+                <small>{{ auth.profile()?.email || 'Manage account' }}</small>
+              </div>
+              <a
+                routerLink="/account/profile"
+                role="menuitem"
+                (click)="topbarProfileMenuOpen = false"
+              >
+                <i class="fa-solid fa-user" aria-hidden="true"></i>
+                Account profile
+              </a>
+              <button type="button" role="menuitem" (click)="logout(); topbarProfileMenuOpen = false">
+                <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                Sign out
+              </button>
+            </div>
           }
-        </span>
+        </div>
       </div>
     </header>
     <div class="content-area"><router-outlet /></div>

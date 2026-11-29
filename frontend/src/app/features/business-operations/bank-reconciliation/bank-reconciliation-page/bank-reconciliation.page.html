@@ -79,7 +79,7 @@
   </div>
 }
 
-@if (accounts.length) {
+@if (accounts.length && !showAccountForm) {
   <section class="workspace-card panel">
     <div class="workspace-header">
       <label class="account-select">
@@ -96,160 +96,198 @@
           <span>{{ account.currencyCode }}</span>
         </div>
       }
-      <button class="button secondary add-account-button" type="button" (click)="openAccountForm()"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add bank account</button>
     </div>
 
-    <div class="import-panel">
-      <div>
-        <h2>Import statement</h2>
-        <p>CSV columns: <code>date, description, amount</code>, with optional <code>reference</code>. Use ISO dates; positive amounts are deposits, negative amounts are withdrawals.</p>
-      </div>
-      <div class="import-controls">
-        <div class="file-control">
-          <label class="file-picker">
-            <span>{{ selectedFile?.name || 'Choose CSV file' }}</span>
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              [attr.aria-invalid]="statementFileError ? 'true' : null"
-              [attr.aria-describedby]="statementFileError ? 'statement-file-error' : null"
-              (change)="onStatementSelected($event)"
-            />
-          </label>
-          @if (statementFileError) {
-            <span id="statement-file-error" class="field-validation-error" role="alert">{{
-              statementFileError
-            }}</span>
-          }
+    <nav class="reconciliation-tabs" role="tablist" aria-label="Bank reconciliation sections">
+      <button type="button" role="tab" id="account-tab" aria-controls="account-panel" [attr.tabindex]="activeSection === 'account' ? 0 : -1"
+        [class.active]="activeSection === 'account'" [attr.aria-selected]="activeSection === 'account'"
+        (click)="activeSection = 'account'" (keydown)="onSectionTabKeydown($event, 'account')">Bank account</button>
+      <button type="button" role="tab" id="import-tab" aria-controls="import-panel" [attr.tabindex]="activeSection === 'import' ? 0 : -1"
+        [class.active]="activeSection === 'import'" [attr.aria-selected]="activeSection === 'import'"
+        (click)="activeSection = 'import'" (keydown)="onSectionTabKeydown($event, 'import')">Import statement</button>
+      <button type="button" role="tab" id="transactions-tab" aria-controls="transactions-panel" [attr.tabindex]="activeSection === 'transactions' ? 0 : -1"
+        [class.active]="activeSection === 'transactions'" [attr.aria-selected]="activeSection === 'transactions'"
+        (click)="activeSection = 'transactions'" (keydown)="onSectionTabKeydown($event, 'transactions')">Transactions</button>
+    </nav>
+
+    @if (activeSection === 'account') {
+      <section class="account-overview" id="account-panel" role="tabpanel" tabindex="0" aria-labelledby="account-tab">
+        <div class="account-overview-heading">
+          <div>
+            <p class="eyebrow">ACTIVE BANK ACCOUNT</p>
+            <h2>{{ selectedAccount?.name }}</h2>
+            <p>{{ selectedAccount?.bankName }} ·••{{ selectedAccount?.accountNumberLastFour }}</p>
+          </div>
+          <button class="button primary" type="button" (click)="openAccountForm()">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Add bank account
+          </button>
         </div>
-        <button class="button primary" type="button" [disabled]="!selectedFile || importing" (click)="importStatement()">
-          {{ importing ? 'Importing…' : 'Import statement' }}
-        </button>
-      </div>
-    </div>
-
-    <div class="summary-row">
-      <div class="summary-item"><span>Statement transactions</span><strong>{{ totalCount }}</strong></div>
-      <div class="summary-item"><span>Matched on this page</span><strong>{{ matchedCount }}</strong></div>
-      <div class="summary-item"><span>Partially matched on this page</span><strong>{{ partialCount }}</strong></div>
-      <div class="summary-item"><span>Unmatched on this page</span><strong>{{ unmatchedCount }}</strong></div>
-    </div>
-
-    @if (matchError) { <div class="alert error" role="alert">{{ matchError }}</div> }
-    @if (loading) {
-      <div class="loading-card"><span class="spinner"></span> Loading transactions…</div>
-    } @else if (!transactions.length) {
-      <div class="empty-state">
-        <span class="empty-icon"><i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i></span>
-        <h3>No statement transactions yet</h3>
-        <p>Upload a CSV statement to start reconciling this account.</p>
-      </div>
-    } @else {
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr><th>Date</th><th>Description</th><th>Reference</th><th class="amount-cell">Amount</th><th>Status</th><th>Action</th></tr>
-          </thead>
-          <tbody>
-            @for (transaction of transactions; track transaction.id) {
-              <tr>
-                <td>{{ transaction.transactionDate }}</td>
-                <td class="description-cell">{{ transaction.description }}</td>
-                <td>{{ transaction.reference || '—' }}</td>
-                <td class="amount-cell" [class.deposit]="transaction.amount > 0" [class.withdrawal]="transaction.amount < 0">
-                  {{ formatAmount(transaction.amount) }}
-                </td>
-                <td>
-                  @if (transaction.remainingAmount === 0) {
-                    <span class="status-tag matched">Matched</span>
-                  } @else if (transaction.matchedAmount !== 0) {
-                    <span class="status-tag partial">Partial · {{ formatAmount(transaction.remainingAmount) }} remaining</span>
-                  } @else {
-                    <span class="status-tag unmatched">Unmatched</span>
-                  }
-                </td>
-                <td class="action-cell">
-                  @if (transaction.remainingAmount !== 0) {
-                    <button class="button secondary table-action" type="button" [disabled]="saving" (click)="showMatches(transaction)">
-                      {{ matchTransactionId === transaction.id ? 'Refresh matches' : 'Find match' }}
-                    </button>
-                    <button class="button secondary table-action" type="button" [disabled]="saving" (click)="openAdjustment(transaction)">Record fee / adjustment</button>
-                  } @else {
-                    <button class="button secondary table-action" type="button" [disabled]="saving" (click)="showMatches(transaction)">View matches</button>
-                  }
-                </td>
-              </tr>
-              @if (matchTransactionId === transaction.id) {
-                <tr class="candidate-row">
-                  <td colspan="6">
-                    <div class="candidate-panel">
-                      <div class="candidate-heading">
-                        <div>
-                          <h3>Match allocations</h3>
-                          <p>Allocate part or all of each posted ledger line. Amounts must use the statement transaction’s direction.</p>
-                        </div>
-                        <button class="button secondary table-action" type="button" (click)="matchTransactionId = null">Close</button>
-                      </div>
-                      @if (transaction.matches.length) {
-                        <div class="existing-matches">
-                          <h4>Current allocations</h4>
-                          @for (match of transaction.matches; track match.id) {
-                            <div class="candidate-item">
-                              <div><strong>{{ match.entryDate }} · {{ formatAmount(match.amount) }}</strong><span>{{ match.description }}</span></div>
-                              <span>Ledger line {{ match.journalLineId }}</span>
-                              <button class="button secondary table-action danger-action" type="button" [disabled]="saving" (click)="unmatchTransaction(transaction, match.id)">Remove allocation</button>
-                            </div>
-                          }
-                        </div>
-                      }
-                      @if (!candidates.length) {
-                        <p class="no-candidates">No unmatched posted ledger balances are available in this transaction’s direction.</p>
-                      } @else {
-                        <div class="candidate-list">
-                          @for (candidate of candidates; track candidate.journalLineId) {
-                            <div class="candidate-item">
-                              <div><strong>{{ candidate.entryDate }} · available {{ formatAmount(candidate.amount) }}</strong><span>{{ candidate.description }}</span></div>
-                              <label class="allocation-input"><span>Allocate</span><app-input type="number" min="0.01" [max]="absoluteAmount(candidate.amount)" step="0.01"
-                                [name]="'matchAmount-' + candidate.journalLineId" [(ngModel)]="allocationAmounts[candidate.journalLineId]" /></label>
-                              <button class="button primary table-action" type="button" [disabled]="saving" (click)="matchTransaction(transaction, candidate)">Allocate</button>
-                            </div>
-                          }
-                        </div>
-                      }
-                      @if (adjustmentTransactionId === transaction.id) {
-                        <div class="adjustment-form">
-                          <h4>Post a bank fee or reconciliation adjustment</h4>
-                          <p>The remaining signed statement amount will be posted to the bank account and the opposite amount to the selected offset account. This posts a journal entry in an open period and matches it automatically.</p>
-                          <label><span>Offset account</span><select appSearchableSelect name="offsetAccount" required [(ngModel)]="adjustmentAccountId">
-                            <option [ngValue]="null" disabled>Select account</option>
-                            @for (account of adjustmentAccounts; track account.value) {
-                              <option [ngValue]="account.value">{{ account.label }}</option>
-                            }
-                          </select></label>
-                          <label><span>Posting date</span><app-input name="adjustmentDate" type="date" required [(ngModel)]="adjustmentEntryDate" /></label>
-                          <label class="adjustment-description"><span>Description</span><app-input name="adjustmentDescription" maxlength="500" [(ngModel)]="adjustmentDescription" /></label>
-                          <div class="adjustment-actions">
-                            <button class="button secondary" type="button" (click)="closeAdjustmentForm()">Cancel</button>
-                            <button class="button primary" type="button" [disabled]="saving" (click)="recordAdjustment(transaction)">Post and match {{ formatAmount(transaction.remainingAmount) }}</button>
-                          </div>
-                        </div>
-                      }
-                    </div>
-                  </td>
-                </tr>
-              }
+        @if (selectedAccount; as account) {
+          <div class="account-overview-details">
+            <div><span>Ledger account</span><strong>{{ account.chartOfAccountCode }} · {{ account.chartOfAccountName }}</strong></div>
+            <div><span>Currency</span><strong>{{ account.currencyCode }}</strong></div>
+            <div><span>Statement transactions</span><strong>{{ totalCount }}</strong></div>
+          </div>
+        }
+      </section>
+    } @else if (activeSection === 'import') {
+      <section class="import-panel" id="import-panel" role="tabpanel" tabindex="0" aria-labelledby="import-tab">
+        <div>
+          <h2>Import statement</h2>
+          <p>CSV columns: <code>date, description, amount</code>, with optional <code>reference</code>. Use ISO dates; positive amounts are deposits, negative amounts are withdrawals.</p>
+        </div>
+        <div class="import-controls">
+          <div class="file-control">
+            <label class="file-picker">
+              <span>{{ selectedFile?.name || 'Choose CSV file' }}</span>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                [attr.aria-invalid]="statementFileError ? 'true' : null"
+                [attr.aria-describedby]="statementFileError ? 'statement-file-error' : null"
+                (change)="onStatementSelected($event)"
+              />
+            </label>
+            @if (statementFileError) {
+              <span id="statement-file-error" class="field-validation-error" role="alert">{{
+                statementFileError
+              }}</span>
             }
-          </tbody>
-        </table>
-      </div>
+          </div>
+          <button class="button primary" type="button" [disabled]="!selectedFile || importing" (click)="importStatement()">
+            {{ importing ? 'Importing…' : 'Import statement' }}
+          </button>
+        </div>
+      </section>
+    } @else {
+      <section id="transactions-panel" role="tabpanel" tabindex="0" aria-labelledby="transactions-tab">
+        <div class="summary-row">
+          <div class="summary-item"><span>Statement transactions</span><strong>{{ totalCount }}</strong></div>
+          <div class="summary-item"><span>Matched on this page</span><strong>{{ matchedCount }}</strong></div>
+          <div class="summary-item"><span>Partially matched on this page</span><strong>{{ partialCount }}</strong></div>
+          <div class="summary-item"><span>Unmatched on this page</span><strong>{{ unmatchedCount }}</strong></div>
+        </div>
+
+        @if (matchError) { <div class="alert error" role="alert">{{ matchError }}</div> }
+        @if (loading) {
+          <div class="loading-card"><span class="spinner"></span> Loading transactions…</div>
+        } @else if (!transactions.length) {
+          <div class="empty-state">
+            <span class="empty-icon"><i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i></span>
+            <h3>No statement transactions yet</h3>
+            <p>Upload a CSV statement to start reconciling this account.</p>
+            <button class="button secondary" type="button" (click)="activeSection = 'import'">Import a statement</button>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Description</th><th>Reference</th><th class="amount-cell">Amount</th><th>Status</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                @for (transaction of transactions; track transaction.id) {
+                  <tr>
+                    <td data-label="Date">{{ transaction.transactionDate }}</td>
+                    <td class="description-cell" data-label="Description">{{ transaction.description }}</td>
+                    <td data-label="Reference">{{ transaction.reference || '—' }}</td>
+                    <td class="amount-cell" data-label="Amount" [class.deposit]="transaction.amount > 0" [class.withdrawal]="transaction.amount < 0">
+                      {{ formatAmount(transaction.amount) }}
+                    </td>
+                    <td data-label="Status">
+                      @if (transaction.remainingAmount === 0) {
+                        <span class="status-tag matched">Matched</span>
+                      } @else if (transaction.matchedAmount !== 0) {
+                        <span class="status-tag partial">Partial · {{ formatAmount(transaction.remainingAmount) }} remaining</span>
+                      } @else {
+                        <span class="status-tag unmatched">Unmatched</span>
+                      }
+                    </td>
+                    <td class="action-cell" data-label="Action">
+                      <div class="table-actions">
+                        @if (transaction.remainingAmount !== 0) {
+                          <button class="button secondary table-action" type="button" [disabled]="saving" (click)="showMatches(transaction)">
+                            {{ matchTransactionId === transaction.id ? 'Refresh matches' : 'Find match' }}
+                          </button>
+                          <button class="button secondary table-action" type="button" [disabled]="saving" (click)="openAdjustment(transaction)">Record fee / adjustment</button>
+                        } @else {
+                          <button class="button secondary table-action" type="button" [disabled]="saving" (click)="showMatches(transaction)">View matches</button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                  @if (matchTransactionId === transaction.id) {
+                    <tr class="candidate-row">
+                      <td colspan="6">
+                        <div class="candidate-panel">
+                          <div class="candidate-heading">
+                            <div>
+                              <h3>Match allocations</h3>
+                              <p>Allocate part or all of each posted ledger line. Amounts must use the statement transaction’s direction.</p>
+                            </div>
+                            <button class="button secondary table-action" type="button" (click)="matchTransactionId = null">Close</button>
+                          </div>
+                          @if (transaction.matches.length) {
+                            <div class="existing-matches">
+                              <h4>Current allocations</h4>
+                              @for (match of transaction.matches; track match.id) {
+                                <div class="candidate-item">
+                                  <div><strong>{{ match.entryDate }} · {{ formatAmount(match.amount) }}</strong><span>{{ match.description }}</span></div>
+                                  <span>Ledger line {{ match.journalLineId }}</span>
+                                  <button class="button secondary table-action danger-action" type="button" [disabled]="saving" (click)="unmatchTransaction(transaction, match.id)">Remove allocation</button>
+                                </div>
+                              }
+                            </div>
+                          }
+                          @if (!candidates.length) {
+                            <p class="no-candidates">No unmatched posted ledger balances are available in this transaction’s direction.</p>
+                          } @else {
+                            <div class="candidate-list">
+                              @for (candidate of candidates; track candidate.journalLineId) {
+                                <div class="candidate-item">
+                                  <div><strong>{{ candidate.entryDate }} · available {{ formatAmount(candidate.amount) }}</strong><span>{{ candidate.description }}</span></div>
+                                  <label class="allocation-input"><span>Allocate</span><app-input type="number" min="0.01" [max]="absoluteAmount(candidate.amount)" step="0.01"
+                                    [name]="'matchAmount-' + candidate.journalLineId" [(ngModel)]="allocationAmounts[candidate.journalLineId]" /></label>
+                                  <button class="button primary table-action" type="button" [disabled]="saving" (click)="matchTransaction(transaction, candidate)">Allocate</button>
+                                </div>
+                              }
+                            </div>
+                          }
+                          @if (adjustmentTransactionId === transaction.id) {
+                            <div class="adjustment-form">
+                              <h4>Post a bank fee or reconciliation adjustment</h4>
+                              <p>The remaining signed statement amount will be posted to the bank account and the opposite amount to the selected offset account. This posts a journal entry in an open period and matches it automatically.</p>
+                              <label><span>Offset account</span><select appSearchableSelect name="offsetAccount" required [(ngModel)]="adjustmentAccountId">
+                                <option [ngValue]="null" disabled>Select account</option>
+                                @for (account of adjustmentAccounts; track account.value) {
+                                  <option [ngValue]="account.value">{{ account.label }}</option>
+                                }
+                              </select></label>
+                              <label><span>Posting date</span><app-input name="adjustmentDate" type="date" required [(ngModel)]="adjustmentEntryDate" /></label>
+                              <label class="adjustment-description"><span>Description</span><app-input name="adjustmentDescription" maxlength="500" [(ngModel)]="adjustmentDescription" /></label>
+                              <div class="adjustment-actions">
+                                <button class="button secondary" type="button" (click)="closeAdjustmentForm()">Cancel</button>
+                                <button class="button primary" type="button" [disabled]="saving" (click)="recordAdjustment(transaction)">Post and match {{ formatAmount(transaction.remainingAmount) }}</button>
+                              </div>
+                            </div>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <app-pagination
+          [loading]="loading"
+          [page]="page"
+          [pageSize]="pageSize"
+          [totalCount]="totalCount"
+          [totalPages]="totalPages"
+          (pageChange)="onPageChange($event)"
+        />
+      </section>
     }
-    <app-pagination
-      [loading]="loading"
-      [page]="page"
-      [pageSize]="pageSize"
-      [totalCount]="totalCount"
-      [totalPages]="totalPages"
-      (pageChange)="onPageChange($event)"
-    />
   </section>
 }

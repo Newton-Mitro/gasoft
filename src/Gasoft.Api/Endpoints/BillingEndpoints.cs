@@ -64,6 +64,20 @@ public static class BillingEndpoints
             catch (KeyNotFoundException exception) { return Results.NotFound(new { error = exception.Message }); }
         });
 
+        companies.MapPost("/pos/quote", async (
+            long companyId,
+            PosSaleQuoteRequest request,
+            IBillingService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                return Results.Ok(await service.GetPosSaleQuoteAsync(companyId, request, cancellationToken));
+            }
+            catch (BillingValidationException exception) { return ValidationProblem(exception); }
+            catch (KeyNotFoundException exception) { return Results.NotFound(new { error = exception.Message }); }
+        });
+
         companies.MapGet("/sales-invoices", async (
             long companyId,
             IBillingService service,

@@ -1,10 +1,30 @@
 :host { display: block; }
+.asset-acquisition-layout { display: grid; gap: 18px; min-width: 0; }
 .asset-form, .table-panel { margin-bottom: 16px; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.asset-acquisition-layout .asset-form { min-width: 0; margin: 0; }
+.asset-create-panel { position: relative; overflow: hidden; padding: 0; }
+.asset-create-panel::before { position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, var(--focus-color))); content: ''; }
+.asset-create-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px; border-bottom: 1px solid var(--border); background: linear-gradient(110deg, color-mix(in srgb, var(--accent-soft) 68%, var(--surface)), var(--surface) 72%); }
+.asset-create-heading .eyebrow { margin: 0 0 5px; color: var(--accent-text); font-size: 9px; font-weight: 750; letter-spacing: .09em; }
+.asset-create-heading h2 { margin: 0; color: var(--text-strong); font-size: 17px; font-weight: 700; }
+.asset-create-heading-side { display: flex; align-items: center; gap: 10px; }
+.asset-create-mode { padding: 5px 8px; border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border)); border-radius: 999px; background: var(--surface); color: var(--accent-text); font-size: 9px; font-weight: 700; letter-spacing: .04em; }
+.asset-create-mark { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border)); border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); }
+.asset-create-form { padding: 20px 22px 0; }
+.asset-section-caption { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.asset-section-caption > div { display: grid; gap: 4px; }
+.asset-section-caption strong { color: var(--text-strong); font-size: 12px; }
+.asset-section-caption small, .required-note { color: var(--text-muted); font-size: 10px; line-height: 1.5; }
+.asset-section-caption .required-note { flex: 0 0 auto; white-space: nowrap; }
+.required-note span, .required-marker { color: var(--danger, #dc2626); }
+.asset-create-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px -22px 0; padding: 14px 22px; border-top: 1px solid var(--border); background: var(--surface-muted); }
+.asset-create-actions p { margin: 0; color: var(--text-muted); font-size: 10px; line-height: 1.5; }
+.asset-create-actions > div { display: flex; flex: 0 0 auto; gap: 8px; }
 .section-heading { margin-bottom: 16px; }
 .section-heading h2 { margin: 0 0 5px; color: var(--text-strong); font-size: 14px; }
 .section-heading p { margin: 0; color: var(--text-muted); font-size: 11px; line-height: 1.6; }
 .asset-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-.asset-fields label { display: grid; gap: 6px; color: var(--text-muted); font-size: 10px; font-weight: 650; }
+.asset-fields label { display: grid; align-content: start; gap: 6px; color: var(--text-muted); font-size: 10px; font-weight: 650; }
 .asset-fields input, .asset-fields select { width: 100%; min-height: 36px; padding: 0 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text-strong); font: inherit; }
 .description-field { grid-column: 1 / -1; }
 .form-actions { display: flex; gap: 8px; margin-top: 16px; }
@@ -29,4 +49,16 @@ td small { display: block; margin-top: 3px; color: var(--text-muted); }
 .empty-state { padding: 30px 16px; color: var(--text-muted); text-align: center; }
 .empty-state h3 { margin: 8px 0 5px; color: var(--text-strong); font-size: 13px; }
 .empty-state p { margin: 0 0 12px; font-size: 11px; }
-@media (max-width: 720px) { .asset-form { padding: 12px; } .asset-fields { grid-template-columns: 1fr; } .description-field { grid-column: auto; } }
+@media (max-width: 720px) {
+  .asset-form { padding: 12px; }
+  .asset-create-panel { padding: 0; }
+  .asset-create-heading { padding: 16px; }
+  .asset-create-form { padding: 16px 16px 0; }
+  .asset-fields { grid-template-columns: 1fr; }
+  .description-field { grid-column: auto; }
+  .asset-create-actions { align-items: stretch; flex-direction: column-reverse; margin: 18px -16px 0; padding: 12px 16px; }
+  .asset-create-actions > div { justify-content: flex-end; }
+}
+@media (min-width: 1000px) {
+  .asset-acquisition-layout { grid-template-columns: minmax(0, 1.7fr) minmax(270px, .9fr); align-items: start; }
+}

@@ -157,19 +157,32 @@ public sealed class FixedAssetService(AppDbContext db, ICurrentTenant currentTen
         var company = await db.Companies.SingleOrDefaultAsync(item => item.Id == companyId, cancellationToken);
         if (!tenantId.HasValue || company is null) return null;
 
-        var number = request.AssetNumber?.Trim().ToUpperInvariant();
-        var name = request.Name?.Trim();
+        var number = request.AssetNumber?.Trim().ToUpperInvariant() ?? string.Empty;
+        var name = request.Name?.Trim() ?? string.Empty;
         var description = request.Description?.Trim();
-        if (string.IsNullOrWhiteSpace(number) || number.Length > 40 ||
-            string.IsNullOrWhiteSpace(name) || name.Length > 160 ||
-            description?.Length > 500)
-            throw Validation("asset", "Asset number and name are required (up to 40 and 160 characters); description is limited to 500 characters.");
-        if (request.AcquisitionCost <= 0 || request.AcquisitionCost > MaximumAmount ||
-            request.ResidualValue < 0 || request.ResidualValue > request.AcquisitionCost ||
-            request.UsefulLifeMonths is < 1 or > 1200 ||
-            request.AcquisitionDate > request.InServiceDate ||
-            request.InServiceDate > DateOnly.MaxValue.AddMonths(-request.UsefulLifeMonths))
-            throw Validation("asset", "Enter a positive cost, a residual value between zero and cost, useful life from 1 to 1200 months, and valid acquisition/service dates.");
+        var validationErrors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(number))
+            validationErrors["assetNumber"] = ["Enter an asset number."];
+        else if (number.Length > 40)
+            validationErrors["assetNumber"] = ["Asset number must be 40 characters or fewer."];
+        if (string.IsNullOrWhiteSpace(name))
+            validationErrors["name"] = ["Enter an asset name."];
+        else if (name.Length > 160)
+            validationErrors["name"] = ["Asset name must be 160 characters or fewer."];
+        if (description?.Length > 500)
+            validationErrors["description"] = ["Description must be 500 characters or fewer."];
+        if (request.AcquisitionCost <= 0 || request.AcquisitionCost > MaximumAmount)
+            validationErrors["acquisitionCost"] = ["Acquisition cost must be greater than zero and within the supported range."];
+        if (request.ResidualValue < 0 || request.ResidualValue > request.AcquisitionCost)
+            validationErrors["residualValue"] = ["Residual value must be between zero and acquisition cost."];
+        if (request.UsefulLifeMonths is < 1 or > 1200)
+            validationErrors["usefulLifeMonths"] = ["Useful life must be from 1 to 1200 months."];
+        else if (request.InServiceDate > DateOnly.MaxValue.AddMonths(-request.UsefulLifeMonths))
+            validationErrors["usefulLifeMonths"] = ["Useful life extends beyond the supported date range."];
+        if (request.AcquisitionDate > request.InServiceDate)
+            validationErrors["inServiceDate"] = ["In-service date must be on or after the acquisition date."];
+        if (validationErrors.Count > 0)
+            throw new FixedAssetValidationException(validationErrors);
 
         var period = await db.AccountingPeriods.SingleOrDefaultAsync(
             item => item.CompanyId == companyId && item.Id == request.AccountingPeriodId,
@@ -191,15 +204,23 @@ public sealed class FixedAssetService(AppDbContext db, ICurrentTenant currentTen
             [request.AssetAccountId, request.AccumulatedDepreciationAccountId,
                 request.DepreciationExpenseAccountId, request.CreditAccountId],
             cancellationToken);
-        if (!HasType(accountTypes, request.AssetAccountId, "Asset") ||
-            !HasType(accountTypes, request.AccumulatedDepreciationAccountId, "Asset") ||
-            !HasType(accountTypes, request.DepreciationExpenseAccountId, "Expense") ||
-            !(HasType(accountTypes, request.CreditAccountId, "Asset") ||
-              HasType(accountTypes, request.CreditAccountId, "Liability")) ||
-            request.AssetAccountId == request.AccumulatedDepreciationAccountId ||
-            request.CreditAccountId == request.AssetAccountId ||
+        var accountErrors = new Dictionary<string, string[]>();
+        if (!HasType(accountTypes, request.AssetAccountId, "Asset"))
+            accountErrors["assetAccountId"] = ["Choose an active, postable fixed asset account."];
+        if (!HasType(accountTypes, request.AccumulatedDepreciationAccountId, "Asset"))
+            accountErrors["accumulatedDepreciationAccountId"] = ["Choose an active, postable accumulated depreciation asset account."];
+        if (!HasType(accountTypes, request.DepreciationExpenseAccountId, "Expense"))
+            accountErrors["depreciationExpenseAccountId"] = ["Choose an active, postable depreciation expense account."];
+        if (!HasType(accountTypes, request.CreditAccountId, "Asset") &&
+            !HasType(accountTypes, request.CreditAccountId, "Liability"))
+            accountErrors["creditAccountId"] = ["Choose an active, postable asset or liability account."];
+        if (request.AssetAccountId == request.AccumulatedDepreciationAccountId)
+            accountErrors["accumulatedDepreciationAccountId"] = ["Choose an account different from the fixed asset account."];
+        if (request.CreditAccountId == request.AssetAccountId ||
             request.CreditAccountId == request.AccumulatedDepreciationAccountId)
-            throw Validation("accounts", "Choose distinct posting accounts: a fixed asset and accumulated depreciation asset, a depreciation expense, and an asset or liability acquisition credit account.");
+            accountErrors["creditAccountId"] = ["Choose an account different from the fixed asset accounts."];
+        if (accountErrors.Count > 0)
+            throw new FixedAssetValidationException(accountErrors);
 
         var functionalCost = decimal.Round(request.AcquisitionCost, places, MidpointRounding.AwayFromZero);
         var asset = new FixedAsset
@@ -405,12 +426,18 @@ public sealed class FixedAssetService(AppDbContext db, ICurrentTenant currentTen
         var accountTypes = await GetAccountTypesAsync(companyId,
             [request.CashAccountId, request.GainAccountId, request.LossAccountId],
             cancellationToken);
-        if ((request.Proceeds > 0 && !HasType(accountTypes, request.CashAccountId, "Asset")) ||
-            !HasType(accountTypes, request.GainAccountId, "Revenue") ||
-            !HasType(accountTypes, request.LossAccountId, "Expense") ||
-            (request.Proceeds > 0 && (request.CashAccountId == asset.AssetAccountId ||
-                request.CashAccountId == asset.AccumulatedDepreciationAccountId)))
-            throw Validation("accounts", "Choose an asset account for proceeds, a revenue account for gains, and an expense account for losses.");
+        var accountErrors = new Dictionary<string, string[]>();
+        if (request.Proceeds > 0 && !HasType(accountTypes, request.CashAccountId, "Asset"))
+            accountErrors["cashAccountId"] = ["Choose an active, postable asset account for disposal proceeds."];
+        if (!HasType(accountTypes, request.GainAccountId, "Revenue"))
+            accountErrors["gainAccountId"] = ["Choose an active, postable revenue account for disposal gains."];
+        if (!HasType(accountTypes, request.LossAccountId, "Expense"))
+            accountErrors["lossAccountId"] = ["Choose an active, postable expense account for disposal losses."];
+        if (request.Proceeds > 0 && (request.CashAccountId == asset.AssetAccountId ||
+            request.CashAccountId == asset.AccumulatedDepreciationAccountId))
+            accountErrors["cashAccountId"] = ["Choose a proceeds account different from the asset accounts being disposed."];
+        if (accountErrors.Count > 0)
+            throw new FixedAssetValidationException(accountErrors);
         var depreciations = await db.FixedAssetDepreciations
             .Where(item => item.CompanyId == companyId && item.FixedAssetId == assetId)
             .ToListAsync(cancellationToken);

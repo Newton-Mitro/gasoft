@@ -215,6 +215,17 @@ export class StartingBalancesPageComponent implements OnInit, OnDestroy {
     this.requestSubscription.add(this.optionData.getOpeningBalanceAccountOptions().subscribe({
       next: options => {
         this.accountOptions = options;
+        const hasOnlyEmptyInitialLine = this.lines.length === 1 &&
+          this.lines[0].accountId === null &&
+          this.lines[0].debit === null &&
+          this.lines[0].credit === null;
+        if (hasOnlyEmptyInitialLine) {
+          this.lines = options.map(option => ({
+            accountId: Number(option.value),
+            debit: null,
+            credit: null,
+          }));
+        }
         this.accountsLoading = false;
         this.changeDetector.markForCheck();
       },

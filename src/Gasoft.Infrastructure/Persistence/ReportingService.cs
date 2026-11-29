@@ -1,4 +1,5 @@
 using Gasoft.Application.Abstractions;
+using Gasoft.Application.Billing;
 using Gasoft.Application.Reports;
 using Microsoft.EntityFrameworkCore;
 
@@ -545,6 +546,23 @@ public sealed class ReportingService(AppDbContext db) : IReportingService
             group allocation by allocation.SalesInvoiceId!.Value into grouped
             select new { DocumentId = grouped.Key, Amount = grouped.Sum(item => item.Amount) })
             .ToDictionaryAsync(item => item.DocumentId, item => item.Amount, cancellationToken);
+        var credited = await db.SalesCreditNotes.AsNoTracking()
+            .Where(note => note.CompanyId == companyId && note.Status == "Posted" &&
+                           note.CreditNoteDate <= asOfDate)
+            .GroupBy(note => note.SalesInvoiceId)
+            .Select(group => new { DocumentId = group.Key, Amount = group.Sum(note => note.GrandTotal) })
+            .ToDictionaryAsync(item => item.DocumentId, item => item.Amount, cancellationToken);
+        var refunded = await (
+            from refund in db.CustomerRefunds.AsNoTracking()
+            join note in db.SalesCreditNotes.AsNoTracking()
+                on new { refund.TenantId, refund.CompanyId, Id = refund.SalesCreditNoteId }
+                equals new { note.TenantId, note.CompanyId, Id = note.Id }
+            where refund.CompanyId == companyId && refund.Status == "Posted" &&
+                  refund.RefundDate <= asOfDate && note.Status == "Posted" &&
+                  note.CreditNoteDate <= asOfDate
+            group refund by note.SalesInvoiceId into grouped
+            select new { DocumentId = grouped.Key, Amount = grouped.Sum(item => item.Amount) })
+            .ToDictionaryAsync(item => item.DocumentId, item => item.Amount, cancellationToken);
         var documents = await (
             from invoice in db.SalesInvoices.AsNoTracking()
             join party in db.Parties.AsNoTracking() on invoice.CustomerId equals party.Id
@@ -561,7 +579,7 @@ public sealed class ReportingService(AppDbContext db) : IReportingService
                 invoice.CurrencyCode,
                 invoice.GrandTotal))
             .ToListAsync(cancellationToken);
-        return BuildAgingReport(companyId, currency, asOfDate, documents, allocated);
+        return BuildAgingReport(companyId, currency, asOfDate, documents, allocated, credited, refunded);
     }
 
     public async Task<AgingReportDto?> GetPayablesAgingAsync(
@@ -604,11 +622,17 @@ public sealed class ReportingService(AppDbContext db) : IReportingService
         string companyCurrency,
         DateOnly asOfDate,
         IReadOnlyList<AgingSourceDocument> documents,
-        IReadOnlyDictionary<long, decimal> allocated)
+        IReadOnlyDictionary<long, decimal> allocated,
+        IReadOnlyDictionary<long, decimal>? credited = null,
+        IReadOnlyDictionary<long, decimal>? refunded = null)
     {
         var rows = documents.Select(document =>
             {
-                var outstanding = document.OriginalAmount - allocated.GetValueOrDefault(document.Id);
+                var outstanding = SalesInvoiceBalance.AllocatableAmount(
+                    document.OriginalAmount,
+                    allocated.GetValueOrDefault(document.Id),
+                    credited?.GetValueOrDefault(document.Id) ?? 0,
+                    refunded?.GetValueOrDefault(document.Id) ?? 0);
                 var daysPastDue = Math.Max(asOfDate.DayNumber - document.DueDate.DayNumber, 0);
                 return new AgingDocumentDto(
                     document.Id,

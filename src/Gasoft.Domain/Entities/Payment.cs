@@ -8,6 +8,7 @@ public sealed class Payment : TenantOwnedEntity
     public long? JournalEntryId { get; set; }
     public required string PaymentNumber { get; set; }
     public required string Direction { get; set; }
+    public string? PaymentMethod { get; set; }
     public DateOnly PaymentDate { get; set; }
     public required string CurrencyCode { get; set; }
     public decimal ExchangeRate { get; set; }

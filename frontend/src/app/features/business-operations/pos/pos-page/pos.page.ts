@@ -20,8 +20,18 @@ import { NotificationService } from '../../../../shared/services/notification.se
 import { errorMessage } from '../../../../shared/utils/page-utils';
 import { Party } from '../../parties/party.model';
 import { PartyService } from '../../parties/party.service';
-import { PosSalePayload, PosSaleResult, PosSettings } from '../pos.model';
+import {
+  PosPaymentTender,
+  PosSalePayload,
+  PosSaleQuote,
+  PosSaleQuotePayload,
+  PosSaleResult,
+  PosSettings,
+} from '../pos.model';
 import { PosService } from '../pos.service';
+
+type PosPaymentMethod = PosPaymentTender['method'];
+type PosTenderForm = PosPaymentTender;
 
 interface CompanyOption {
   id: number;
@@ -71,6 +81,25 @@ export class PosPageComponent implements OnInit {
   settlementAccountId: number | null = null;
   inventoryAccountId: number | null = null;
   costOfGoodsSoldAccountId: number | null = null;
+  cardSettlementAccountId: number | null = null;
+  bankTransferSettlementAccountId: number | null = null;
+  mobileWalletSettlementAccountId: number | null = null;
+  otherSettlementAccountId: number | null = null;
+  loyaltyLiabilityAccountId: number | null = null;
+  loyaltyExpenseAccountId: number | null = null;
+  discountType: 'None' | 'Percentage' | 'Fixed' = 'None';
+  discountValue = 0;
+  pointsToRedeem = 0;
+  quote: PosSaleQuote | null = null;
+  quoteLoading = false;
+  tenders: PosTenderForm[] = [];
+  readonly paymentMethods: PosPaymentMethod[] = [
+    'Cash',
+    'Card',
+    'Bank transfer',
+    'Mobile wallet',
+    'Other',
+  ];
   private savedSettings: PosSettings | null = null;
 
   constructor(
@@ -171,8 +200,14 @@ export class PosPageComponent implements OnInit {
       this.hasOption('revenueAccounts', this.revenueAccountId) &&
       this.hasOption('assetAccounts', this.receivableAccountId) &&
       this.hasOption('assetAccounts', this.settlementAccountId) &&
+      this.hasOption('assetAccounts', this.cardSettlementAccountId) &&
+      this.hasOption('assetAccounts', this.bankTransferSettlementAccountId) &&
+      this.hasOption('assetAccounts', this.mobileWalletSettlementAccountId) &&
+      this.hasOption('assetAccounts', this.otherSettlementAccountId) &&
       this.hasOption('assetAccounts', this.inventoryAccountId) &&
       this.hasOption('expenseAccounts', this.costOfGoodsSoldAccountId) &&
+      this.hasOption('taxAccounts', this.loyaltyLiabilityAccountId) &&
+      this.hasOption('expenseAccounts', this.loyaltyExpenseAccountId) &&
       (this.taxCodeId === null ||
         (this.hasOption('taxCodes', this.taxCodeId) &&
           this.hasOption('taxAccounts', this.taxAccountId)))
@@ -202,9 +237,34 @@ export class PosPageComponent implements OnInit {
     );
   }
 
+  get canCompleteSale(): boolean {
+    if (!this.quote || this.saving) return false;
+    const due = Number(this.quote.amountDue);
+    const tenderTotal = this.tenders.reduce((total, tender) => total + Number(tender.amount), 0);
+    return Number.isFinite(due) &&
+      new Set(this.tenders.map((tender) => tender.method)).size === this.tenders.length &&
+      this.tenders.every((tender) =>
+        Number.isFinite(Number(tender.amount)) &&
+        Number(tender.amount) > 0 &&
+        this.hasOption('assetAccounts', tender.settlementAccountId),
+      ) &&
+      Math.abs(tenderTotal - due) < 0.000001;
+  }
+
+  isPositiveAmount(value: number | string): boolean {
+    return Number(value) > 0;
+  }
+
+  isPaymentMethodUsed(method: PosPaymentMethod, index: number): boolean {
+    return this.tenders.some((tender, tenderIndex) =>
+      tenderIndex !== index && tender.method === method,
+    );
+  }
+
   onSetupChanged(): void {
     this.setupError = '';
     if (this.taxCodeId === null) this.taxAccountId = null;
+    this.invalidateQuote();
   }
 
   saveCompanyDefaults(): void {
@@ -265,6 +325,7 @@ export class PosPageComponent implements OnInit {
     else this.cart = [...this.cart, { item, quantity: 1, unitPrice: item.unitSellingPrice }];
     this.formValidation.clear();
     this.lastSale = null;
+    this.invalidateQuote();
   }
 
   adjustQuantity(itemId: number, change: number): void {
@@ -275,6 +336,7 @@ export class PosPageComponent implements OnInit {
       line.quantity = quantity;
       const index = this.cart.indexOf(line);
       this.formValidation.clearField(`lines[${index}].quantity`);
+      this.invalidateQuote();
     }
   }
 
@@ -289,11 +351,51 @@ export class PosPageComponent implements OnInit {
   removeItem(itemId: number): void {
     this.cart = this.cart.filter((line) => line.item.id !== itemId);
     this.formValidation.clear();
+    this.invalidateQuote();
   }
 
   clearCart(): void {
     this.cart = [];
     this.formValidation.clear();
+    this.invalidateQuote();
+  }
+
+  onCheckoutDetailsChanged(): void {
+    this.invalidateQuote();
+  }
+
+  addTender(): void {
+    const method = this.paymentMethods.find(
+      (candidate) => !this.tenders.some((tender) => tender.method === candidate),
+    );
+    if (!method) return;
+    this.tenders = [
+      ...this.tenders,
+      { method, amount: 0, settlementAccountId: this.accountForPaymentMethod(method) ?? 0 },
+    ];
+  }
+
+  removeTender(index: number): void {
+    this.tenders = this.tenders.filter((_, tenderIndex) => tenderIndex !== index);
+  }
+
+  onTenderMethodChanged(tender: PosTenderForm): void {
+    tender.settlementAccountId = this.accountForPaymentMethod(tender.method) ?? 0;
+  }
+
+  accountForPaymentMethod(method: PosPaymentMethod): number | null {
+    switch (method) {
+      case 'Cash':
+        return this.settlementAccountId;
+      case 'Card':
+        return this.cardSettlementAccountId;
+      case 'Bank transfer':
+        return this.bankTransferSettlementAccountId;
+      case 'Mobile wallet':
+        return this.mobileWalletSettlementAccountId;
+      case 'Other':
+        return this.otherSettlementAccountId;
+    }
   }
 
   availableQuantity(itemId: number): number {
@@ -330,7 +432,7 @@ export class PosPageComponent implements OnInit {
     this.formValidation.clearField(field);
   }
 
-  checkout(): void {
+  reviewPayment(): void {
     this.formValidation.clear();
     const validationErrors = this.validateCheckout();
     this.formValidation.setErrors(validationErrors);
@@ -338,29 +440,66 @@ export class PosPageComponent implements OnInit {
       return;
     }
 
-    const saleDate = localDate();
+    this.quoteLoading = true;
+    this.error = '';
+    this.pos.quote(this.quotePayload()).subscribe({
+      next: (quote) => {
+        this.quote = quote;
+        const amountDue = Number(quote.amountDue);
+        this.tenders = amountDue > 0
+          ? [{
+              method: 'Cash',
+              amount: amountDue,
+              settlementAccountId: this.settlementAccountId!,
+            }]
+          : [];
+        this.quoteLoading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: (error) => {
+        this.quoteLoading = false;
+        const details = errorMessage(error, 'Could not calculate the sale total.');
+        const validationErrors = serverValidationErrors(error);
+        if (Object.keys(validationErrors).length) {
+          this.formValidation.setErrors(validationErrors);
+          this.error = Object.keys(this.formValidation.unmatchedErrors()).length ? details : '';
+        } else {
+          this.error = details;
+        }
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  checkout(): void {
+    this.formValidation.clear();
+    const validationErrors = this.validateCheckout();
+    this.formValidation.setErrors(validationErrors);
+    if (Object.keys(validationErrors).length) return;
+    if (!this.quote) {
+      this.reviewPayment();
+      return;
+    }
+    if (!this.canCompleteSale) {
+      this.error = 'Payment amounts must equal the amount due.';
+      return;
+    }
+
     const reference = createReference();
-    const taxCodeId = this.taxCodeId || null;
     const payload: PosSalePayload = {
-      partyId: this.partyId!,
+      ...this.quotePayload(),
       invoiceNumber: `POS-${reference}`,
       paymentNumber: `POS-PAY-${reference}`,
-      saleDate,
-      currencyCode: this.functionalCurrencyCode,
-      exchangeRate: 1,
-      lines: this.cart.map((line) => ({
-        itemId: line.item.id,
-        description: `${line.item.sku} · ${line.item.name}`,
-        revenueAccountId: this.revenueAccountId!,
-        taxCodeId,
-        quantity: Number(line.quantity),
-        unitPrice: Number(line.unitPrice),
-      })),
+      tenders: this.tenders,
+      loyaltyLiabilityAccountId: this.loyaltyLiabilityAccountId!,
+      loyaltyExpenseAccountId: this.loyaltyExpenseAccountId!,
       warehouseId: this.warehouseId!,
       journalId: this.journalId!,
       accountingPeriodId: this.accountingPeriodId!,
       receivableAccountId: this.receivableAccountId!,
-      taxAccounts: taxCodeId ? [{ taxCodeId, accountId: this.taxAccountId! }] : [],
+      taxAccounts: this.taxCodeId
+        ? [{ taxCodeId: this.taxCodeId, accountId: this.taxAccountId! }]
+        : [],
       settlementAccountId: this.settlementAccountId!,
       inventoryAccountId: this.inventoryAccountId!,
       costOfGoodsSoldAccountId: this.costOfGoodsSoldAccountId!,
@@ -374,6 +513,10 @@ export class PosPageComponent implements OnInit {
         this.lastSale = result;
         this.cart = [];
         this.search = '';
+        this.discountType = 'None';
+        this.discountValue = 0;
+        this.pointsToRedeem = 0;
+        this.invalidateQuote();
         this.saving = false;
         this.notifications.success(`Sale ${result.invoice.invoiceNumber} completed.`);
         this.balancesApi.getAll().subscribe({
@@ -408,8 +551,34 @@ export class PosPageComponent implements OnInit {
     });
   }
 
+  private quotePayload(): PosSaleQuotePayload {
+    const taxCodeId = this.taxCodeId || null;
+    return {
+      partyId: this.partyId!,
+      saleDate: localDate(),
+      currencyCode: this.functionalCurrencyCode,
+      exchangeRate: 1,
+      lines: this.cart.map((line) => ({
+        itemId: line.item.id,
+        description: `${line.item.sku} · ${line.item.name}`,
+        revenueAccountId: this.revenueAccountId!,
+        taxCodeId,
+        quantity: Number(line.quantity),
+        unitPrice: Number(line.unitPrice),
+      })),
+      discountType: this.discountType,
+      discountValue: this.discountType === 'None' ? 0 : Number(this.discountValue),
+      pointsToRedeem: Number(this.pointsToRedeem),
+    };
+  }
+
   printReceipt(): void {
     window.print();
+  }
+
+  private invalidateQuote(): void {
+    this.quote = null;
+    this.tenders = [];
   }
 
   private validateCheckout(): FormValidationErrors {
@@ -443,7 +612,31 @@ export class PosPageComponent implements OnInit {
       [
         'settlementAccountId',
         this.settlementAccountId,
-        'Select a cash or card account.',
+        'Select a cash settlement account.',
+        this.options['assetAccounts'] ?? [],
+      ],
+      [
+        'cardSettlementAccountId',
+        this.cardSettlementAccountId,
+        'Select a card settlement account.',
+        this.options['assetAccounts'] ?? [],
+      ],
+      [
+        'bankTransferSettlementAccountId',
+        this.bankTransferSettlementAccountId,
+        'Select a bank transfer settlement account.',
+        this.options['assetAccounts'] ?? [],
+      ],
+      [
+        'mobileWalletSettlementAccountId',
+        this.mobileWalletSettlementAccountId,
+        'Select a mobile wallet settlement account.',
+        this.options['assetAccounts'] ?? [],
+      ],
+      [
+        'otherSettlementAccountId',
+        this.otherSettlementAccountId,
+        'Select an other-method settlement account.',
         this.options['assetAccounts'] ?? [],
       ],
       [
@@ -458,11 +651,46 @@ export class PosPageComponent implements OnInit {
         'Select a cost of goods sold account.',
         this.options['expenseAccounts'] ?? [],
       ],
+      [
+        'loyaltyLiabilityAccountId',
+        this.loyaltyLiabilityAccountId,
+        'Select a loyalty points liability account.',
+        this.options['taxAccounts'] ?? [],
+      ],
+      [
+        'loyaltyExpenseAccountId',
+        this.loyaltyExpenseAccountId,
+        'Select a loyalty rewards expense account.',
+        this.options['expenseAccounts'] ?? [],
+      ],
     ];
     for (const [field, value, message, options] of requiredSelections) {
       if (!isPositiveId(value) || !options.some((option) => Number(option.value) === value)) {
         errors[field] = [message];
       }
+    }
+
+    if (
+      this.discountType === 'Percentage' &&
+      (!Number.isFinite(Number(this.discountValue)) ||
+        Number(this.discountValue) <= 0 ||
+        Number(this.discountValue) >= 100)
+    ) {
+      errors['discountValue'] = ['Enter a percentage greater than zero and less than 100.'];
+    } else if (
+      this.discountType === 'Fixed' &&
+      (!Number.isFinite(Number(this.discountValue)) ||
+        Number(this.discountValue) <= 0 ||
+        Number(this.discountValue) >= this.subtotal)
+    ) {
+      errors['discountValue'] = ['Enter a fixed discount greater than zero and less than the subtotal.'];
+    }
+
+    if (
+      !Number.isSafeInteger(Number(this.pointsToRedeem)) ||
+      Number(this.pointsToRedeem) < 0
+    ) {
+      errors['pointsToRedeem'] = ['Enter a whole number of points to redeem.'];
     }
 
     if (this.taxCodeId !== null) {
@@ -532,10 +760,16 @@ export class PosPageComponent implements OnInit {
       revenueAccountId: this.revenueAccountId,
       receivableAccountId: this.receivableAccountId,
       settlementAccountId: this.settlementAccountId,
+      cardSettlementAccountId: this.cardSettlementAccountId,
+      bankTransferSettlementAccountId: this.bankTransferSettlementAccountId,
+      mobileWalletSettlementAccountId: this.mobileWalletSettlementAccountId,
+      otherSettlementAccountId: this.otherSettlementAccountId,
       taxCodeId: this.taxCodeId,
       taxAccountId: this.taxAccountId,
       inventoryAccountId: this.inventoryAccountId,
       costOfGoodsSoldAccountId: this.costOfGoodsSoldAccountId,
+      loyaltyLiabilityAccountId: this.loyaltyLiabilityAccountId,
+      loyaltyExpenseAccountId: this.loyaltyExpenseAccountId,
     };
   }
 
@@ -546,10 +780,16 @@ export class PosPageComponent implements OnInit {
     this.revenueAccountId = settings.revenueAccountId;
     this.receivableAccountId = settings.receivableAccountId;
     this.settlementAccountId = settings.settlementAccountId;
+    this.cardSettlementAccountId = settings.cardSettlementAccountId;
+    this.bankTransferSettlementAccountId = settings.bankTransferSettlementAccountId;
+    this.mobileWalletSettlementAccountId = settings.mobileWalletSettlementAccountId;
+    this.otherSettlementAccountId = settings.otherSettlementAccountId;
     this.taxCodeId = settings.taxCodeId;
     this.taxAccountId = settings.taxAccountId;
     this.inventoryAccountId = settings.inventoryAccountId;
     this.costOfGoodsSoldAccountId = settings.costOfGoodsSoldAccountId;
+    this.loyaltyLiabilityAccountId = settings.loyaltyLiabilityAccountId;
+    this.loyaltyExpenseAccountId = settings.loyaltyExpenseAccountId;
   }
 }
 

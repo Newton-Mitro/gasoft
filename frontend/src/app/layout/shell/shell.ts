@@ -49,6 +49,7 @@ export class Shell {
   readonly appName = appBrandingConfig.appName;
 
   mobileNavOpen = false;
+  topbarProfileMenuOpen = false;
   readonly companies = signal<CompanyOption[]>([]);
   readonly companyLoadError = signal('');
   readonly sections: NavSection[] = [
@@ -193,6 +194,19 @@ export class Shell {
   @HostListener('document:keydown.escape')
   closeMobileNavigation(): void {
     this.mobileNavOpen = false;
+    this.topbarProfileMenuOpen = false;
+  }
+
+  @HostListener('document:click', ['$event'])
+  closeTopbarProfileMenu(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Element && !target.closest('.topbar-profile-menu')) {
+      this.topbarProfileMenuOpen = false;
+    }
+  }
+
+  toggleTopbarProfileMenu(): void {
+    this.topbarProfileMenuOpen = !this.topbarProfileMenuOpen;
   }
 
   setThemeMode(value: string): void {

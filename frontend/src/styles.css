@@ -2612,6 +2612,19 @@ html[data-accent] :is(.content-area, .auth-page) :is(.alert.error, .alert.succes
   flex-direction: column;
 }
 
+@media (max-width: 760px) {
+  .content-area:has(app-pagination):has(app-bank-reconciliation-page) {
+    height: auto;
+    min-height: calc(100dvh - 62px);
+    overflow: visible;
+  }
+
+  .content-area:has(app-pagination):has(app-bank-reconciliation-page) > router-outlet + * {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+}
+
 .content-area:has(app-pagination) .order-items,
 .content-area:has(app-pagination) .order-detail .detail-table {
   min-height: 0;
@@ -3458,6 +3471,139 @@ html[data-theme='dark'] .app-shell .main-content .pos-search kbd {
   display: grid;
   gap: 4px;
   margin-bottom: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+:root .content-area .pos-quick-settings-heading::-webkit-details-marker {
+  display: none;
+}
+
+:root .content-area .pos-quick-settings-heading:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+
+:root .content-area .pos-settings-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warning-text) 10%, var(--surface));
+  color: var(--warning-text);
+  font-size: 9px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+:root .content-area .pos-settings-status.ready {
+  background: color-mix(in srgb, var(--success-text) 10%, var(--surface));
+  color: var(--success-text);
+}
+
+:root .content-area .pos-quick-settings[open] .pos-settings-status i {
+  transform: rotate(180deg);
+}
+
+:root .content-area .pos-settings-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+:root .content-area .pos-quick-settings-body {
+  padding: 8px 0 2px;
+}
+
+:root .content-area .pos-deal-fields,
+:root .content-area .pos-sale-summary,
+:root .content-area .pos-tenders {
+  display: grid;
+  gap: 8px;
+}
+
+:root .content-area .pos-deal-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 8px 0;
+}
+
+:root .content-area .pos-deal-fields input {
+  width: 100%;
+  min-height: 37px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font: inherit;
+}
+
+:root .content-area .pos-sale-summary {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+:root .content-area .pos-sale-summary > div,
+:root .content-area .tender-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+:root .content-area .pos-sale-summary span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+:root .content-area .pos-sale-summary strong {
+  color: var(--text-strong);
+  font-size: 10px;
+}
+
+:root .content-area .pos-sale-summary .sale-grand-total,
+:root .content-area .pos-sale-summary .amount-due {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+:root .content-area .pos-sale-summary .amount-due strong {
+  color: var(--accent-text);
+  font-size: 18px;
+}
+
+:root .content-area .pos-sale-summary .discount-row strong,
+:root .content-area .pos-sale-summary .points-row strong {
+  color: var(--success-text);
+}
+
+:root .content-area .points-earned {
+  color: var(--success-text);
+  font-size: 9px;
+}
+
+:root .content-area .pos-tenders {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+:root .content-area .tender-heading strong {
+  color: var(--text-strong);
+  font-size: 11px;
+}
+
+:root .content-area .pos-tender-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+  align-items: end;
+  gap: 8px;
+}
+
+:root .content-area .pos-tender-row .customer-field {
+  margin: 0;
 }
 
 :root .content-area .pos-quick-settings-heading strong {

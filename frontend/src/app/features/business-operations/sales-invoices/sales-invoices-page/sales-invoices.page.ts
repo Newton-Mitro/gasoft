@@ -103,8 +103,17 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
   submit(): void {
     const partyId = Number(this.form['partyId']);
     const exchangeRate = Number(this.form['exchangeRate']);
+    const invoiceDate = String(this.form['invoiceDate'] ?? '');
+    const dueDate = String(this.form['dueDate'] ?? '');
+    if (!isDateOnly(invoiceDate) || !isDateOnly(dueDate)) {
+      this.error = 'Enter a valid invoice date and due date.';
+      return;
+    }
+    if (dueDate < invoiceDate) {
+      this.error = 'Due date must be on or after the invoice date.';
+      return;
+    }
     if (!isPositiveId(partyId) || !String(this.form['invoiceNumber'] ?? '').trim() ||
-      !String(this.form['invoiceDate'] ?? '') || !String(this.form['dueDate'] ?? '') ||
       !String(this.form['currencyCode'] ?? '').trim() || !Number.isFinite(exchangeRate) || exchangeRate <= 0 ||
       !this.documentLines.length || this.documentLines.some(line =>
         !isPositiveId(Number(line.accountId)) ||
@@ -119,8 +128,8 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
     const payload: SalesInvoicePayload = {
       partyId,
       invoiceNumber: String(this.form['invoiceNumber']).trim(),
-      invoiceDate: String(this.form['invoiceDate']),
-      dueDate: String(this.form['dueDate']),
+      invoiceDate,
+      dueDate,
       currencyCode: String(this.form['currencyCode']),
       exchangeRate,
       lines: this.documentLines.map(line => ({
@@ -254,6 +263,7 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
 
   private loadRows(): void {
     this.loading = true;
+    this.error = '';
     this.invoices.getPage(this.page, this.pageSize).subscribe({
       next: result => {
         this.rows = result.items;
@@ -265,8 +275,11 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
         this.changeDetector.markForCheck();
       },
       error: error => {
-        this.error = '';
-        this.notifications.error(errorMessage(error, 'Could not load sales invoices.'));
+        this.error = errorMessage(error, 'Could not load sales invoices.');
+        this.rows = [];
+        this.totalCount = 0;
+        this.totalPages = 0;
+        this.notifications.error(this.error);
         this.loading = false;
         this.changeDetector.markForCheck();
       },
@@ -338,4 +351,10 @@ function toRecordId(params: ParamMap): number | null {
 
 function isPositiveId(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
+}
+
+function isDateOnly(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 }

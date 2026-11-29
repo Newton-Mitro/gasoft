@@ -54,7 +54,7 @@ export interface BalanceSheetReport {
 
 export interface CashFlowAccountBalance {
   accountId: number;
-  accountCode: string;
+  code: string;
   accountName: string;
   bankName: string;
   openingBalance: number;

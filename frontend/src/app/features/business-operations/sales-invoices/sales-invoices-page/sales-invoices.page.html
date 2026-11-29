@@ -81,14 +81,14 @@
           <span>{{ totalCount }} {{ totalCount === 1 ? 'record' : 'records' }}</span>
         </div>
       </div>
-      @if (!rows.length) {
+      @if (!rows.length && !error) {
         <div class="empty-state">
           <span class="empty-icon"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span>
           <h3>Nothing here yet</h3>
           <p>Create a customer invoice draft to begin.</p>
           <a class="button secondary" [routerLink]="[indexPath, 'create']">Create first invoice</a>
         </div>
-      } @else {
+      } @else if (rows.length) {
         <div class="table-scroll">
           <table>
             <thead>

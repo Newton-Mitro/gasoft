@@ -16,33 +16,82 @@
 @if (loading) {
   <div class="loading-card"><span class="spinner"></span> Preparing cash flow statement…</div>
 } @else if (report) {
-  <div class="statement-toolbar">
-    <div class="method-switch" role="group" aria-label="Cash flow method">
-      <button type="button" [class.active]="method === 'direct'" (click)="method = 'direct'">Direct method</button>
-      <button type="button" [class.active]="method === 'indirect'" (click)="method = 'indirect'">Indirect method</button>
-    </div>
-    <span class="table-badge">{{ report.currencyCode }} functional currency</span>
-  </div>
-  <section class="cash-flow-visual panel" aria-label="Cash flow by activity">
-    <div class="cash-flow-visual-heading">
-      <div><p class="eyebrow">CASH MOVEMENT</p><h2>Net flow by activity</h2></div>
-      <span>{{ method === 'direct' ? 'Direct method' : 'Indirect method' }}</span>
-    </div>
-    <div class="cash-flow-visual-grid">
-      @for (flow of cashFlowVisuals; track flow.label) {
-        <div class="cash-flow-visual-item" [class.negative]="flow.amount < 0">
-          <div class="cash-flow-visual-label"><span>{{ flow.label }}</span><strong>{{ formatAmount(flow.amount) }}</strong></div>
-          <div class="cash-flow-visual-track" role="meter" [attr.aria-label]="flow.label + ' net cash flow'" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="flow.width">
-            <span [style.width.%]="flow.width"></span>
+  <nav class="cash-flow-tabs" role="tablist" aria-label="Cash flow report sections">
+    <button type="button" role="tab" [class.active]="activeView === 'overview'" [attr.aria-selected]="activeView === 'overview'" (click)="activeView = 'overview'">Overview</button>
+    <button type="button" role="tab" [class.active]="activeView === 'statement'" [attr.aria-selected]="activeView === 'statement'" (click)="activeView = 'statement'">Cash flow statement</button>
+    <button type="button" role="tab" [class.active]="activeView === 'cash-accounts'" [attr.aria-selected]="activeView === 'cash-accounts'" (click)="activeView = 'cash-accounts'">Cash accounts</button>
+    <button type="button" role="tab" [class.active]="activeView === 'classifications'" [attr.aria-selected]="activeView === 'classifications'" (click)="activeView = 'classifications'">Account classifications</button>
+  </nav>
+  @if (activeView === 'overview') {
+    <section class="cash-overview" aria-label="Cash flow overview">
+      <article class="cash-overview-hero panel" [class.negative]="selectedNetCashIncrease < 0">
+        <div class="cash-overview-hero-copy">
+          <div class="cash-overview-kicker">
+            <span class="cash-overview-icon"><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i></span>
+            <span>NET CASH FLOW</span>
+          </div>
+          <h2>{{ formatAmount(selectedNetCashIncrease) }}</h2>
+          <p>Net increase / (decrease) · {{ report.from }} to {{ report.to }}</p>
+        </div>
+        <div class="cash-overview-hero-controls">
+          <span class="cash-overview-currency">{{ report.currencyCode }} functional currency</span>
+          <div class="method-switch" role="group" aria-label="Cash flow calculation method">
+            <button type="button" [class.active]="method === 'direct'" [attr.aria-pressed]="method === 'direct'" (click)="method = 'direct'">Direct</button>
+            <button type="button" [class.active]="method === 'indirect'" [attr.aria-pressed]="method === 'indirect'" (click)="method = 'indirect'">Indirect</button>
           </div>
         </div>
-      }
+      </article>
+
+      <article class="cash-overview-balance panel">
+        <div class="cash-overview-section-heading">
+          <div><span class="eyebrow">CASH POSITION</span><h2>Opening to closing</h2></div>
+          <i class="fa-solid fa-vault" aria-hidden="true"></i>
+        </div>
+        <div class="cash-position-flow">
+          <div><span>Opening cash</span><strong>{{ formatAmount(report.openingBalance) }}</strong></div>
+          <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+          <div><span>Closing cash</span><strong>{{ formatAmount(report.closingBalance) }}</strong></div>
+        </div>
+        <div class="cash-position-change">
+          <span>Actual cash movement</span>
+          <strong [class.negative]="report.actualCashMovement < 0">
+            <i class="fa-solid" [class.fa-arrow-trend-up]="report.actualCashMovement >= 0" [class.fa-arrow-trend-down]="report.actualCashMovement < 0" aria-hidden="true"></i>
+            {{ formatAmount(report.actualCashMovement) }}
+          </strong>
+        </div>
+      </article>
+
+      <section class="cash-activity-overview" aria-label="Net cash flow by activity">
+        <div class="cash-activity-heading">
+          <div><span class="eyebrow">WHERE CASH MOVED</span><h2>Activity breakdown</h2></div>
+          <span>{{ method === 'direct' ? 'Direct method' : 'Indirect method' }}</span>
+        </div>
+        <div class="cash-activity-grid">
+          @for (flow of cashFlowVisuals; track flow.label) {
+            <article class="cash-activity-card panel" [class.negative]="flow.amount < 0">
+              <div class="cash-activity-card-heading">
+                <span class="cash-activity-icon"><i class="fa-solid" [class.fa-rotate]="flow.label === 'Operating'" [class.fa-arrow-right-arrow-left]="flow.label === 'Investing'" [class.fa-building-columns]="flow.label === 'Financing'" [class.fa-circle-question]="flow.label === 'Unclassified'" aria-hidden="true"></i></span>
+                <span>{{ flow.label }}</span>
+              </div>
+              <strong class="cash-activity-amount">{{ formatAmount(flow.amount) }}</strong>
+              <div class="cash-activity-track" role="meter" [attr.aria-label]="flow.label + ' net cash flow'" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="flow.width">
+                <span [style.width.%]="flow.width"></span>
+              </div>
+              <span class="cash-activity-caption">{{ flow.amount < 0 ? 'Net outflow' : flow.amount > 0 ? 'Net inflow' : 'No net movement' }}</span>
+            </article>
+          }
+        </div>
+      </section>
+    </section>
+  }
+    @if (activeView === 'statement') {
+    <div class="statement-toolbar">
+      <div class="method-switch" role="group" aria-label="Cash flow method">
+        <button type="button" [class.active]="method === 'direct'" (click)="method = 'direct'">Direct method</button>
+        <button type="button" [class.active]="method === 'indirect'" (click)="method = 'indirect'">Indirect method</button>
+      </div>
+      <span class="table-badge">{{ report.currencyCode }} functional currency</span>
     </div>
-    <div class="cash-flow-visual-total">
-      <span>Net increase / (decrease) in cash</span>
-      <strong>{{ formatAmount(method === 'direct' ? report.direct.netCashIncrease : report.indirect.netCashIncrease) }}</strong>
-    </div>
-  </section>
   @if (method === 'direct') {
     <section class="statement-sections">
       @for (section of [report.direct.operating, report.direct.investing, report.direct.financing]; track section.category) {
@@ -127,7 +176,8 @@
       </article>
     </section>
   }
-
+  }
+  @if (activeView === 'cash-accounts') {
   <section class="table-panel panel">
     <div class="table-header">
       <div><h2>Cash and cash equivalents</h2><span>{{ report.from }} to {{ report.to }}</span></div>
@@ -139,7 +189,7 @@
         <thead><tr><th>Bank account</th><th>Ledger account</th><th>Opening</th><th>Change</th><th>Closing</th></tr></thead>
         <tbody>@for (account of report.cashAccounts; track account.accountId) {
           <tr><td><strong>{{ account.bankName }}</strong><small>{{ account.accountName }}</small></td>
-            <td>{{ account.accountCode }}</td><td class="amount">{{ formatAmount(account.openingBalance) }}</td>
+            <td>{{ account.code }}</td><td class="amount">{{ formatAmount(account.openingBalance) }}</td>
             <td class="amount">{{ formatAmount(account.cashChange) }}</td><td class="amount">{{ formatAmount(account.closingBalance) }}</td></tr>
         }</tbody>
         <tfoot><tr><th colspan="2">Total cash</th><td class="amount">{{ formatAmount(report.openingBalance) }}</td>
@@ -147,8 +197,9 @@
       </table></div>
     }
   </section>
-
-  <details class="classification-panel panel">
+  }
+  @if (activeView === 'classifications') {
+  <details class="classification-panel panel" open>
     <summary>Classify accounts for cash flow ({{ classifications.length }})</summary>
     <p>Map accounts used in cash transactions. For indirect presentation, also classify non-cash adjustments and operating working-capital accounts. Categories depend on your accounting policies.</p>
     <div class="table-scroll"><table>
@@ -177,4 +228,5 @@
       }</tbody>
     </table></div>
   </details>
+  }
 }

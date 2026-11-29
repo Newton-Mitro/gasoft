@@ -134,7 +134,7 @@ describe('FinancialReportService', () => {
       to: '2026-11-16',
       cashAccounts: [{
         accountId: 12,
-        accountCode: '1000',
+        code: '1000',
         accountName: 'Operating cash',
         bankName: 'Example Bank',
         openingBalance: 100,
@@ -176,7 +176,9 @@ describe('FinancialReportService', () => {
     new FinancialReportService(api).getCashFlow({
       fromDate: '2026-01-01',
       toDate: '2026-11-16',
-    }).subscribe();
+    }).subscribe(report => {
+      expect(report.cashAccounts[0]?.code).toBe('1000');
+    });
 
     expect(calls).toEqual([
       ['reports/cash-flow', true, 'fromDate=2026-01-01&toDate=2026-11-16'],

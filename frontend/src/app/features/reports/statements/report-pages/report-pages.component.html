@@ -1,4 +1,4 @@
-<div class="page-heading">
+<div class="page-heading" [class.trial-balance-heading]="reportType === 'trial-balance'">
   <div>
     <p class="eyebrow">FINANCIAL REPORTS</p>
     <h1><i class="page-heading-icon fa-solid fa-chart-line" aria-hidden="true"></i>{{ title }}</h1>
@@ -6,7 +6,7 @@
   </div>
 </div>
 @if (error) { <div class="alert error">{{ error }}</div> }
-<section class="report-filters panel">
+<section class="report-filters panel" [class.trial-balance-filters]="reportType === 'trial-balance'">
   @if (reportType === 'balance-sheet') {
     <div><label>As of date<app-input type="date" name="asOfDate" [(ngModel)]="asOfDate" (ngModelChange)="onDateChange()" /></label></div>
     <span class="filter-hint">Balances include posted journal entries through this date. Unclosed earnings are included in equity.</span>
@@ -16,16 +16,24 @@
     <span class="filter-hint">Only posted journal entries are included.</span>
   }
 </section>
-<section class="report-summary">
-  @for (card of summaryCards; track card.label) {
-    <article class="report-total" [class.highlight]="card.highlight">
+<section class="report-summary" [class.trial-balance-summary]="reportType === 'trial-balance'" aria-label="Report totals">
+  @for (card of summaryCards; track card.label; let index = $index) {
+    <article class="report-total" [class.highlight]="card.highlight" [class.trial-debit]="reportType === 'trial-balance' && index === 0" [class.trial-credit]="reportType === 'trial-balance' && index === 1">
+      @if (reportType === 'trial-balance') {
+        <span class="trial-total-icon" aria-hidden="true">
+          <i class="fa-solid" [class.fa-arrow-down]="index === 0" [class.fa-arrow-up]="index === 1"></i>
+        </span>
+      }
       <span>{{ card.label }}</span>
       <strong>{{ formatCurrency(card.value) }}</strong>
+      @if (reportType === 'trial-balance') {
+        <small>Posted balances for this period</small>
+      }
     </article>
   }
 </section>
 @if (!loading) {
-  <section class="report-visual panel" [attr.aria-label]="title + ' visual overview'">
+  <section class="report-visual panel" [class.trial-balance-visual]="reportType === 'trial-balance'" [attr.aria-label]="title + ' visual overview'">
     <div class="report-visual-heading">
       <div>
         <p class="eyebrow">VISUAL OVERVIEW</p>
@@ -59,10 +67,10 @@
 }
 @if (loading) { <div class="loading-card"><span class="spinner"></span> Loading {{ title.toLowerCase() }}…</div> }
 @if (!loading) {
-  <section class="table-panel panel">
+  <section class="table-panel panel" [class.trial-balance-table-panel]="reportType === 'trial-balance'">
     <div class="table-header">
       <div>
-        <h2>{{ reportType === 'balance-sheet' ? 'Assets, liabilities & equity' : 'Account detail' }}</h2>
+        <h2>{{ reportType === 'balance-sheet' ? 'Assets, liabilities & equity' : reportType === 'trial-balance' ? 'Account balances' : 'Account detail' }}</h2>
         <span>{{ rows.length }} {{ rows.length === 1 ? 'account' : 'accounts' }}</span>
       </div>
       <span class="table-badge">{{ currencyCode }}</span>
@@ -75,7 +83,7 @@
       </div>
     } @else {
       <div class="table-scroll">
-        <table>
+        <table [class.trial-balance-table]="reportType === 'trial-balance'">
           <thead>
             <tr>
               <th>Account code</th><th>Account name</th><th>Account type</th>
@@ -87,18 +95,27 @@
           <tbody>
             @for (row of rows; track row.accountCode) {
               <tr>
-                <td>{{ row.accountCode }}</td>
-                <td>{{ row.accountName }}</td>
-                <td>{{ row.accountType }}</td>
+                <td class="account-code">{{ row.accountCode }}</td>
+                <td class="account-name">{{ row.accountName }}</td>
+                <td class="account-type-cell"><span>{{ row.accountType }}</span></td>
                 @if (reportType === 'trial-balance') {
-                  <td>{{ formatCurrency(row.amount) }}</td>
-                  <td>{{ formatCurrency(row.credit ?? 0) }}</td>
+                  <td class="amount">{{ formatCurrency(row.amount) }}</td>
+                  <td class="amount">{{ formatCurrency(row.credit ?? 0) }}</td>
                 } @else {
                   <td>{{ formatCurrency(row.amount) }}</td>
                 }
               </tr>
             }
           </tbody>
+          @if (reportType === 'trial-balance') {
+            <tfoot>
+              <tr>
+                <th colspan="3">Trial balance totals</th>
+                <td class="amount">{{ formatCurrency(summaryCards[0]?.value ?? 0) }}</td>
+                <td class="amount">{{ formatCurrency(summaryCards[1]?.value ?? 0) }}</td>
+              </tr>
+            </tfoot>
+          }
         </table>
       </div>
     }

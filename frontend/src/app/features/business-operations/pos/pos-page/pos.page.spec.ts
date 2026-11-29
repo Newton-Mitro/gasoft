@@ -101,10 +101,25 @@ describe('PosPageComponent checkout validation', () => {
         { value: 6, label: 'Receivables' },
         { value: 7, label: 'Cash' },
         { value: 8, label: 'Inventory' },
+        { value: 10, label: 'Card' },
+        { value: 11, label: 'Bank' },
+        { value: 12, label: 'Wallet' },
+        { value: 13, label: 'Other' },
       ],
       expenseAccounts: [{ value: 9, label: 'Cost of goods sold' }],
       taxCodes: [],
+      taxAccounts: [{ value: 14, label: 'Loyalty liability' }],
     };
+    page.cardSettlementAccountId = 10;
+    page.bankTransferSettlementAccountId = 11;
+    page.mobileWalletSettlementAccountId = 12;
+    page.otherSettlementAccountId = 13;
+    page.loyaltyLiabilityAccountId = 14;
+    page.loyaltyExpenseAccountId = 15;
+    page.options['expenseAccounts'] = [
+      { value: 9, label: 'Cost of goods sold' },
+      { value: 15, label: 'Loyalty expense' },
+    ];
     page.balances = [{ itemId: 11, warehouseId: 2, quantity: 3 } as InventoryBalance];
     page.cart = [{
       item: {
@@ -119,6 +134,7 @@ describe('PosPageComponent checkout validation', () => {
     }];
     page.functionalCurrencyCode = 'USD';
 
+    page.reviewPayment();
     page.checkout();
 
     expect(checkout).toHaveBeenCalledWith(expect.objectContaining({
@@ -126,6 +142,9 @@ describe('PosPageComponent checkout validation', () => {
       journalId: 3,
       accountingPeriodId: 4,
       settlementAccountId: 7,
+      loyaltyLiabilityAccountId: 14,
+      loyaltyExpenseAccountId: 15,
+      tenders: [{ method: 'Cash', amount: 12, settlementAccountId: 7 }],
     }));
   });
 
@@ -141,6 +160,12 @@ describe('PosPageComponent checkout validation', () => {
       taxAccountId: null,
       inventoryAccountId: 8,
       costOfGoodsSoldAccountId: 9,
+      cardSettlementAccountId: 10,
+      bankTransferSettlementAccountId: 11,
+      mobileWalletSettlementAccountId: 12,
+      otherSettlementAccountId: 13,
+      loyaltyLiabilityAccountId: 14,
+      loyaltyExpenseAccountId: 15,
     };
     const saveSettings = vi.fn(() => of(settings));
     const page = createPage(vi.fn(), true, saveSettings);
@@ -153,10 +178,17 @@ describe('PosPageComponent checkout validation', () => {
         { value: 6, label: 'Receivables' },
         { value: 7, label: 'Cash' },
         { value: 8, label: 'Inventory' },
+        { value: 10, label: 'Card' },
+        { value: 11, label: 'Bank' },
+        { value: 12, label: 'Wallet' },
+        { value: 13, label: 'Other' },
       ],
-      expenseAccounts: [{ value: 9, label: 'Cost of goods sold' }],
+      expenseAccounts: [
+        { value: 9, label: 'Cost of goods sold' },
+        { value: 15, label: 'Loyalty expense' },
+      ],
       taxCodes: [],
-      taxAccounts: [],
+      taxAccounts: [{ value: 14, label: 'Loyalty liability' }],
     };
     Object.assign(page, settings);
 
@@ -252,7 +284,22 @@ describe('PosPageComponent checkout validation', () => {
           {} as never,
           {} as never,
           {} as never,
-          { checkout, saveSettings } as never,
+          {
+            checkout,
+            saveSettings,
+            quote: vi.fn(() => of({
+              subtotal: 12,
+              discountAmount: 0,
+              netTotal: 12,
+              taxTotal: 0,
+              grandTotal: 12,
+              availablePoints: 0,
+              pointsRedeemed: 0,
+              pointsRedemptionAmount: 0,
+              amountDue: 12,
+              pointsEarned: 0,
+            })),
+          } as never,
           { markForCheck: vi.fn() } as never,
         ),
     );

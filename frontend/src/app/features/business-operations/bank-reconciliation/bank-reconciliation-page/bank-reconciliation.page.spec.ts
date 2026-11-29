@@ -50,6 +50,22 @@ describe('BankReconciliationPageComponent validation', () => {
     expect(validation.messagesFor('chartAccount')).toEqual(['Select a ledger asset account.']);
   });
 
+  it('moves between reconciliation tabs with arrow keys and focuses the selected tab', () => {
+    const { page } = createPage();
+    const tabs = [{ focus: vi.fn() }, { focus: vi.fn() }, { focus: vi.fn() }];
+    const event = {
+      key: 'ArrowRight',
+      preventDefault: vi.fn(),
+      currentTarget: { parentElement: { querySelectorAll: () => ({ item: (index: number) => tabs[index] }) } },
+    } as unknown as KeyboardEvent;
+
+    page.onSectionTabKeydown(event, 'account');
+
+    expect(page.activeSection).toBe('import');
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(tabs[1].focus).toHaveBeenCalledOnce();
+  });
+
   it('shows an inline allocation error when the amount exceeds available balances', () => {
     const { page, service, validation } = createPage();
     page.selectedAccountId = 4;

@@ -247,8 +247,8 @@
 }
 .topbar {
   height: 62px;
-  background: #fff;
-  border-bottom: 1px solid #e8eee9;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -256,20 +256,96 @@
 }
 .breadcrumb {
   font-size: 11px;
-  color: #7a8780;
+  color: var(--text-muted);
 }
 .breadcrumb span {
   margin: 0 8px;
   color: #b1bbb5;
 }
 .breadcrumb strong {
-  color: #34453d;
+  color: var(--text-strong);
   font-weight: 600;
 }
 .topbar-right {
   display: flex;
   align-items: center;
   gap: 18px;
+}
+.topbar-profile-menu {
+  position: relative;
+}
+.topbar-profile-trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.topbar-profile-trigger:hover,
+.topbar-profile-trigger[aria-expanded='true'] {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.topbar-profile-trigger > i {
+  font-size: 8px;
+}
+.topbar-profile-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 220px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--surface-shadow);
+  z-index: 50;
+}
+.topbar-profile-summary {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.topbar-profile-summary strong {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar-profile-summary small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar-profile-dropdown a,
+.topbar-profile-dropdown button {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.topbar-profile-dropdown a:hover,
+.topbar-profile-dropdown button:hover {
+  background: var(--surface-muted);
+  color: var(--accent-text);
 }
 .status-pill {
   display: flex;

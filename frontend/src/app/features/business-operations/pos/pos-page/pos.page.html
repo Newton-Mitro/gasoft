@@ -237,10 +237,21 @@
         <p class="field-validation-error" role="alert">{{ fieldMessages('cart')[0] }}</p>
       }
 
-      <section class="pos-quick-settings" aria-label="Register and accounting settings">
-        <div class="pos-quick-settings-heading">
-          <div>
+      <details class="pos-quick-settings" [open]="!setupComplete">
+        <summary class="pos-quick-settings-heading">
+          <span>
             <strong>Register setup</strong>
+            <small>
+              {{ setupComplete ? 'Configured for this register' : 'Complete once to enable checkout' }}
+            </small>
+          </span>
+          <span class="pos-settings-status" [class.ready]="setupComplete">
+            {{ setupComplete ? 'Ready' : 'Setup required' }}
+            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+          </span>
+        </summary>
+        <div class="pos-quick-settings-body">
+          <div class="pos-settings-actions">
             <small>
               @if (auth.isAdministrator()) {
                 Save these selections as company defaults for all registers.
@@ -248,7 +259,6 @@
                 These selections apply to this checkout only.
               }
             </small>
-          </div>
           @if (auth.isAdministrator()) {
             <button
               class="button secondary"
@@ -260,11 +270,11 @@
               {{ savingSettings ? 'Saving…' : 'Save defaults' }}
             </button>
           }
-        </div>
-        @if (setupError) {
-          <p class="pos-setup-error" role="alert">{{ setupError }}</p>
-        }
-        <div class="pos-quick-settings-grid">
+          </div>
+          @if (setupError) {
+            <p class="pos-setup-error" role="alert">{{ setupError }}</p>
+          }
+          <div class="pos-quick-settings-grid">
           <label class="customer-field">
             Warehouse
             <select
@@ -323,12 +333,12 @@
             }
           </label>
           <label class="customer-field">
-            Cash / card account
+            Cash settlement account
             <select
               appSearchableSelect
               name="settlementAccountId"
               required
-              aria-label="Cash or card account"
+              aria-label="Cash settlement account"
               [(ngModel)]="settlementAccountId"
               (ngModelChange)="onSetupChanged(); clearFieldError('settlementAccountId')"
             >
@@ -339,6 +349,82 @@
             </select>
             @if (fieldMessages('settlementAccountId').length) {
               <small class="field-validation-error" role="alert">{{ fieldMessages('settlementAccountId')[0] }}</small>
+            }
+          </label>
+          <label class="customer-field">
+            Card settlement account
+            <select
+              appSearchableSelect
+              name="cardSettlementAccountId"
+              required
+              aria-label="Card settlement account"
+              [(ngModel)]="cardSettlementAccountId"
+              (ngModelChange)="onSetupChanged(); clearFieldError('cardSettlementAccountId')"
+            >
+              <option [ngValue]="null">Select account</option>
+              @for (option of options['assetAccounts']; track option.value) {
+                <option [ngValue]="option.value">{{ option.label }}</option>
+              }
+            </select>
+            @if (fieldMessages('cardSettlementAccountId').length) {
+              <small class="field-validation-error" role="alert">{{ fieldMessages('cardSettlementAccountId')[0] }}</small>
+            }
+          </label>
+          <label class="customer-field">
+            Bank transfer settlement account
+            <select
+              appSearchableSelect
+              name="bankTransferSettlementAccountId"
+              required
+              aria-label="Bank transfer settlement account"
+              [(ngModel)]="bankTransferSettlementAccountId"
+              (ngModelChange)="onSetupChanged(); clearFieldError('bankTransferSettlementAccountId')"
+            >
+              <option [ngValue]="null">Select account</option>
+              @for (option of options['assetAccounts']; track option.value) {
+                <option [ngValue]="option.value">{{ option.label }}</option>
+              }
+            </select>
+            @if (fieldMessages('bankTransferSettlementAccountId').length) {
+              <small class="field-validation-error" role="alert">{{ fieldMessages('bankTransferSettlementAccountId')[0] }}</small>
+            }
+          </label>
+          <label class="customer-field">
+            Mobile wallet settlement account
+            <select
+              appSearchableSelect
+              name="mobileWalletSettlementAccountId"
+              required
+              aria-label="Mobile wallet settlement account"
+              [(ngModel)]="mobileWalletSettlementAccountId"
+              (ngModelChange)="onSetupChanged(); clearFieldError('mobileWalletSettlementAccountId')"
+            >
+              <option [ngValue]="null">Select account</option>
+              @for (option of options['assetAccounts']; track option.value) {
+                <option [ngValue]="option.value">{{ option.label }}</option>
+              }
+            </select>
+            @if (fieldMessages('mobileWalletSettlementAccountId').length) {
+              <small class="field-validation-error" role="alert">{{ fieldMessages('mobileWalletSettlementAccountId')[0] }}</small>
+            }
+          </label>
+          <label class="customer-field">
+            Other payment settlement account
+            <select
+              appSearchableSelect
+              name="otherSettlementAccountId"
+              required
+              aria-label="Other payment settlement account"
+              [(ngModel)]="otherSettlementAccountId"
+              (ngModelChange)="onSetupChanged(); clearFieldError('otherSettlementAccountId')"
+            >
+              <option [ngValue]="null">Select account</option>
+              @for (option of options['assetAccounts']; track option.value) {
+                <option [ngValue]="option.value">{{ option.label }}</option>
+              }
+            </select>
+            @if (fieldMessages('otherSettlementAccountId').length) {
+              <small class="field-validation-error" role="alert">{{ fieldMessages('otherSettlementAccountId')[0] }}</small>
             }
           </label>
           <label class="customer-field">
@@ -438,8 +524,47 @@
               }
             </select>
           </label>
+          <label class="customer-field">
+            Loyalty points liability account
+            <select
+              appSearchableSelect
+              name="loyaltyLiabilityAccountId"
+              required
+              aria-label="Loyalty points liability account"
+              [(ngModel)]="loyaltyLiabilityAccountId"
+              (ngModelChange)="onSetupChanged(); clearFieldError('loyaltyLiabilityAccountId')"
+            >
+              <option [ngValue]="null">Select account</option>
+              @for (option of options['taxAccounts']; track option.value) {
+                <option [ngValue]="option.value">{{ option.label }}</option>
+              }
+            </select>
+            @if (fieldMessages('loyaltyLiabilityAccountId').length) {
+              <small class="field-validation-error" role="alert">{{ fieldMessages('loyaltyLiabilityAccountId')[0] }}</small>
+            }
+          </label>
+          <label class="customer-field">
+            Loyalty rewards expense account
+            <select
+              appSearchableSelect
+              name="loyaltyExpenseAccountId"
+              required
+              aria-label="Loyalty rewards expense account"
+              [(ngModel)]="loyaltyExpenseAccountId"
+              (ngModelChange)="onSetupChanged(); clearFieldError('loyaltyExpenseAccountId')"
+            >
+              <option [ngValue]="null">Select account</option>
+              @for (option of options['expenseAccounts']; track option.value) {
+                <option [ngValue]="option.value">{{ option.label }}</option>
+              }
+            </select>
+            @if (fieldMessages('loyaltyExpenseAccountId').length) {
+              <small class="field-validation-error" role="alert">{{ fieldMessages('loyaltyExpenseAccountId')[0] }}</small>
+            }
+          </label>
+          </div>
         </div>
-      </section>
+      </details>
 
       <div class="customer-field">
         <label for="pos-customer"
@@ -452,6 +577,7 @@
           required
           aria-label="Customer"
           [(ngModel)]="partyId"
+          (ngModelChange)="onCheckoutDetailsChanged()"
         >
           <option [ngValue]="null">Choose a customer</option>
           @if (walkInCustomer) {
@@ -470,13 +596,145 @@
         }
       </div>
 
-      <div class="pos-total">
-        <div>
-          <span>Subtotal</span>
-          <small>Tax calculated at checkout</small>
-        </div>
-        <strong>{{ formatMoney(subtotal) }}</strong>
+      <div class="pos-deal-fields">
+        <label class="customer-field">
+          <span>Discount</span>
+          <select
+            name="discountType"
+            aria-label="Discount type"
+            [(ngModel)]="discountType"
+            (ngModelChange)="onCheckoutDetailsChanged()"
+          >
+            <option value="None">No discount</option>
+            <option value="Percentage">Percentage</option>
+            <option value="Fixed">Fixed amount</option>
+          </select>
+        </label>
+        @if (discountType !== 'None') {
+          <label class="customer-field">
+            <span>{{ discountType === 'Percentage' ? 'Discount percentage' : 'Discount amount' }}</span>
+            <input
+              type="number"
+              min="0"
+              [max]="discountType === 'Percentage' ? 99.99 : subtotal"
+              [step]="discountType === 'Percentage' ? 0.01 : 0.01"
+              [(ngModel)]="discountValue"
+              (ngModelChange)="onCheckoutDetailsChanged()"
+              aria-label="Discount value"
+            />
+            @if (fieldMessages('discountValue').length) {
+              <small class="field-validation-error" role="alert">{{ fieldMessages('discountValue')[0] }}</small>
+            }
+          </label>
+        }
+        @if (partyId && partyId !== walkInCustomer?.id) {
+          <label class="customer-field">
+            <span>Loyalty points to redeem</span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              [(ngModel)]="pointsToRedeem"
+              (ngModelChange)="onCheckoutDetailsChanged()"
+              aria-label="Loyalty points to redeem"
+            />
+            <small>
+              @if (quote) {
+                {{ quote.availablePoints }} available · 100 points = {{ formatMoney(1) }}
+              } @else {
+                100 points = {{ formatMoney(1) }}; balance checked when total is reviewed.
+              }
+            </small>
+            @if (fieldMessages('pointsToRedeem').length) {
+              <small class="field-validation-error" role="alert">{{ fieldMessages('pointsToRedeem')[0] }}</small>
+            }
+          </label>
+        }
       </div>
+
+      @if (quote; as totals) {
+        <div class="pos-sale-summary" aria-label="Sale total breakdown">
+          <div><span>Subtotal</span><strong>{{ formatMoney(totals.subtotal) }}</strong></div>
+          @if (isPositiveAmount(totals.discountAmount)) {
+            <div class="discount-row"><span>Discount</span><strong>−{{ formatMoney(totals.discountAmount) }}</strong></div>
+          }
+          <div><span>Taxable sales</span><strong>{{ formatMoney(totals.netTotal) }}</strong></div>
+          <div><span>Tax</span><strong>{{ formatMoney(totals.taxTotal) }}</strong></div>
+          <div class="sale-grand-total"><span>Sale total</span><strong>{{ formatMoney(totals.grandTotal) }}</strong></div>
+          @if (totals.pointsRedeemed > 0) {
+            <div class="points-row">
+              <span>Points redeemed ({{ totals.pointsRedeemed }})</span>
+              <strong>−{{ formatMoney(totals.pointsRedemptionAmount) }}</strong>
+            </div>
+          }
+          <div class="amount-due"><span>Amount due</span><strong>{{ formatMoney(totals.amountDue) }}</strong></div>
+          @if (totals.pointsEarned > 0) {
+            <small class="points-earned">This customer will earn {{ totals.pointsEarned }} points.</small>
+          }
+        </div>
+      } @else {
+        <div class="pos-total">
+          <div><span>Subtotal</span><small>Tax and discounts included in the reviewed total</small></div>
+          <strong>{{ formatMoney(subtotal) }}</strong>
+        </div>
+      }
+
+      @if (quote) {
+        <section class="pos-tenders" aria-label="Payment methods">
+          <div class="tender-heading">
+            <strong>Payment</strong>
+            @if (tenders.length < paymentMethods.length) {
+              <button class="button secondary" type="button" (click)="addTender()">Add method</button>
+            }
+          </div>
+          @for (tender of tenders; track $index; let index = $index) {
+            <div class="pos-tender-row">
+              <label class="customer-field">
+                <span>Method</span>
+                <select
+                  [name]="'paymentMethod-' + index"
+                  [(ngModel)]="tender.method"
+                  (ngModelChange)="onTenderMethodChanged(tender)"
+                  [attr.aria-label]="'Payment method ' + (index + 1)"
+                >
+                  @for (method of paymentMethods; track method) {
+                    <option [value]="method" [disabled]="isPaymentMethodUsed(method, index)">
+                      {{ method }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <label class="customer-field">
+                <span>Amount</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  [(ngModel)]="tender.amount"
+                  [name]="'paymentAmount-' + index"
+                  [attr.aria-label]="'Amount for ' + tender.method"
+                />
+              </label>
+              @if (tenders.length > 1) {
+                <button
+                  class="remove-item"
+                  type="button"
+                  (click)="removeTender(index)"
+                  [attr.aria-label]="'Remove ' + tender.method + ' payment'"
+                >
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+              }
+            </div>
+          }
+          @if (isPositiveAmount(quote.amountDue) && !canCompleteSale) {
+            <p class="checkout-hint">
+              Enter payment amounts totaling {{ formatMoney(quote.amountDue) }}.
+            </p>
+          }
+        </section>
+      }
+
       @if (cart.length && !canCheckout) {
         <p class="checkout-hint">
           <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
@@ -486,13 +744,17 @@
       <button
         class="button primary pos-submit"
         type="button"
-        [disabled]="saving"
-        (click)="checkout()"
+        [disabled]="saving || quoteLoading || (!quote && !canCheckout) || (!!quote && !canCompleteSale)"
+        (click)="quote ? checkout() : reviewPayment()"
       >
         @if (saving) {
           <span class="spinner"></span> Processing sale…
+        } @else if (quoteLoading) {
+          <span class="spinner"></span> Calculating total…
+        } @else if (quote) {
+          <i class="fa-solid fa-lock" aria-hidden="true"></i> Complete sale · {{ formatMoney(quote.amountDue) }}
         } @else {
-          <i class="fa-solid fa-lock" aria-hidden="true"></i> Complete sale
+          <i class="fa-solid fa-calculator" aria-hidden="true"></i> Review payment
         }
       </button>
       <p class="secure-checkout">
@@ -509,7 +771,7 @@
       <div>
         <p class="eyebrow">SALE COMPLETED</p>
         <h2>{{ companyName }}</h2>
-        <p>Invoice {{ sale.invoice.invoiceNumber }} · Payment {{ sale.payment.paymentNumber }}</p>
+        <p>Invoice {{ sale.invoice.invoiceNumber }}</p>
       </div>
       <button class="button secondary print-button" type="button" (click)="printReceipt()">
         <i class="fa-solid fa-print" aria-hidden="true"></i> Print receipt
@@ -524,9 +786,26 @@
       }
     </div>
     <div class="receipt-total">
-      <span>Total paid</span>
+      <span>Sale total</span>
       <strong>{{ formatMoney(sale.invoice.grandTotal) }}</strong>
     </div>
+    @if (isPositiveAmount(sale.discountAmount)) {
+      <div class="receipt-total"><span>Manual discount</span><strong>−{{ formatMoney(sale.discountAmount) }}</strong></div>
+    }
+    @if (sale.pointsRedeemed > 0) {
+      <div class="receipt-total">
+        <span>Points redeemed ({{ sale.pointsRedeemed }})</span>
+        <strong>−{{ formatMoney(sale.pointsRedemptionAmount) }}</strong>
+      </div>
+    }
+    <div class="receipt-lines">
+      @for (payment of sale.payments; track payment.id) {
+        <div><span>{{ payment.paymentMethod }} payment</span><strong>{{ formatMoney(payment.amount) }}</strong></div>
+      }
+    </div>
+    @if (sale.pointsEarned > 0) {
+      <p class="pos-note">Customer earned {{ sale.pointsEarned }} loyalty points; balance is now {{ sale.pointsBalance }}.</p>
+    }
     <p class="pos-note">
       Invoice and payment posted; inventory was deducted. The receipt is available to print.
     </p>
