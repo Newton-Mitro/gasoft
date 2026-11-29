@@ -8,6 +8,7 @@ import { NotificationService } from '../../../../shared/services/notification.se
 import { FieldValidationDirective } from '../../../../shared/directives/field-validation.directive';
 import { SearchableSelectDirective } from '../../../../shared/directives/searchable-select.directive';
 import { InputComponent } from '../../../../shared/components/input/input.component';
+import { appBrandingConfig } from '../../../../app-branding.config';
 
 interface Currency {
   code: string;
@@ -20,7 +21,7 @@ interface Currency {
   template: `
     <main class="auth-page">
       <section class="auth-brand">
-        <a class="brand" routerLink="/login"><img class="brand-logo" src="/logo.png" alt="gasoft logo" /> gasoft</a>
+        <a class="brand" routerLink="/login"><img class="brand-logo" src="/logo.png" [alt]="appName + ' logo'" /> {{ appName }}</a>
         <div class="brand-copy">
           <p class="eyebrow">A BETTER WAY TO BALANCE</p>
           <h1>Your business,<br />beautifully organized.</h1>
@@ -70,6 +71,7 @@ interface Currency {
 })
 export class RegisterPage implements OnInit {
   readonly notifications = inject(NotificationService);
+  readonly appName = appBrandingConfig.appName;
   readonly currencies = signal<Currency[]>([]);
   readonly currencyLoading = signal(true);
   readonly currencyLoadFailed = signal(false);

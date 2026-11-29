@@ -77,6 +77,11 @@ app.UseMiddleware<TenantMembershipMiddleware>();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
+app.MapGet("/api/v1/public/app-config", (IConfiguration configuration) =>
+{
+    var appName = configuration["App:Name"]?.Trim();
+    return Results.Ok(new { appName = string.IsNullOrWhiteSpace(appName) ? "Finora" : appName });
+}).AllowAnonymous();
 app.MapAuthEndpoints();
 app.MapAccountEndpoints();
 app.MapTenantRegistrationEndpoints();

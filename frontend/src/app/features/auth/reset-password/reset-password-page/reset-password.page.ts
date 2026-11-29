@@ -6,6 +6,7 @@ import { errorMessage } from '../../../../shared/utils/page-utils';
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { FieldValidationDirective } from '../../../../shared/directives/field-validation.directive';
 import { InputComponent } from '../../../../shared/components/input/input.component';
+import { appBrandingConfig } from '../../../../app-branding.config';
 
 @Component({
   selector: 'app-reset-password-page',
@@ -13,11 +14,11 @@ import { InputComponent } from '../../../../shared/components/input/input.compon
   template: `
     <main class="auth-page">
       <section class="auth-brand">
-        <a class="brand" routerLink="/login"><img class="brand-logo" src="/logo.png" alt="gasoft logo" /> gasoft</a>
+        <a class="brand" routerLink="/login"><img class="brand-logo" src="/logo.png" [alt]="appName + ' logo'" /> {{ appName }}</a>
         <div class="brand-copy">
           <p class="eyebrow">ACCOUNT RECOVERY</p>
           <h1>A fresh start,<br />with peace of mind.</h1>
-          <p>Choose a new password to secure your Gasoft account.</p>
+          <p>Choose a new password to secure your {{ appName }} account.</p>
         </div>
         <span class="brand-foot">Your records stay yours</span>
       </section>
@@ -52,6 +53,7 @@ import { InputComponent } from '../../../../shared/components/input/input.compon
 })
 export class ResetPasswordPage {
   readonly notifications = inject(NotificationService);
+  readonly appName = appBrandingConfig.appName;
   readonly busy = signal(false);
   readonly error = signal('');
   readonly success = signal('');

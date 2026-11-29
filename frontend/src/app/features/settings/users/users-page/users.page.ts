@@ -41,7 +41,7 @@ export class UsersPageComponent implements OnInit, OnDestroy {
   private readonly formValidation = inject(FormValidationService);
   readonly pageKey = 'users';
   readonly title = 'Team members';
-  readonly description = 'Manage tenant membership and access roles. Add new accounts or invite an existing Gasoft user.';
+  readonly description = 'Manage tenant membership and access roles. Add new accounts or invite an existing workspace user.';
   readonly indexPath = '/users';
   readonly roleOptions = ROLE_OPTIONS;
   readonly editFields: Field[] = [

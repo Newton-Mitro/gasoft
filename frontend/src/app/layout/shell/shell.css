@@ -397,9 +397,11 @@
   margin: 0 6px;
 }
 .brand-name {
-  font-size: 21px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 25px;
   font-weight: 700;
-  letter-spacing: -0.11em;
+  font-style: italic;
+  letter-spacing: 0.015em;
   line-height: 1;
   color: var(--sidebar-text);
   text-shadow:

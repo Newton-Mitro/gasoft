@@ -16,20 +16,21 @@ public static class TenantEmailConfigurationEndpoints
         emailSettings.MapGet("", async (
             AppDbContext db,
             ICurrentTenant currentTenant,
+            IConfiguration appConfiguration,
             CancellationToken cancellationToken) =>
         {
             if (currentTenant.TenantId is not long tenantId)
                 return Results.BadRequest(new { error = "Choose a tenant before viewing email settings." });
 
-            var configuration = await db.TenantEmailConfigurations.IgnoreQueryFilters()
+            var emailConfiguration = await db.TenantEmailConfigurations.IgnoreQueryFilters()
                 .SingleOrDefaultAsync(item => item.TenantId == tenantId, cancellationToken);
             return Results.Ok(new TenantEmailConfigurationDto(
-                configuration?.SmtpHost ?? string.Empty,
-                configuration?.SmtpPort ?? 587,
-                configuration?.SmtpUsername ?? string.Empty,
-                configuration?.FromEmail ?? string.Empty,
-                configuration?.FromName ?? "Gasoft",
-                !string.IsNullOrEmpty(configuration?.ProtectedSmtpPassword)));
+                emailConfiguration?.SmtpHost ?? string.Empty,
+                emailConfiguration?.SmtpPort ?? 587,
+                emailConfiguration?.SmtpUsername ?? string.Empty,
+                emailConfiguration?.FromEmail ?? string.Empty,
+                emailConfiguration?.FromName ?? GetAppName(appConfiguration),
+                !string.IsNullOrEmpty(emailConfiguration?.ProtectedSmtpPassword)));
         })
         .WithName("GetTenantEmailConfiguration");
 
@@ -38,6 +39,7 @@ public static class TenantEmailConfigurationEndpoints
             AppDbContext db,
             ICurrentTenant currentTenant,
             IEmailPasswordProtector passwordProtector,
+            IConfiguration appConfiguration,
             CancellationToken cancellationToken) =>
         {
             if (currentTenant.TenantId is not long tenantId)
@@ -58,7 +60,7 @@ public static class TenantEmailConfigurationEndpoints
                 SmtpHost = string.Empty,
                 SmtpPort = 587,
                 FromEmail = string.Empty,
-                FromName = "Gasoft"
+                FromName = GetAppName(appConfiguration)
             };
             configuration.SmtpHost = request.SmtpHost.Trim();
             configuration.SmtpPort = request.SmtpPort;
@@ -83,6 +85,12 @@ public static class TenantEmailConfigurationEndpoints
         .WithName("SaveTenantEmailConfiguration");
 
         return app;
+    }
+
+    private static string GetAppName(IConfiguration configuration)
+    {
+        var appName = configuration["App:Name"]?.Trim();
+        return string.IsNullOrWhiteSpace(appName) ? "Finora" : appName;
     }
 
     private static Dictionary<string, string[]> Validate(UpdateTenantEmailConfigurationRequest request)

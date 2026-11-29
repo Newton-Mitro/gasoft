@@ -22,15 +22,16 @@ public sealed class SmtpEmailSender(
             throw new InvalidOperationException("Password reset email settings are incomplete.");
 
         var safeLink = HtmlEncoder.Default.Encode(resetLink);
+        var safeAppName = HtmlEncoder.Default.Encode(settings.FromName);
         await SendEmailAsync(
             email,
-            "Reset your Gasoft password",
+            $"Reset your {settings.FromName} password",
             $"""
-                <p>We received a request to reset the password for your Gasoft account.</p>
+                <p>We received a request to reset the password for your {safeAppName} account.</p>
                 <p><a href="{safeLink}">Reset your password</a></p>
                 <p>This link expires in 30 minutes. If you did not request a reset, you can ignore this email.</p>
                 """,
-            $"Reset your Gasoft password using this link: {resetLink}\n\nThis link expires in 30 minutes. If you did not request a reset, ignore this email.",
+            $"Reset your {settings.FromName} password using this link: {resetLink}\n\nThis link expires in 30 minutes. If you did not request a reset, ignore this email.",
             cancellationToken);
     }
 

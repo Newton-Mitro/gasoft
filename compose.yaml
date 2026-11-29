@@ -28,6 +28,8 @@ services:
       - src/Gasoft.Api
     environment:
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      App__Name: ${APP_NAME:-Finora}
+      Email__FromName: ${APP_NAME:-Finora}
       Jwt__Issuer: ${JWT_ISSUER:?Set JWT_ISSUER in .env}
       Jwt__Audience: ${JWT_AUDIENCE:?Set JWT_AUDIENCE in .env}
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
@@ -43,6 +45,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: 8080
+      App__Name: ${APP_NAME:-Finora}
+      Email__FromName: ${APP_NAME:-Finora}
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Jwt__Issuer: ${JWT_ISSUER:?Set JWT_ISSUER in .env}
       Jwt__Audience: ${JWT_AUDIENCE:?Set JWT_AUDIENCE in .env}

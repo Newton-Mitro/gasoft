@@ -6,6 +6,7 @@ import { AuthService } from '../../../../core/auth.service';
 import { errorMessage } from '../../../../shared/utils/page-utils';
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { InputComponent } from '../../../../shared/components/input/input.component';
+import { appBrandingConfig } from '../../../../app-branding.config';
 
 @Component({
   selector: 'app-forgot-password-page',
@@ -13,7 +14,7 @@ import { InputComponent } from '../../../../shared/components/input/input.compon
   template: `
     <main class="auth-page">
       <section class="auth-brand">
-        <a class="brand" routerLink="/login"><img class="brand-logo" src="/logo.png" alt="gasoft logo" /> gasoft</a>
+        <a class="brand" routerLink="/login"><img class="brand-logo" src="/logo.png" [alt]="appName + ' logo'" /> {{ appName }}</a>
         <div class="brand-copy">
           <p class="eyebrow">ACCOUNT RECOVERY</p>
           <h1>Back to business,<br />securely.</h1>
@@ -45,6 +46,7 @@ import { InputComponent } from '../../../../shared/components/input/input.compon
 })
 export class ForgotPasswordPage {
   readonly notifications = inject(NotificationService);
+  readonly appName = appBrandingConfig.appName;
   readonly busy = signal(false);
   readonly sent = signal(false);
   readonly error = signal('');

@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../../core/api.service';
 import { errorMessage } from '../../../shared/utils/page-utils';
+import { appBrandingConfig } from '../../../app-branding.config';
 
 interface TenantEmailConfiguration {
   smtpHost: string;
@@ -24,7 +25,7 @@ export class EmailConfigurationPageComponent implements OnInit {
   smtpUsername = '';
   smtpPassword = '';
   fromEmail = '';
-  fromName = 'Gasoft';
+  fromName = appBrandingConfig.appName;
   hasPassword = false;
   clearPassword = false;
   loading = false;

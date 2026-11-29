@@ -6,6 +6,7 @@ import { errorMessage } from '../../../../shared/utils/page-utils';
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { FieldValidationDirective } from '../../../../shared/directives/field-validation.directive';
 import { InputComponent } from '../../../../shared/components/input/input.component';
+import { appBrandingConfig } from '../../../../app-branding.config';
 
 @Component({
   selector: 'app-login-page',
@@ -164,7 +165,7 @@ import { InputComponent } from '../../../../shared/components/input/input.compon
   template: `
     <main class="auth-page">
       <section class="auth-brand">
-        <a class="brand" routerLink="/login"><img class="brand-logo" src="/logo.png" alt="gasoft logo" /> gasoft</a>
+        <a class="brand" routerLink="/login"><img class="brand-logo" src="/logo.png" [alt]="appName + ' logo'" /> {{ appName }}</a>
         <div class="brand-copy">
           <p class="eyebrow">FINANCE, IN FOCUS</p>
           <h1>Good decisions<br />start with clear books.</h1>
@@ -175,7 +176,7 @@ import { InputComponent } from '../../../../shared/components/input/input.compon
       <section class="auth-form-wrap">
         <form class="auth-card" (ngSubmit)="submit()">
           <p class="eyebrow">WELCOME BACK</p>
-          <h2>{{ availableWorkspaces ? 'Choose a workspace' : 'Sign in to Gasoft' }}</h2>
+          <h2>{{ availableWorkspaces ? 'Choose a workspace' : 'Sign in to ' + appName }}</h2>
           <p class="auth-intro">
             {{ availableWorkspaces ? 'Select the workspace you want to open.' : 'Enter your email and password to continue.' }}
           </p>
@@ -216,7 +217,7 @@ import { InputComponent } from '../../../../shared/components/input/input.compon
             </div>
           }
           <p class="auth-switch" [class.workspace-footer]="availableWorkspaces">
-            {{ availableWorkspaces ? 'Need another workspace?' : 'New to Gasoft?' }}
+            {{ availableWorkspaces ? 'Need another workspace?' : 'New to ' + appName + '?' }}
             <a routerLink="/register">{{ availableWorkspaces ? 'Create one' : 'Create a workspace' }}</a>
           </p>
         </form>
@@ -226,6 +227,7 @@ import { InputComponent } from '../../../../shared/components/input/input.compon
 })
 export class LoginPage {
   readonly notifications = inject(NotificationService);
+  readonly appName = appBrandingConfig.appName;
   email = '';
   password = '';
   availableWorkspaces: WorkspaceOption[] | null = null;

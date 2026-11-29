@@ -12,7 +12,7 @@ public sealed class EmailOptions
     public string SmtpUsername { get; set; } = string.Empty;
     public string SmtpPassword { get; set; } = string.Empty;
     public string FromAddress { get; set; } = string.Empty;
-    public string FromName { get; set; } = "Gasoft";
+    public string FromName { get; set; } = "Finora";
 
     public bool IsConfigured =>
         Uri.TryCreate(FrontendBaseUrl, UriKind.Absolute, out var frontendUri) &&

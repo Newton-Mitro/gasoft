@@ -4,6 +4,8 @@ using Gasoft.Application.Authentication;
 using Gasoft.Domain.Entities;
 using Gasoft.Domain.Notifications;
 using Gasoft.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Gasoft.Api.Endpoints;
 
@@ -139,8 +141,10 @@ public static class AccountEndpoints
             IAccountService service,
             AppDbContext db,
             ICurrentTenant currentTenant,
+            ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
         {
+            var logger = loggerFactory.CreateLogger("Gasoft.Api.AccountEndpoints");
             if (string.IsNullOrEmpty(request.CurrentPassword) || string.IsNullOrEmpty(request.NewPassword))
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
@@ -171,7 +175,17 @@ public static class AccountEndpoints
                 EventType = NotificationEvents.PasswordChanged,
                 CreatedAt = DateTimeOffset.UtcNow
             });
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception)
+            {
+                logger.LogWarning(
+                    exception,
+                    "Password for user {UserId} changed, but security audit history could not be saved.",
+                    userId);
+            }
             return Results.NoContent();
         })
         .RequireRateLimiting("public-auth")

@@ -1,3 +1,3 @@
-export const appBrandingConfig = {
-  appName: 'PashBoi',
-} as const;
+export const appBrandingConfig: { appName: string } = {
+  appName: 'Finora',
+};
