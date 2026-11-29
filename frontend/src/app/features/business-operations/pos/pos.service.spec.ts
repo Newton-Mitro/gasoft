@@ -1,11 +1,12 @@
 import { of } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
+import type { PosSalePayload, PosSettings } from './pos.model';
 import { PosService } from './pos.service';
 
 describe('PosService', () => {
   it('loads and saves company-scoped POS defaults', () => {
     const calls: unknown[][] = [];
-    const settings = {
+    const settings: PosSettings = {
       warehouseId: 1,
       journalId: 2,
       accountingPeriodId: 3,
@@ -16,6 +17,12 @@ describe('PosService', () => {
       taxAccountId: null,
       inventoryAccountId: 7,
       costOfGoodsSoldAccountId: 8,
+      cardSettlementAccountId: 9,
+      bankTransferSettlementAccountId: 10,
+      mobileWalletSettlementAccountId: 11,
+      otherSettlementAccountId: 12,
+      loyaltyLiabilityAccountId: 13,
+      loyaltyExpenseAccountId: 14,
     };
     const api = {
       get: (endpoint: string, companyScoped: boolean) => {
@@ -56,7 +63,7 @@ describe('PosService', () => {
         return of(result);
       },
     } as unknown as ApiService;
-    const payload = {
+    const payload: PosSalePayload = {
       partyId: 7,
       invoiceNumber: 'POS-12',
       paymentNumber: 'POS-PAY-12',
@@ -72,6 +79,12 @@ describe('PosService', () => {
       settlementAccountId: 5,
       inventoryAccountId: 6,
       costOfGoodsSoldAccountId: 7,
+      loyaltyLiabilityAccountId: 8,
+      loyaltyExpenseAccountId: 9,
+      discountType: 'None',
+      discountValue: 0,
+      pointsToRedeem: 0,
+      tenders: [{ method: 'Cash', amount: 25, settlementAccountId: 5 }],
     };
 
     let response: unknown;
