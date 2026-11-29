@@ -78,23 +78,25 @@
                   <td>{{ period.startsOn }}</td>
                   <td>{{ period.endsOn }}</td>
                   <td>{{ period.status }}</td>
-                  <td>
-                    @if (period.status === 'Open') {
-                      <button class="button secondary table-action warning-action" type="button"
-                        [disabled]="busyPeriodId === period.id" (click)="changeStatus(period, 'close')">
-                        {{ busyPeriodId === period.id ? 'Checking…' : 'Close' }}
+                  <td class="action-cell">
+                    <div>
+                      @if (period.status === 'Open') {
+                        <button class="button secondary table-action warning-action" type="button"
+                          [disabled]="busyPeriodId === period.id" (click)="changeStatus(period, 'close')">
+                          {{ busyPeriodId === period.id ? 'Checking…' : 'Close' }}
+                        </button>
+                        <a class="button secondary table-action" [routerLink]="[indexPath, period.id, 'edit']">Edit</a>
+                      } @else {
+                        <button class="button secondary table-action warning-action" type="button"
+                          [disabled]="busyPeriodId === period.id" (click)="changeStatus(period, 'reopen')">
+                          {{ busyPeriodId === period.id ? 'Reopening…' : 'Reopen' }}
+                        </button>
+                      }
+                      <button class="button secondary table-action" type="button"
+                        (click)="toggleStatusHistory(period.id)">
+                        {{ historyPeriodId === period.id ? 'Hide history' : 'History' }}
                       </button>
-                      <a class="button secondary table-action" [routerLink]="[indexPath, period.id, 'edit']">Edit</a>
-                    } @else {
-                      <button class="button secondary table-action warning-action" type="button"
-                        [disabled]="busyPeriodId === period.id" (click)="changeStatus(period, 'reopen')">
-                        {{ busyPeriodId === period.id ? 'Reopening…' : 'Reopen' }}
-                      </button>
-                    }
-                    <button class="button secondary table-action" type="button"
-                      (click)="toggleStatusHistory(period.id)">
-                      {{ historyPeriodId === period.id ? 'Hide history' : 'History' }}
-                    </button>
+                    </div>
                   </td>
                 </tr>
                 @if (historyPeriodId === period.id) {

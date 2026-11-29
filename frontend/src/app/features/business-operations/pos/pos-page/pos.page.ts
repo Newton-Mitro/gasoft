@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -15,7 +16,10 @@ import {
   FormValidationErrors,
   FormValidationService,
 } from '../../../../shared/services/form-validation.service';
-import { OptionDataService } from '../../../../shared/data/option-data.service';
+import {
+  AccountingPeriodOption,
+  OptionDataService,
+} from '../../../../shared/data/option-data.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { errorMessage } from '../../../../shared/utils/page-utils';
 import { Party } from '../../parties/party.model';
@@ -47,7 +51,7 @@ interface CartLine {
 
 @Component({
   selector: 'app-pos-page',
-  imports: [FormsModule, FieldValidationDirective, SearchableSelectDirective],
+  imports: [FormsModule, FieldValidationDirective, SearchableSelectDirective, NgTemplateOutlet],
   templateUrl: './pos.page.html',
   styleUrl: './pos.page.css',
 })
@@ -60,11 +64,13 @@ export class PosPageComponent implements OnInit {
   walkInCustomer: Party | null = null;
   balances: InventoryBalance[] = [];
   options: Record<string, Choice[]> = {};
+  accountingPeriods: AccountingPeriodOption[] = [];
   cart: CartLine[] = [];
   search = '';
   loading = true;
   saving = false;
   savingSettings = false;
+  activeTab: 'checkout' | 'setup' = 'setup';
   error = '';
   setupError = '';
   functionalCurrencyCode = '';
@@ -90,6 +96,7 @@ export class PosPageComponent implements OnInit {
   discountType: 'None' | 'Percentage' | 'Fixed' = 'None';
   discountValue = 0;
   pointsToRedeem = 0;
+  checkoutStep: 1 | 2 | 3 = 1;
   quote: PosSaleQuote | null = null;
   quoteLoading = false;
   tenders: PosTenderForm[] = [];
@@ -101,6 +108,7 @@ export class PosPageComponent implements OnInit {
     'Other',
   ];
   private savedSettings: PosSettings | null = null;
+  private quoteRequestId = 0;
 
   constructor(
     private readonly api: ApiService,
@@ -129,7 +137,7 @@ export class PosPageComponent implements OnInit {
       companies: this.api.get<CompanyOption[]>('/api/v1/tenant/companies', false),
       warehouses: this.optionData.getOptions('warehouses'),
       journals: this.optionData.getOptions('journals'),
-      periods: this.optionData.getOptions('periods'),
+      periods: this.optionData.getAccountingPeriodOptions(),
       revenueAccounts: this.optionData.getAccountOptionsByType('Revenue'),
       assetAccounts: this.optionData.getAccountOptionsByType('Asset'),
       taxAccounts: this.optionData.getAccountOptionsByType('Liability'),
@@ -156,14 +164,16 @@ export class PosPageComponent implements OnInit {
         this.options = {
           warehouses: result.warehouses,
           journals: result.journals,
-          periods: result.periods.filter((option) => option.label.endsWith('· Open')),
+          periods: result.periods.filter((period) => period.status === 'Open'),
           revenueAccounts: result.revenueAccounts,
           assetAccounts: result.assetAccounts,
           taxAccounts: result.taxAccounts,
           expenseAccounts: result.expenseAccounts,
           taxCodes: result.taxCodes,
         };
+        this.accountingPeriods = result.periods;
         this.setSetupValues(result.posSettings);
+        this.activeTab = this.setupComplete ? 'checkout' : 'setup';
         this.savedSettings = this.currentSettings();
         this.loading = false;
         this.changeDetector.markForCheck();
@@ -197,6 +207,7 @@ export class PosPageComponent implements OnInit {
       this.hasOption('warehouses', this.warehouseId) &&
       this.hasOption('journals', this.journalId) &&
       this.hasOption('periods', this.accountingPeriodId) &&
+      this.isSelectedAccountingPeriodValid &&
       this.hasOption('revenueAccounts', this.revenueAccountId) &&
       this.hasOption('assetAccounts', this.receivableAccountId) &&
       this.hasOption('assetAccounts', this.settlementAccountId) &&
@@ -217,6 +228,35 @@ export class PosPageComponent implements OnInit {
   get hasUnsavedSettings(): boolean {
     return this.savedSettings !== null &&
       JSON.stringify(this.currentSettings()) !== JSON.stringify(this.savedSettings);
+  }
+
+  get isSelectedAccountingPeriodValid(): boolean {
+    const period = this.accountingPeriods.find(
+      (option) => option.value === this.accountingPeriodId,
+    );
+    const saleDate = localDate();
+    return !!period &&
+      period.status === 'Open' &&
+      period.startsOn.slice(0, 10) <= saleDate &&
+      period.endsOn.slice(0, 10) >= saleDate;
+  }
+
+  get accountingPeriodSelectionError(): string {
+    const saleDate = localDate();
+    if (this.accountingPeriodId === null) {
+      const currentPeriodExists = this.accountingPeriods.some(
+        (period) =>
+          period.status === 'Open' &&
+          period.startsOn.slice(0, 10) <= saleDate &&
+          period.endsOn.slice(0, 10) >= saleDate,
+      );
+      return currentPeriodExists
+        ? ''
+        : 'No open accounting period includes today’s sale date.';
+    }
+    return this.isSelectedAccountingPeriodValid
+      ? ''
+      : 'The selected open accounting period does not include today’s sale date. Choose the period that contains today.';
   }
 
   get canCheckout(): boolean {
@@ -326,6 +366,7 @@ export class PosPageComponent implements OnInit {
     this.formValidation.clear();
     this.lastSale = null;
     this.invalidateQuote();
+    this.checkoutStep = 1;
   }
 
   adjustQuantity(itemId: number, change: number): void {
@@ -337,6 +378,7 @@ export class PosPageComponent implements OnInit {
       const index = this.cart.indexOf(line);
       this.formValidation.clearField(`lines[${index}].quantity`);
       this.invalidateQuote();
+      this.checkoutStep = 1;
     }
   }
 
@@ -352,12 +394,33 @@ export class PosPageComponent implements OnInit {
     this.cart = this.cart.filter((line) => line.item.id !== itemId);
     this.formValidation.clear();
     this.invalidateQuote();
+    this.checkoutStep = 1;
   }
 
   clearCart(): void {
     this.cart = [];
     this.formValidation.clear();
     this.invalidateQuote();
+    this.checkoutStep = 1;
+  }
+
+  continueToPayment(): void {
+    if (!this.cart.length || this.saving) return;
+    this.formValidation.clearField('cart');
+    this.error = '';
+    this.checkoutStep = 2;
+  }
+
+  goToCheckoutStep(step: 1 | 2): void {
+    if (this.saving || this.quoteLoading) return;
+    this.checkoutStep = step;
+    this.error = '';
+  }
+
+  onCartLineChanged(field: string): void {
+    this.clearFieldError(field);
+    this.invalidateQuote();
+    this.checkoutStep = 1;
   }
 
   onCheckoutDetailsChanged(): void {
@@ -437,13 +500,17 @@ export class PosPageComponent implements OnInit {
     const validationErrors = this.validateCheckout();
     this.formValidation.setErrors(validationErrors);
     if (Object.keys(validationErrors).length) {
+      this.setStepForValidationErrors(validationErrors);
       return;
     }
 
+    this.invalidateQuote();
     this.quoteLoading = true;
     this.error = '';
+    const requestId = this.quoteRequestId;
     this.pos.quote(this.quotePayload()).subscribe({
       next: (quote) => {
+        if (requestId !== this.quoteRequestId) return;
         this.quote = quote;
         const amountDue = Number(quote.amountDue);
         this.tenders = amountDue > 0
@@ -454,14 +521,18 @@ export class PosPageComponent implements OnInit {
             }]
           : [];
         this.quoteLoading = false;
+        this.checkoutStep = 3;
         this.changeDetector.markForCheck();
       },
       error: (error) => {
+        if (requestId !== this.quoteRequestId) return;
         this.quoteLoading = false;
+        this.checkoutStep = 2;
         const details = errorMessage(error, 'Could not calculate the sale total.');
         const validationErrors = serverValidationErrors(error);
         if (Object.keys(validationErrors).length) {
           this.formValidation.setErrors(validationErrors);
+          this.setStepForValidationErrors(validationErrors);
           this.error = Object.keys(this.formValidation.unmatchedErrors()).length ? details : '';
         } else {
           this.error = details;
@@ -475,8 +546,12 @@ export class PosPageComponent implements OnInit {
     this.formValidation.clear();
     const validationErrors = this.validateCheckout();
     this.formValidation.setErrors(validationErrors);
-    if (Object.keys(validationErrors).length) return;
+    if (Object.keys(validationErrors).length) {
+      this.setStepForValidationErrors(validationErrors);
+      return;
+    }
     if (!this.quote) {
+      this.checkoutStep = 2;
       this.reviewPayment();
       return;
     }
@@ -517,6 +592,7 @@ export class PosPageComponent implements OnInit {
         this.discountValue = 0;
         this.pointsToRedeem = 0;
         this.invalidateQuote();
+        this.checkoutStep = 1;
         this.saving = false;
         this.notifications.success(`Sale ${result.invoice.invoiceNumber} completed.`);
         this.balancesApi.getAll().subscribe({
@@ -577,8 +653,19 @@ export class PosPageComponent implements OnInit {
   }
 
   private invalidateQuote(): void {
+    this.quoteRequestId += 1;
+    this.quoteLoading = false;
     this.quote = null;
     this.tenders = [];
+    if (this.checkoutStep === 3) this.checkoutStep = 2;
+  }
+
+  private setStepForValidationErrors(errors: FormValidationErrors): void {
+    this.checkoutStep = Object.keys(errors).some(
+      (field) => field === 'cart' || field.startsWith('lines['),
+    )
+      ? 1
+      : 2;
   }
 
   private validateCheckout(): FormValidationErrors {
@@ -668,6 +755,9 @@ export class PosPageComponent implements OnInit {
       if (!isPositiveId(value) || !options.some((option) => Number(option.value) === value)) {
         errors[field] = [message];
       }
+    }
+    if (this.accountingPeriodSelectionError) {
+      errors['accountingPeriodId'] = [this.accountingPeriodSelectionError];
     }
 
     if (

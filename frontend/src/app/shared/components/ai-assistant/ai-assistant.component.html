@@ -1,0 +1,124 @@
+<div class="ai-assistant">
+  <button
+    class="assistant-trigger"
+    type="button"
+    aria-label="Open Finora AI assistant"
+    [attr.aria-expanded]="isOpen"
+    aria-controls="ai-assistant-panel"
+    (click)="toggle()"
+  >
+    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+    <span>Assistant</span>
+  </button>
+
+  @if (isOpen) {
+    <section class="assistant-panel" id="ai-assistant-panel" aria-label="Finora AI assistant">
+      <header class="assistant-header">
+        <div>
+          <p class="eyebrow">FINORA</p>
+          <h2>AI assistant</h2>
+        </div>
+        <div class="assistant-header-actions">
+          @if (messages.length) {
+            <button type="button" class="icon-button" aria-label="Clear conversation" (click)="clear()">
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+            </button>
+          }
+          <button type="button" class="icon-button" aria-label="Minimize assistant" (click)="minimize()">
+            <i class="fa-solid fa-minus" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="icon-button" aria-label="Close assistant" (click)="close()">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
+
+      <div class="assistant-messages" aria-live="polite" aria-relevant="additions text">
+        @if (isLoadingStatus) {
+          <p class="assistant-notice">Checking assistant availability…</p>
+        } @else if (isAvailable === false) {
+          <div class="assistant-notice" role="status">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+            AI assistance is not configured. Ask your administrator to configure the OpenAI API key.
+          </div>
+        } @else if (isAvailable === null) {
+          <div class="assistant-notice" role="status">
+            Could not check assistant availability.
+            <button type="button" class="text-button" (click)="checkAvailability()">Try again</button>
+          </div>
+        } @else if (!messages.length) {
+          <div class="assistant-welcome">
+            <span class="assistant-welcome-icon" aria-hidden="true"><i class="fa-solid fa-chart-line"></i></span>
+            <strong>Ask about your reports</strong>
+            <p>I can explain figures from your financial reports. I only read report summaries; I cannot change records.</p>
+          </div>
+        }
+
+        @for (message of messages; track $index) {
+          <article class="chat-message" [class.user-message]="message.role === 'user'">
+            <span class="message-role">{{ message.role === 'user' ? 'You' : 'Finora Assistant' }}</span>
+            <p>{{ message.content }}</p>
+            @if (message.sources?.length) {
+              <div class="message-sources">
+                <span>Sources</span>
+                @for (source of message.sources; track source.path + source.period) {
+                  <a [routerLink]="source.path" [queryParams]="source.queryParams" (click)="isOpen = false">
+                    {{ source.title }} <small>{{ source.period }}</small>
+                  </a>
+                }
+              </div>
+            }
+          </article>
+        }
+        @if (isSending) {
+          <p class="assistant-thinking" role="status">
+            <span></span> Reviewing report data…
+            <button class="text-button" type="button" (click)="cancelRequest()">Cancel</button>
+          </p>
+        }
+      </div>
+
+      @if (error && isAvailable !== null) {
+        <p class="assistant-error" role="alert">{{ error }}</p>
+      }
+
+      <form class="assistant-composer" (ngSubmit)="send()">
+        @if (isAvailable) {
+          <label class="privacy-acknowledgement">
+            <input
+              type="checkbox"
+              name="providerDataAcknowledged"
+              [(ngModel)]="hasAcknowledgedProviderData"
+            />
+            My question and limited report summaries will be sent to OpenAI.
+          </label>
+        }
+        <label for="assistant-question">Your question</label>
+        <textarea
+          id="assistant-question"
+          name="question"
+          [(ngModel)]="draft"
+          maxlength="2000"
+          rows="3"
+          placeholder="e.g. What changed in cash flow this quarter?"
+          [disabled]="isLoadingStatus || !isAvailable || isSending"
+        ></textarea>
+        <div class="composer-footer">
+          <small>Read-only · Verify important figures in the linked report.</small>
+          <button class="button primary" type="submit" [disabled]="!draft.trim() || isSending || !isAvailable || !hasAcknowledgedProviderData">
+            @if (isSending) { Thinking… } @else { Send }
+            <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+  @if (isMinimized) {
+    <button class="assistant-minimized" type="button" aria-label="Restore Finora AI assistant" (click)="restore()">
+      <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+      <span>Assistant</span>
+      @if (isSending) { <span class="minimized-activity" aria-label="Response in progress"></span> }
+      <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+    </button>
+  }
+</div>

@@ -8,7 +8,7 @@ import { DocumentLineForm, Choice, Field, RecordFormMode } from '../../../../sha
 import { RecordFormComponent } from '../../../../shared/components/record-form/record-form.component';
 import { PageChange, PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
 import { OptionDataService } from '../../../../shared/data/option-data.service';
-import { SalesInvoice, SalesInvoicePayload } from '../sales-invoice.model';
+import { SalesInvoice, SalesInvoiceLine, SalesInvoicePayload } from '../sales-invoice.model';
 import { SalesInvoiceService } from '../sales-invoice.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
 
@@ -19,7 +19,7 @@ const POSTING_OPTIONS = ['journals', 'periods', 'accounts'];
   selector: 'app-sales-invoices-page',
   imports: [RouterLink, RecordFormComponent, PaginationComponent],
   templateUrl: './sales-invoices.page.html',
-  styleUrl: '../../../../shared/styles/feature-page.css',
+  styleUrls: ['../../../../shared/styles/feature-page.css', './sales-invoices.page.css'],
 })
 export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
   readonly notifications = inject(NotificationService);
@@ -50,7 +50,8 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
   loading = false;
   saving = false;
   error = '';
-  view: 'index' | 'create' | 'edit' = 'index';
+  currentInvoice: SalesInvoice | null = null;
+  view: 'index' | 'create' | 'edit' | 'show' = 'index';
   private routeSubscription?: Subscription;
   private currentRecordId: number | null = null;
 
@@ -66,8 +67,9 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.routeSubscription = combineLatest([this.route.data, this.route.paramMap]).subscribe(([data, params]) => {
       const view = data['view'];
-      this.view = view === 'create' || view === 'edit' ? view : 'index';
+      this.view = view === 'create' || view === 'edit' || view === 'show' ? view : 'index';
       this.currentRecordId = toRecordId(params);
+      this.currentInvoice = null;
       this.error = '';
       this.postingInvoiceId = null;
       if (this.view === 'create') {
@@ -76,6 +78,9 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
         this.loading = false;
         this.loadOptions(DOCUMENT_OPTIONS);
       } else if (this.view === 'edit') {
+        this.loadOptions(DOCUMENT_OPTIONS);
+        this.loadRecord();
+      } else if (this.view === 'show') {
         this.loadOptions(DOCUMENT_OPTIONS);
         this.loadRecord();
       } else {
@@ -170,6 +175,24 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
 
   closeForm(): void {
     void this.router.navigateByUrl(this.indexPath);
+  }
+
+  optionLabel(source: string, value: string | number | null): string {
+    if (value === null) return '—';
+    return this.options[source]?.find(option => String(option.value) === String(value))?.label ?? String(value);
+  }
+
+  formatNumber(value: number | string, maximumFractionDigits = 2): string {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return '—';
+    return new Intl.NumberFormat(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits,
+    }).format(number);
+  }
+
+  formatLineSubtotal(line: SalesInvoiceLine): string {
+    return this.formatNumber(Number(line.quantity) * Number(line.unitPrice));
   }
 
   openPostForm(invoice: SalesInvoice): void {
@@ -294,12 +317,18 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
 
   private loadRecord(): void {
     if (this.currentRecordId === null) {
-      this.error = 'A valid sales invoice ID is required to edit this record.';
+      this.error = `A valid sales invoice ID is required to ${this.view === 'show' ? 'view' : 'edit'} this record.`;
       return;
     }
     this.loading = true;
     this.invoices.getById(this.currentRecordId).subscribe({
       next: invoice => {
+        this.currentInvoice = invoice;
+        if (this.view === 'show') {
+          this.loading = false;
+          this.changeDetector.markForCheck();
+          return;
+        }
         if (invoice.status !== 'Draft') {
           this.error = 'Only draft sales invoices can be edited.';
           this.loading = false;
@@ -331,8 +360,9 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
         this.changeDetector.markForCheck();
       },
       error: error => {
-        this.error = '';
-        this.notifications.error(errorMessage(error, 'Could not load this sales invoice.'));
+        const message = errorMessage(error, 'Could not load this sales invoice.');
+        this.error = this.view === 'show' ? message : '';
+        this.notifications.error(message);
         this.loading = false;
         this.changeDetector.markForCheck();
       },

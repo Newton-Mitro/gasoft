@@ -4,7 +4,9 @@
     <h1>
       <i class="page-heading-icon fa-solid fa-cash-register" aria-hidden="true"></i>{{ title }}
     </h1>
-    <p class="page-description">Scan an item, build the cart, and check out.</p>
+    <p class="page-description">
+      {{ activeTab === 'setup' ? 'Configure POS accounting and inventory defaults.' : 'Scan an item, build the cart, and check out.' }}
+    </p>
   </div>
   @if (functionalCurrencyCode) {
     <div class="currency-badge">
@@ -25,6 +27,44 @@
 @if (loading) {
   <div class="loading-card"><span class="spinner"></span> Getting your register ready…</div>
 } @else {
+  <nav class="pos-tabs" role="tablist" aria-label="Point of sale sections">
+    <button
+      id="pos-checkout-tab"
+      type="button"
+      role="tab"
+      [class.active]="activeTab === 'checkout'"
+      [attr.aria-selected]="activeTab === 'checkout'"
+      aria-controls="pos-checkout-panel"
+      (click)="activeTab = 'checkout'"
+    >
+      <i class="fa-solid fa-cash-register" aria-hidden="true"></i>
+      Checkout
+    </button>
+    <button
+      id="pos-register-setup-tab"
+      type="button"
+      role="tab"
+      [class.active]="activeTab === 'setup'"
+      [attr.aria-selected]="activeTab === 'setup'"
+      aria-controls="pos-register-setup-panel"
+      (click)="activeTab = 'setup'"
+    >
+      <i class="fa-solid fa-gear" aria-hidden="true"></i>
+      Register setup
+      <span class="pos-settings-status" [class.ready]="setupComplete">
+        {{ setupComplete ? 'Ready' : 'Required' }}
+      </span>
+    </button>
+  </nav>
+
+  <section
+    class="pos-tab-panel"
+    id="pos-checkout-panel"
+    role="tabpanel"
+    aria-labelledby="pos-checkout-tab"
+    tabindex="0"
+    [hidden]="activeTab !== 'checkout'"
+  >
   <div class="pos-layout">
     <section class="pos-catalog panel" aria-labelledby="catalog-heading">
       <div class="pos-panel-heading">
@@ -127,6 +167,36 @@
         </button>
       </div>
 
+      <ol class="pos-checkout-steps" aria-label="Checkout steps">
+        <li
+          class="pos-checkout-step"
+          [class.complete]="checkoutStep > 1 && cart.length > 0"
+          [class.current]="checkoutStep === 1"
+          [attr.aria-current]="checkoutStep === 1 ? 'step' : null"
+        >
+          <span class="pos-step-number" aria-hidden="true">1</span>
+          <span>Add items</span>
+        </li>
+        <li
+          class="pos-checkout-step"
+          [class.complete]="checkoutStep > 2 && quote !== null"
+          [class.current]="checkoutStep === 2"
+          [attr.aria-current]="checkoutStep === 2 ? 'step' : null"
+        >
+          <span class="pos-step-number" aria-hidden="true">2</span>
+          <span>Review payment</span>
+        </li>
+        <li
+          class="pos-checkout-step"
+          [class.current]="checkoutStep === 3"
+          [attr.aria-current]="checkoutStep === 3 ? 'step' : null"
+        >
+          <span class="pos-step-number" aria-hidden="true">3</span>
+          <span>Complete sale</span>
+        </li>
+      </ol>
+
+      @if (checkoutStep === 1) {
       <div class="pos-cart">
         @for (line of cart; track line.item.id; let index = $index) {
           <div class="pos-cart-line">
@@ -161,7 +231,7 @@
                     : null
                 "
                 [(ngModel)]="line.quantity"
-                (ngModelChange)="clearFieldError('lines[' + index + '].quantity')"
+                (ngModelChange)="onCartLineChanged('lines[' + index + '].quantity')"
                 [attr.aria-label]="'Quantity for ' + line.item.name"
               />
               <button
@@ -191,7 +261,7 @@
                       : null
                   "
                   [(ngModel)]="line.unitPrice"
-                  (ngModelChange)="clearFieldError('lines[' + index + '].unitPrice')"
+                  (ngModelChange)="onCartLineChanged('lines[' + index + '].unitPrice')"
                   [attr.aria-label]="'Unit price for ' + line.item.name"
                 />
               </span>
@@ -236,21 +306,26 @@
       @if (fieldMessages('cart').length) {
         <p class="field-validation-error" role="alert">{{ fieldMessages('cart')[0] }}</p>
       }
+      @if (cart.length) {
+        <div class="pos-total">
+          <div><span>Subtotal</span></div>
+          <strong>{{ formatMoney(subtotal) }}</strong>
+        </div>
+      }
+      <div class="pos-step-actions">
+        <button
+          class="button primary pos-submit"
+          type="button"
+          [disabled]="!cart.length || saving"
+          (click)="continueToPayment()"
+        >
+          <i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Continue to payment
+        </button>
+      </div>
+      }
 
-      <details class="pos-quick-settings" [open]="!setupComplete">
-        <summary class="pos-quick-settings-heading">
-          <span>
-            <strong>Register setup</strong>
-            <small>
-              {{ setupComplete ? 'Configured for this register' : 'Complete once to enable checkout' }}
-            </small>
-          </span>
-          <span class="pos-settings-status" [class.ready]="setupComplete">
-            {{ setupComplete ? 'Ready' : 'Setup required' }}
-            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
-          </span>
-        </summary>
-        <div class="pos-quick-settings-body">
+      <ng-template #posRegisterSetup>
+        <div class="pos-setup-form">
           <div class="pos-settings-actions">
             <small>
               @if (auth.isAdministrator()) {
@@ -320,6 +395,7 @@
               name="accountingPeriodId"
               required
               aria-label="Open accounting period"
+              [attr.aria-invalid]="accountingPeriodSelectionError ? 'true' : null"
               [(ngModel)]="accountingPeriodId"
               (ngModelChange)="onSetupChanged(); clearFieldError('accountingPeriodId')"
             >
@@ -330,6 +406,9 @@
             </select>
             @if (fieldMessages('accountingPeriodId').length) {
               <small class="field-validation-error" role="alert">{{ fieldMessages('accountingPeriodId')[0] }}</small>
+            }
+            @if (accountingPeriodSelectionError && !fieldMessages('accountingPeriodId').length) {
+              <small class="field-validation-error" role="alert">{{ accountingPeriodSelectionError }}</small>
             }
           </label>
           <label class="customer-field">
@@ -564,125 +643,173 @@
           </label>
           </div>
         </div>
-      </details>
+      </ng-template>
 
-      <div class="customer-field">
-        <label for="pos-customer"
-          >Customer <span class="required-marker" aria-label="required">*</span></label
-        >
-        <select
-          appSearchableSelect
-          id="pos-customer"
-          name="partyId"
-          required
-          aria-label="Customer"
-          [(ngModel)]="partyId"
-          (ngModelChange)="onCheckoutDetailsChanged()"
-        >
-          <option [ngValue]="null">Choose a customer</option>
-          @if (walkInCustomer) {
-            <option [ngValue]="walkInCustomer.id">Walk-in customer</option>
-          }
-          @for (customer of customers; track customer.id) {
-            <option [ngValue]="customer.id">
-              {{ customer.partyNo }} · {{ customer.displayName }}
-            </option>
-          }
-        </select>
-        @if (walkInCustomer) {
-          <small>Choose Walk-in customer when the buyer’s details are not needed.</small>
-        } @else if (!customers.length) {
-          <small>Add a customer record before taking a sale.</small>
-        }
-      </div>
-
-      <div class="pos-deal-fields">
-        <label class="customer-field">
-          <span>Discount</span>
+      @if (checkoutStep === 2) {
+      <div
+        class="pos-checkout-details"
+        [class.has-extra-fields]="
+          discountType !== 'None' || (partyId !== null && partyId !== walkInCustomer?.id)
+        "
+      >
+        <div class="customer-field">
+          <label for="pos-customer"
+            >Customer <span class="required-marker" aria-label="required">*</span></label
+          >
           <select
-            name="discountType"
-            aria-label="Discount type"
-            [(ngModel)]="discountType"
+            appSearchableSelect
+            id="pos-customer"
+            name="partyId"
+            required
+            aria-label="Customer"
+            [(ngModel)]="partyId"
             (ngModelChange)="onCheckoutDetailsChanged()"
           >
-            <option value="None">No discount</option>
-            <option value="Percentage">Percentage</option>
-            <option value="Fixed">Fixed amount</option>
+            <option [ngValue]="null">Choose a customer</option>
+            @if (walkInCustomer) {
+              <option [ngValue]="walkInCustomer.id">Walk-in customer</option>
+            }
+            @for (customer of customers; track customer.id) {
+              <option [ngValue]="customer.id">
+                {{ customer.partyNo }} · {{ customer.displayName }}
+              </option>
+            }
           </select>
-        </label>
-        @if (discountType !== 'None') {
+          @if (fieldMessages('partyId').length) {
+            <small class="field-validation-error" role="alert">{{ fieldMessages('partyId')[0] }}</small>
+          }
+          @if (walkInCustomer) {
+            <small>Choose Walk-in customer when the buyer’s details are not needed.</small>
+          } @else if (!customers.length) {
+            <small>Add a customer record before taking a sale.</small>
+          }
+        </div>
+
+        <div class="pos-deal-fields">
           <label class="customer-field">
-            <span>{{ discountType === 'Percentage' ? 'Discount percentage' : 'Discount amount' }}</span>
-            <input
-              type="number"
-              min="0"
-              [max]="discountType === 'Percentage' ? 99.99 : subtotal"
-              [step]="discountType === 'Percentage' ? 0.01 : 0.01"
-              [(ngModel)]="discountValue"
+            <span>Discount</span>
+            <select
+              name="discountType"
+              aria-label="Discount type"
+              [(ngModel)]="discountType"
               (ngModelChange)="onCheckoutDetailsChanged()"
-              aria-label="Discount value"
-            />
-            @if (fieldMessages('discountValue').length) {
-              <small class="field-validation-error" role="alert">{{ fieldMessages('discountValue')[0] }}</small>
-            }
+            >
+              <option value="None">No discount</option>
+              <option value="Percentage">Percentage</option>
+              <option value="Fixed">Fixed amount</option>
+            </select>
           </label>
-        }
-        @if (partyId && partyId !== walkInCustomer?.id) {
-          <label class="customer-field">
-            <span>Loyalty points to redeem</span>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              [(ngModel)]="pointsToRedeem"
-              (ngModelChange)="onCheckoutDetailsChanged()"
-              aria-label="Loyalty points to redeem"
-            />
-            <small>
-              @if (quote) {
-                {{ quote.availablePoints }} available · 100 points = {{ formatMoney(1) }}
-              } @else {
-                100 points = {{ formatMoney(1) }}; balance checked when total is reviewed.
+          @if (discountType !== 'None') {
+            <label class="customer-field">
+              <span>{{ discountType === 'Percentage' ? 'Discount percentage' : 'Discount amount' }}</span>
+              <input
+                type="number"
+                min="0"
+                [max]="discountType === 'Percentage' ? 99.99 : subtotal"
+                [step]="discountType === 'Percentage' ? 0.01 : 0.01"
+                [(ngModel)]="discountValue"
+                (ngModelChange)="onCheckoutDetailsChanged()"
+                aria-label="Discount value"
+              />
+              @if (fieldMessages('discountValue').length) {
+                <small class="field-validation-error" role="alert">{{ fieldMessages('discountValue')[0] }}</small>
               }
-            </small>
-            @if (fieldMessages('pointsToRedeem').length) {
-              <small class="field-validation-error" role="alert">{{ fieldMessages('pointsToRedeem')[0] }}</small>
-            }
-          </label>
-        }
+            </label>
+          }
+          @if (partyId && partyId !== walkInCustomer?.id) {
+            <label class="customer-field">
+              <span>Loyalty points to redeem</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                [(ngModel)]="pointsToRedeem"
+                (ngModelChange)="onCheckoutDetailsChanged()"
+                aria-label="Loyalty points to redeem"
+              />
+              <small>
+                @if (quote) {
+                  {{ quote.availablePoints }} available · 100 points = {{ formatMoney(1) }}
+                } @else {
+                  100 points = {{ formatMoney(1) }}; balance checked when total is reviewed.
+                }
+              </small>
+              @if (fieldMessages('pointsToRedeem').length) {
+                <small class="field-validation-error" role="alert">{{ fieldMessages('pointsToRedeem')[0] }}</small>
+              }
+            </label>
+          }
+        </div>
       </div>
 
+      <div class="pos-total">
+        <div><span>Subtotal</span><small>Tax and discounts are calculated when reviewed.</small></div>
+        <strong>{{ formatMoney(subtotal) }}</strong>
+      </div>
+      @if (cart.length && !canCheckout) {
+        <p class="checkout-hint">
+          <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+          Complete the required customer, item, and register details before continuing.
+        </p>
+      }
+      <div class="pos-step-actions">
+        <button
+          class="button secondary"
+          type="button"
+          [disabled]="saving || quoteLoading"
+          (click)="goToCheckoutStep(1)"
+        >
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to items
+        </button>
+        <button
+          class="button primary pos-submit"
+          type="button"
+          [disabled]="saving || quoteLoading || !canCheckout"
+          (click)="reviewPayment()"
+        >
+          @if (quoteLoading) {
+            <span class="spinner"></span> Calculating total…
+          } @else {
+            <i class="fa-solid fa-calculator" aria-hidden="true"></i> Review payment
+          }
+        </button>
+      </div>
+      }
+
+      @if (checkoutStep === 3) {
       @if (quote; as totals) {
-        <div class="pos-sale-summary" aria-label="Sale total breakdown">
-          <div><span>Subtotal</span><strong>{{ formatMoney(totals.subtotal) }}</strong></div>
-          @if (isPositiveAmount(totals.discountAmount)) {
-            <div class="discount-row"><span>Discount</span><strong>−{{ formatMoney(totals.discountAmount) }}</strong></div>
-          }
+      <div class="pos-sale-summary" aria-label="Sale total breakdown">
+        <div class="pos-sale-summary-heading">
+          <strong>Reviewed total</strong>
+          <span>{{ cart.length }} {{ cart.length === 1 ? 'item' : 'items' }}</span>
+        </div>
+        <div><span>Subtotal</span><strong>{{ formatMoney(totals.subtotal) }}</strong></div>
+        @if (isPositiveAmount(totals.discountAmount)) {
+          <div class="discount-row"><span>Discount</span><strong>−{{ formatMoney(totals.discountAmount) }}</strong></div>
           <div><span>Taxable sales</span><strong>{{ formatMoney(totals.netTotal) }}</strong></div>
-          <div><span>Tax</span><strong>{{ formatMoney(totals.taxTotal) }}</strong></div>
-          <div class="sale-grand-total"><span>Sale total</span><strong>{{ formatMoney(totals.grandTotal) }}</strong></div>
-          @if (totals.pointsRedeemed > 0) {
-            <div class="points-row">
-              <span>Points redeemed ({{ totals.pointsRedeemed }})</span>
-              <strong>−{{ formatMoney(totals.pointsRedemptionAmount) }}</strong>
-            </div>
-          }
-          <div class="amount-due"><span>Amount due</span><strong>{{ formatMoney(totals.amountDue) }}</strong></div>
-          @if (totals.pointsEarned > 0) {
-            <small class="points-earned">This customer will earn {{ totals.pointsEarned }} points.</small>
-          }
-        </div>
-      } @else {
-        <div class="pos-total">
-          <div><span>Subtotal</span><small>Tax and discounts included in the reviewed total</small></div>
-          <strong>{{ formatMoney(subtotal) }}</strong>
-        </div>
+        }
+        <div><span>Tax</span><strong>{{ formatMoney(totals.taxTotal) }}</strong></div>
+        <div class="sale-grand-total"><span>Sale total</span><strong>{{ formatMoney(totals.grandTotal) }}</strong></div>
+        @if (totals.pointsRedeemed > 0) {
+          <div class="points-row">
+            <span>Points redeemed ({{ totals.pointsRedeemed }})</span>
+            <strong>−{{ formatMoney(totals.pointsRedemptionAmount) }}</strong>
+          </div>
+        }
+        <div class="amount-due"><span>Amount due</span><strong>{{ formatMoney(totals.amountDue) }}</strong></div>
+        @if (totals.pointsEarned > 0) {
+          <small class="points-earned">This customer will earn {{ totals.pointsEarned }} points.</small>
+        }
+      </div>
       }
 
       @if (quote) {
         <section class="pos-tenders" aria-label="Payment methods">
           <div class="tender-heading">
-            <strong>Payment</strong>
+            <div>
+              <strong>Payment method</strong>
+              <small>Enter the amount collected.</small>
+            </div>
             @if (tenders.length < paymentMethods.length) {
               <button class="button secondary" type="button" (click)="addTender()">Add method</button>
             }
@@ -735,38 +862,73 @@
         </section>
       }
 
-      @if (cart.length && !canCheckout) {
-        <p class="checkout-hint">
-          <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-          Add items with stock, choose a customer or walk-in, and complete the required setup to continue.
-        </p>
-      }
-      <button
-        class="button primary pos-submit"
-        type="button"
-        [disabled]="saving || quoteLoading || (!quote && !canCheckout) || (!!quote && !canCompleteSale)"
-        (click)="quote ? checkout() : reviewPayment()"
-      >
-        @if (saving) {
-          <span class="spinner"></span> Processing sale…
-        } @else if (quoteLoading) {
-          <span class="spinner"></span> Calculating total…
-        } @else if (quote) {
-          <i class="fa-solid fa-lock" aria-hidden="true"></i> Complete sale · {{ formatMoney(quote.amountDue) }}
-        } @else {
-          <i class="fa-solid fa-calculator" aria-hidden="true"></i> Review payment
-        }
-      </button>
+      <div class="pos-step-actions">
+        <button
+          class="button secondary"
+          type="button"
+          [disabled]="saving || quoteLoading"
+          (click)="goToCheckoutStep(2)"
+        >
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back
+        </button>
+        <button
+          class="button primary pos-submit"
+          type="button"
+          [disabled]="saving || !canCompleteSale"
+          (click)="checkout()"
+        >
+          @if (saving) {
+            <span class="spinner"></span> Processing sale…
+          } @else {
+            <i class="fa-solid fa-lock" aria-hidden="true"></i> Complete sale · {{ formatMoney(quote?.amountDue ?? 0) }}
+          }
+        </button>
+      </div>
       <p class="secure-checkout">
         <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Stock and accounting update
         together.
       </p>
+      }
     </aside>
   </div>
+  </section>
+
+  <section
+    class="pos-tab-panel pos-setup-panel"
+    id="pos-register-setup-panel"
+    role="tabpanel"
+    aria-labelledby="pos-register-setup-tab"
+    tabindex="0"
+    [hidden]="activeTab !== 'setup'"
+  >
+    <div class="pos-setup-panel-heading">
+      <div>
+        <p class="eyebrow">POINT OF SALE</p>
+        <h2>Register setup</h2>
+        <p>Choose the warehouse and accounts used when POS sales are posted.</p>
+      </div>
+      <div class="pos-setup-panel-actions">
+        <span class="pos-settings-status" [class.ready]="setupComplete">
+          {{ setupComplete ? 'Ready for checkout' : 'Setup required' }}
+        </span>
+        @if (setupComplete) {
+          <button class="button secondary" type="button" (click)="activeTab = 'checkout'">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to checkout
+          </button>
+        }
+      </div>
+    </div>
+    @if (!setupComplete) {
+      <p class="pos-setup-guidance" role="status">
+        Complete the required selections below to enable checkout.
+      </p>
+    }
+    <ng-container [ngTemplateOutlet]="posRegisterSetup"></ng-container>
+  </section>
 }
 
 @if (lastSale; as sale) {
-  <section class="pos-receipt panel" id="pos-receipt">
+  <section class="pos-receipt panel" id="pos-receipt" [hidden]="activeTab !== 'checkout'">
     <div class="receipt-heading">
       <div>
         <p class="eyebrow">SALE COMPLETED</p>

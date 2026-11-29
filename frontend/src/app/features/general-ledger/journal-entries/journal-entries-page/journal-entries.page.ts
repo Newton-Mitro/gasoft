@@ -27,7 +27,10 @@ const JOURNAL_ENTRY_OPTIONS = ['journals', 'periods', 'currencies', 'accounts'];
   selector: 'app-journal-entries-page',
   imports: [RouterLink, RecordFormComponent, PaginationComponent],
   templateUrl: './journal-entries.page.html',
-  styleUrl: '../../../../shared/styles/feature-page.css',
+  styleUrls: [
+    '../../../../shared/styles/feature-page.css',
+    './journal-entries.page.css',
+  ],
 })
 export class JournalEntriesPageComponent implements OnInit, OnDestroy {
   readonly notifications = inject(NotificationService);
@@ -57,9 +60,10 @@ export class JournalEntriesPageComponent implements OnInit, OnDestroy {
   loading = false;
   saving = false;
   error = '';
-  view: 'index' | 'create' | 'edit' = 'index';
+  view: 'index' | 'create' | 'edit' | 'show' = 'index';
   formMode: RecordFormMode = 'create';
   formReady = false;
+  currentEntry: JournalEntry | null = null;
   private currentRecordId: number | null = null;
   private routeSubscription?: Subscription;
   private optionSubscriptions = new Subscription();
@@ -77,8 +81,9 @@ export class JournalEntriesPageComponent implements OnInit, OnDestroy {
     this.routeSubscription = combineLatest([this.route.data, this.route.paramMap]).subscribe(([data, params]) => {
       this.cancelOptionLoads();
       const view = data['view'];
-      this.view = view === 'create' || view === 'edit' ? view : 'index';
+      this.view = view === 'create' || view === 'edit' || view === 'show' ? view : 'index';
       this.currentRecordId = toRecordId(params);
+      this.currentEntry = null;
       this.error = '';
       if (this.view === 'create') {
         this.form = { exchangeRate: 1 };
@@ -86,7 +91,7 @@ export class JournalEntriesPageComponent implements OnInit, OnDestroy {
         this.formReady = true;
         this.loading = false;
         this.loadOptions();
-      } else if (this.view === 'edit') {
+      } else if (this.view === 'edit' || this.view === 'show') {
         this.formReady = false;
         this.loadOptions();
         this.loadRecord();
@@ -122,6 +127,7 @@ export class JournalEntriesPageComponent implements OnInit, OnDestroy {
   }
 
   submit(): void {
+    if (this.view !== 'create' && this.view !== 'edit') return;
     const journalId = Number(this.form['journalId']);
     const accountingPeriodId = Number(this.form['accountingPeriodId']);
     const exchangeRate = Number(this.form['exchangeRate']);
@@ -242,6 +248,20 @@ export class JournalEntriesPageComponent implements OnInit, OnDestroy {
     }).format(amount);
   }
 
+  formatNumber(value: number | string, maximumFractionDigits = 2): string {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return '—';
+    return new Intl.NumberFormat(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits,
+    }).format(amount);
+  }
+
+  optionLabel(source: string, value: number): string {
+    return (this.options[source] ?? [])
+      .find(option => Number(option.value) === value)?.label ?? `#${value}`;
+  }
+
   onPageChange(change: PageChange): void {
     this.page = change.page;
     this.pageSize = change.pageSize;
@@ -272,12 +292,18 @@ export class JournalEntriesPageComponent implements OnInit, OnDestroy {
   private loadRecord(): void {
     if (this.currentRecordId === null) {
       this.loading = false;
-      this.error = 'A valid journal entry ID is required to edit this record.';
+      this.error = `A valid journal entry ID is required to ${this.view === 'show' ? 'view' : 'edit'} this record.`;
       return;
     }
     this.loading = true;
     this.entries.getById(this.currentRecordId).subscribe({
       next: entry => {
+        this.currentEntry = entry;
+        if (this.view === 'show') {
+          this.loading = false;
+          this.changeDetector.markForCheck();
+          return;
+        }
         if (entry.status !== 'Draft') {
           this.error = 'Only draft journal entries can be edited.';
           this.loading = false;
@@ -302,8 +328,9 @@ export class JournalEntriesPageComponent implements OnInit, OnDestroy {
         this.changeDetector.markForCheck();
       },
       error: error => {
-        this.error = '';
-        this.notifications.error(errorMessage(error, 'Could not load this journal entry.'));
+        const message = errorMessage(error, 'Could not load this journal entry.');
+        this.error = this.view === 'show' ? message : '';
+        this.notifications.error(message);
         this.loading = false;
         this.changeDetector.markForCheck();
       },

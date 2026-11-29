@@ -1,6 +1,6 @@
 import { of } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { OptionDataService } from './option-data.service';
+import { AccountingPeriodOption, OptionDataService } from './option-data.service';
 import { OptionDataCacheService } from './option-data-cache.service';
 
 describe('OptionDataService', () => {
@@ -28,6 +28,26 @@ describe('OptionDataService', () => {
     expect(options[0].label).toContain('Open');
     expect(options[0].label).not.toContain('undefined');
     expect(options[0].value).toBe(8);
+  });
+
+  it('includes accounting period dates and status in period options', () => {
+    const service = createService([{
+      id: 8,
+      fiscalYearId: 2,
+      startsOn: '2026-01-01',
+      endsOn: '2026-01-31',
+      status: 'Open',
+    }]);
+    let options: AccountingPeriodOption[] = [];
+
+    service.getAccountingPeriodOptions().subscribe(result => options = result);
+
+    expect(options).toEqual([expect.objectContaining({
+      value: 8,
+      startsOn: '2026-01-01',
+      endsOn: '2026-01-31',
+      status: 'Open',
+    })]);
   });
 
   it('offers only active posting accounts with valid display fields', () => {

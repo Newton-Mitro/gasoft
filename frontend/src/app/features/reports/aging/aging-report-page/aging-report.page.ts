@@ -1,4 +1,5 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -26,6 +27,7 @@ interface AgingSegment {
 })
 export class AgingReportPageComponent implements OnInit {
   readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
   kind: AgingReportKind = 'receivables';
   asOfDate = '';
   report: AgingReport | null = null;
@@ -45,8 +47,13 @@ export class AgingReportPageComponent implements OnInit {
       return;
     }
     this.kind = kind;
-    this.asOfDate = new Date().toISOString().slice(0, 10);
-    this.loadReport();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const asOfDate = params.get('asOfDate');
+      this.asOfDate = asOfDate && /^\d{4}-\d{2}-\d{2}$/.test(asOfDate)
+        ? asOfDate
+        : new Date().toISOString().slice(0, 10);
+      this.loadReport();
+    });
   }
 
   get title(): string {

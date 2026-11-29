@@ -15,6 +15,26 @@ describe('record preview', () => {
     expect(shouldShowRecordPreview('unknown-page', 'create', fields)).toBe(false);
   });
 
+  it('shows live company profile previews on create and edit forms', () => {
+    const fields: Field[] = [
+      { key: 'legalName', label: 'Legal name' },
+      { key: 'functionalCurrencyCode', label: 'Functional currency', type: 'select' },
+      { key: 'phone', label: 'Phone' },
+      { key: 'email', label: 'Contact email' },
+      { key: 'website', label: 'Website' },
+      { key: 'address', label: 'Street address' },
+      { key: 'cityRegion', label: 'City and region/state' },
+      { key: 'postalCode', label: 'Postal/ZIP code' },
+      { key: 'country', label: 'Country' },
+      { key: 'taxId', label: 'Tax/VAT registration number' },
+    ];
+
+    expect(shouldShowRecordPreview('companies', 'edit', fields)).toBe(true);
+    const createFields = [{ key: 'code', label: 'Company code' }, ...fields];
+    expect(shouldShowRecordPreview('companies', 'create', createFields)).toBe(true);
+    expect(shouldShowRecordPreview('companies', 'create', [...createFields, { key: 'extra', label: 'Extra field' }])).toBe(false);
+  });
+
   it('formats a payment total, currency, and selected choices for the preview', () => {
     const component = new RecordPreviewComponent();
     component.pageKey = 'payments';

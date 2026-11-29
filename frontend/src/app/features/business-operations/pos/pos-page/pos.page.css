@@ -1,7 +1,7 @@
 :host {
   display: block;
   min-width: 0;
-  padding-bottom: 32px;
+  padding-bottom: 16px;
 }
 
 .currency-badge {
@@ -18,14 +18,6 @@
 .currency-badge strong {
   color: var(--text-strong);
 }
-.pos-quick-settings-heading {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-}
-.pos-quick-settings-heading > span:first-child {
-  display: grid;
-  gap: 4px;
-}
 .pos-setup-error {
   margin: 0 0 8px;
   color: var(--error-text);
@@ -39,7 +31,7 @@
 .pos-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(390px, 0.82fr);
-  gap: 18px;
+  gap: 20px;
 }
 .pos-catalog,
 .pos-checkout,
@@ -47,24 +39,34 @@
   padding: 20px;
   border: 1px solid var(--border);
 }
-.pos-catalog,
-.pos-checkout {
-  height: min(720px, calc(100vh - 240px));
-}
 .pos-layout > .panel,
 .pos-receipt {
-  border-top: 6px solid var(--accent);
-  border-radius: 0;
+  border-top: 3px solid var(--accent);
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--surface-shadow);
+}
+.pos-catalog,
+.pos-checkout {
+  height: max(280px, min(720px, 100vh - 292px));
+}
+.pos-setup-panel {
+  max-height: calc(100vh - 306px);
+  overflow-y: auto;
+}
+.pos-deal-fields > .customer-field:only-child {
+  grid-column: 1 / -1;
 }
 .pos-catalog {
   display: flex;
   flex-direction: column;
 }
 .pos-checkout {
-  padding: 16px 18px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  min-height: 0;
+  overflow: hidden;
 }
 .pos-panel-heading,
 .pos-cart-heading,
@@ -75,7 +77,7 @@
   gap: 12px;
 }
 .pos-panel-heading {
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 .pos-panel-heading .eyebrow,
 .pos-cart-heading .eyebrow {
@@ -150,7 +152,7 @@
   font-size: 9px;
 }
 .search-hint {
-  margin: 7px 2px 15px;
+  margin: 8px 0 16px;
   color: var(--text-muted);
   font-size: 10px;
 }
@@ -161,8 +163,8 @@
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   align-content: start;
   overflow-y: auto;
-  gap: 12px;
-  padding: 12px;
+  gap: 14px;
+  padding: 14px;
   border: 1px dashed color-mix(in srgb, var(--border) 75%, var(--text-muted));
   border-radius: 12px;
   background:
@@ -186,12 +188,11 @@
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background:
-    linear-gradient(145deg, color-mix(in srgb, var(--surface) 96%, var(--accent) 4%), var(--surface));
+  background: linear-gradient(145deg, var(--surface-raised), var(--surface));
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--surface-shadow);
   transition: all 0.16s ease;
 }
 .pos-item::before {
@@ -206,8 +207,7 @@
 .pos-item:hover:not(:disabled) {
   transform: translateY(-3px);
   border-color: var(--focus-color);
-  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.10);
+  background: var(--accent-soft);
 }
 .pos-item:hover:not(:disabled)::before {
   background: var(--accent);
@@ -235,14 +235,13 @@
   background: var(--accent-soft);
   color: var(--accent-text);
   font-size: 17px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .pos-item-copy {
   min-width: 0;
   align-self: stretch;
   display: grid;
   align-content: start;
-  gap: 7px;
+  gap: 5px;
   padding: 1px 20px 0 0;
 }
 .pos-item-copy strong,
@@ -252,16 +251,20 @@
   text-overflow: ellipsis;
   white-space: normal;
   line-height: 1.25;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 .pos-item-copy small,
 .pos-cart-item small {
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.02em;
 }
 .pos-item-price {
+  justify-self: start;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
   color: var(--accent-text);
   font-size: 11px;
   font-weight: 700;
@@ -287,10 +290,7 @@
 .stock-pill i {
   font-size: 6px;
 }
-.stock-pill.stock-low {
-  background: color-mix(in srgb, var(--warning-text) 10%, transparent);
-  color: var(--warning-text);
-}
+.stock-pill.stock-low,
 .stock-pill.stock-empty {
   background: color-mix(in srgb, var(--warning-text) 10%, transparent);
   color: var(--warning-text);
@@ -308,7 +308,7 @@
   background: var(--surface);
   color: var(--accent-text);
   font-size: 11px;
-  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.06);
+  box-shadow: var(--surface-shadow);
   transition: all 0.16s ease;
 }
 .pos-item:hover:not(:disabled) .add-item-icon {
@@ -330,14 +330,15 @@
 }
 .pos-empty-cart {
   flex: 1;
-  padding: 10px;
+  padding: 16px;
+  gap: 10px;
 }
 .pos-no-items :is(h3, p),
 .pos-empty-cart :is(h3, p) {
   margin: 0;
 }
 .pos-cart-heading {
-  padding-bottom: 15px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
 .pos-cart-heading h2 {
@@ -351,7 +352,6 @@
   display: inline-grid;
   place-items: center;
   padding: 0 6px;
-  color: var(--accent-text);
   font-weight: 700;
 }
 .clear-cart {
@@ -378,11 +378,12 @@
 }
 .pos-cart {
   display: flex;
-  min-height: 96px;
-  flex: 1 0 96px;
+  min-height: 0;
+  flex: 1 1 0;
   flex-direction: column;
-  margin: 0 0 8px;
+  margin: 10px 0;
   padding: 0;
+  overflow-y: auto;
 }
 .pos-cart-line {
   flex: 0 0 auto;
@@ -393,8 +394,8 @@
     'item total remove'
     'quantity price remove';
   align-items: center;
-  gap: 8px;
-  padding: 12px 0;
+  gap: 6px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--border);
 }
 .pos-cart-item {
@@ -405,7 +406,6 @@
 }
 .pos-cart-item strong {
   overflow-wrap: anywhere;
-  white-space: normal;
 }
 .pos-cart-item strong {
   font-size: 10px;
@@ -551,8 +551,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 6px 0 4px;
-  padding-top: 8px;
+  margin: 8px 0 4px;
+  padding-top: 6px;
   border-top: 1px solid var(--border);
 }
 .pos-total > div {
@@ -577,7 +577,7 @@
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  margin: 10px 0;
+  margin: 8px 0;
   color: var(--warning-text);
   font-size: 9px;
   line-height: 1.5;
@@ -605,7 +605,7 @@
   box-shadow: none;
 }
 .secure-checkout {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
 }
 .pos-receipt {
   margin-top: 20px;

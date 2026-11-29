@@ -1,5 +1,7 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { FieldValidationDirective } from '../../../../shared/directives/field-validation.directive';
 import { SearchableSelectDirective } from '../../../../shared/directives/searchable-select.directive';
 import { InputComponent } from '../../../../shared/components/input/input.component';
@@ -23,6 +25,7 @@ interface CashFlowVisual {
 })
 export class CashFlowPageComponent implements OnInit {
   readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
   fromDate = `${new Date().getUTCFullYear()}-01-01`;
   toDate = new Date().toISOString().slice(0, 10);
   report: CashFlowReport | null = null;
@@ -34,12 +37,24 @@ export class CashFlowPageComponent implements OnInit {
   error = '';
 
   constructor(
+    private readonly route: ActivatedRoute,
     private readonly reports: FinancialReportService,
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void {
-    this.loadReport();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const fromDate = params.get('fromDate');
+      const toDate = params.get('toDate');
+      if (fromDate && toDate && /^\d{4}-\d{2}-\d{2}$/.test(fromDate) && /^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
+        this.fromDate = fromDate;
+        this.toDate = toDate;
+      } else {
+        this.fromDate = `${new Date().getUTCFullYear()}-01-01`;
+        this.toDate = new Date().toISOString().slice(0, 10);
+      }
+      this.loadReport();
+    });
   }
 
   onDateChange(): void {

@@ -10,7 +10,11 @@ import { SalesInvoiceService } from '../sales-invoice.service';
 import { SalesInvoicesPageComponent } from './sales-invoices.page';
 
 describe('SalesInvoicesPageComponent validation', () => {
-  function createPage(serviceOverrides: Partial<SalesInvoiceService> = {}) {
+  function createPage(
+    serviceOverrides: Partial<SalesInvoiceService> = {},
+    routeData: Record<string, unknown> = {},
+    recordId: string | null = null,
+  ) {
     TestBed.configureTestingModule({
       providers: [
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
@@ -22,15 +26,16 @@ describe('SalesInvoicesPageComponent validation', () => {
       getPage: vi.fn(() => of({ items: [], page: 1, pageSize: 25, totalCount: 0, totalPages: 0 })),
       ...serviceOverrides,
     } as unknown as SalesInvoiceService;
+    const optionData = { getOptions: vi.fn(() => of([])) };
     const page = TestBed.runInInjectionContext(() => new SalesInvoicesPageComponent(
       {
-        data: of({}),
-        paramMap: of({ get: () => null }),
+        data: of(routeData),
+        paramMap: of({ get: (key: string) => key === 'recordId' ? recordId : null }),
       } as unknown as ActivatedRoute,
       { navigateByUrl: vi.fn() } as unknown as Router,
       invoices,
       {} as BusinessService,
-      {} as OptionDataService,
+      optionData as unknown as OptionDataService,
       { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
     ));
     page.view = 'create';
@@ -49,7 +54,7 @@ describe('SalesInvoicesPageComponent validation', () => {
       quantity: 1,
       unitPrice: 25,
     }];
-    return { page, invoices };
+    return { page, invoices, optionData };
   }
 
   it('rejects a due date before the invoice date', () => {
@@ -87,5 +92,36 @@ describe('SalesInvoicesPageComponent validation', () => {
     expect(page.error).toBe('Invoice listing failed.');
     expect(page.rows).toEqual([]);
     expect(page.loading).toBe(false);
+  });
+
+  it('loads the invoice and supporting labels for the read-only view', () => {
+    const invoice = {
+      id: 5,
+      partyId: 7,
+      invoiceNumber: 'INV-5',
+      invoiceDate: '2026-11-15',
+      dueDate: '2026-12-15',
+      currencyCode: 'USD',
+      exchangeRate: '1.000000',
+      grandTotal: '25.00',
+      allocatedTotal: '0.00',
+      creditedTotal: '0.00',
+      refundedTotal: '0.00',
+      status: 'Posted',
+      lines: [{ id: 1, accountId: 9, taxCodeId: null, description: 'Service', quantity: '1', unitPrice: '25' }],
+    };
+    const { page, invoices, optionData } = createPage(
+      { getById: vi.fn(() => of(invoice)) },
+      { view: 'show' },
+      '5',
+    );
+
+    page.ngOnInit();
+
+    expect(page.view).toBe('show');
+    expect(invoices.getById).toHaveBeenCalledWith(5);
+    expect(page.currentInvoice).toEqual(invoice);
+    expect(page.loading).toBe(false);
+    expect(optionData.getOptions).toHaveBeenCalledTimes(4);
   });
 });

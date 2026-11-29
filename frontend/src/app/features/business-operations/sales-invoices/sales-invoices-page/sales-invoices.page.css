@@ -1,0 +1,113 @@
+.invoice-detail-panel {
+  margin-bottom: 16px;
+  padding: 18px 20px;
+}
+
+.invoice-detail-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.invoice-detail-heading .eyebrow {
+  margin-bottom: 6px;
+}
+
+.invoice-detail-heading h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 15px;
+}
+
+.invoice-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 20px;
+  padding: 17px 0;
+}
+
+.invoice-detail-grid > div,
+.invoice-detail-totals > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.invoice-detail-grid span,
+.invoice-detail-totals span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.invoice-detail-grid strong,
+.invoice-detail-totals strong {
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.invoice-detail-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 18px 30px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.invoice-line-table {
+  min-width: 760px;
+}
+
+.invoice-line-table th.numeric,
+.invoice-line-table td.numeric {
+  text-align: right;
+}
+
+:host .sales-invoice-list-table .action-cell > .sales-invoice-actions {
+  flex-wrap: nowrap;
+}
+
+@media (min-width: 701px) {
+  :host .table-scroll:has(> .sales-invoice-list-table) {
+    overflow-x: auto;
+  }
+
+  :host .table-scroll > table.sales-invoice-list-table {
+    min-width: 1160px;
+    table-layout: auto;
+  }
+
+  :host .sales-invoice-list-table :is(th, td):last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+
+  :host .sales-invoice-list-table thead th:last-child {
+    z-index: 2;
+    background: var(--surface-muted);
+  }
+}
+
+@media (max-width: 700px) {
+  .invoice-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .invoice-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .invoice-detail-totals {
+    justify-content: flex-start;
+  }
+}

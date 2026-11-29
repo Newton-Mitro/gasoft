@@ -41,6 +41,17 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+    options.AddPolicy("ai-assistant", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier) ??
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
 });
 
 builder.Services
@@ -71,8 +82,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseMiddleware<TenantMembershipMiddleware>();
 app.UseAuthorization();
 
@@ -91,6 +102,7 @@ app.MapBillingEndpoints();
 app.MapSalesQuoteEndpoints();
 app.MapInventoryEndpoints();
 app.MapReportingEndpoints();
+app.MapAiAssistantEndpoints();
 app.MapCompanyAdministrationEndpoints();
 app.MapTenantUserEndpoints();
 app.MapTaxEndpoints();

@@ -19,57 +19,99 @@
   @if (loading) {
     <div class="loading-card"><span class="spinner"></span> Loading email configuration…</div>
   } @else {
-    <section class="panel email-configuration-panel" aria-labelledby="smtp-settings-heading">
-      <div class="table-header">
-        <div>
-          <h2 id="smtp-settings-heading">Outgoing mail server</h2>
-          <span>TLS is enabled for SMTP connections.</span>
+    <div class="email-configuration-layout">
+      <section class="panel email-configuration-panel" aria-labelledby="smtp-settings-heading">
+        <div class="table-header">
+          <div>
+            <h2 id="smtp-settings-heading">Outgoing mail server</h2>
+            <span>TLS is enabled for SMTP connections.</span>
+          </div>
         </div>
-      </div>
-      <div class="email-configuration-fields">
-        <label>
-          SMTP host
-          <input name="smtpHost" type="text" autocomplete="off" [(ngModel)]="smtpHost" required />
-        </label>
-        <label>
-          SMTP port
-          <input name="smtpPort" type="number" min="1" max="65535" [(ngModel)]="smtpPort" required />
-        </label>
-        <label>
-          SMTP username <span class="optional">(optional)</span>
-          <input name="smtpUsername" type="text" autocomplete="username" [(ngModel)]="smtpUsername" />
-        </label>
-        <label>
-          SMTP password <span class="optional">(optional)</span>
-          <input
-            name="smtpPassword"
-            type="password"
-            autocomplete="new-password"
-            [(ngModel)]="smtpPassword"
-            (input)="clearPassword = false"
-          />
-        </label>
-        <label>
-          Sender email address
-          <input name="fromEmail" type="email" autocomplete="email" [(ngModel)]="fromEmail" required />
-        </label>
-        <label>
-          Sender name
-          <input name="fromName" type="text" autocomplete="organization" [(ngModel)]="fromName" required />
-        </label>
-      </div>
-      <div class="email-configuration-help">
-        @if (hasPassword) {
-          <p>A password is saved securely. Leave the password field blank to keep it unchanged.</p>
-          <label class="clear-password">
-            <input type="checkbox" name="clearPassword" [(ngModel)]="clearPassword" />
-            Clear the saved SMTP password
+        <div class="email-configuration-fields">
+          <label>
+            SMTP host
+            <input name="smtpHost" type="text" autocomplete="off" [(ngModel)]="smtpHost" required />
           </label>
-          <p>To remove SMTP authentication, clear the username as well as the saved password.</p>
-        } @else {
-          <p>SMTP passwords are encrypted before being stored. Leave authentication fields blank if your server does not require a login.</p>
-        }
-      </div>
-    </section>
+          <label>
+            SMTP port
+            <input name="smtpPort" type="number" min="1" max="65535" [(ngModel)]="smtpPort" required />
+          </label>
+          <label>
+            SMTP username <span class="optional">(optional)</span>
+            <input name="smtpUsername" type="text" autocomplete="username" [(ngModel)]="smtpUsername" />
+          </label>
+          <label>
+            SMTP password <span class="optional">(optional)</span>
+            <input
+              name="smtpPassword"
+              type="password"
+              autocomplete="new-password"
+              [(ngModel)]="smtpPassword"
+              (input)="clearPassword = false"
+            />
+          </label>
+          <label>
+            Sender email address
+            <input name="fromEmail" type="email" autocomplete="email" [(ngModel)]="fromEmail" required />
+          </label>
+          <label>
+            Sender name
+            <input name="fromName" type="text" autocomplete="organization" [(ngModel)]="fromName" required />
+          </label>
+        </div>
+        <div class="email-configuration-help">
+          @if (hasPassword) {
+            <p>A password is saved securely. Leave the password field blank to keep it unchanged.</p>
+            <label class="clear-password">
+              <input type="checkbox" name="clearPassword" [(ngModel)]="clearPassword" />
+              Clear the saved SMTP password
+            </label>
+            <p>To remove SMTP authentication, clear the username as well as the saved password.</p>
+          } @else {
+            <p>SMTP passwords are encrypted before being stored. Leave authentication fields blank if your server does not require a login.</p>
+          }
+        </div>
+      </section>
+
+      <aside class="panel email-delivery-preview" aria-labelledby="email-preview-heading">
+        <div class="email-preview-header">
+          <span class="email-preview-icon" aria-hidden="true">
+            <i class="fa-solid fa-envelope-open-text"></i>
+          </span>
+          <div>
+            <p class="eyebrow">LIVE PREVIEW</p>
+            <h2 id="email-preview-heading">Outgoing email</h2>
+          </div>
+          <span class="email-preview-badge">TLS enabled</span>
+        </div>
+
+        <div class="email-preview-sender">
+          <span class="email-preview-label">SENDER IDENTITY</span>
+          <strong>{{ fromName || 'Sender name' }}</strong>
+          <span>{{ fromEmail || 'sender@example.com' }}</span>
+        </div>
+
+        <div class="email-preview-details">
+          <p class="email-preview-label">DELIVERY ROUTE</p>
+          <div class="email-preview-row">
+            <span>SMTP server</span>
+            <strong>{{ smtpHost || 'Not configured' }}</strong>
+          </div>
+          <div class="email-preview-row">
+            <span>Port</span>
+            <strong>{{ smtpPort || '—' }}</strong>
+          </div>
+          <div class="email-preview-row">
+            <span>Password</span>
+            <strong>{{ clearPassword ? 'Will be cleared' : smtpPassword ? 'New password entered' : hasPassword ? 'Saved securely' : 'Not configured' }}</strong>
+          </div>
+        </div>
+
+        <p class="email-preview-note">
+          <i class="fa-solid fa-lock" aria-hidden="true"></i>
+          Password values are never shown in this preview.
+        </p>
+      </aside>
+    </div>
   }
 </form>

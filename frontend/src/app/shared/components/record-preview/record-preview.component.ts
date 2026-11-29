@@ -154,12 +154,12 @@ const PREVIEW_CONFIGURATIONS: Record<string, PreviewConfiguration> = {
     description: 'Company details',
   },
   companies: {
-    title: 'Company preview',
+    title: 'Company profile preview',
     eyebrow: 'COMPANY PROFILE',
     icon: 'fa-building',
     primaryField: 'legalName',
-    detailFields: ['code', 'functionalCurrencyCode'],
-    description: 'New company',
+    detailFields: ['code', 'functionalCurrencyCode', 'phone', 'email', 'website', 'address', 'cityRegion', 'postalCode', 'country', 'taxId'],
+    description: 'Company identity, contact, and tax details',
   },
   users: {
     title: 'Team member preview',
@@ -174,10 +174,12 @@ const PREVIEW_CONFIGURATIONS: Record<string, PreviewConfiguration> = {
 const MAX_PREVIEW_FIELDS = 8;
 
 export function shouldShowRecordPreview(pageKey: string, formMode: RecordFormMode, fields: Field[]): boolean {
-  if (pageKey === 'companies' || pageKey === 'company') return false;
+  if (pageKey === 'company') return false;
+  const companyProfileForm = pageKey === 'companies' &&
+    ((formMode === 'create' && fields.length <= 11) || (formMode === 'edit' && fields.length <= 10));
   return (formMode === 'create' || formMode === 'edit') &&
     fields.length > 0 &&
-    fields.length <= MAX_PREVIEW_FIELDS &&
+    (fields.length <= MAX_PREVIEW_FIELDS || companyProfileForm) &&
     Object.hasOwn(PREVIEW_CONFIGURATIONS, pageKey);
 }
 

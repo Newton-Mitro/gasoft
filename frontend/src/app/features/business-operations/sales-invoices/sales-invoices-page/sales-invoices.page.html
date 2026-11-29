@@ -1,4 +1,87 @@
-@if (view !== 'index') {
+@if (view === 'show') {
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SALES &amp; RECEIVABLES</p>
+      <h1><i class="page-heading-icon fa-solid fa-file-invoice-dollar" aria-hidden="true"></i>View sales invoice{{ currentInvoice ? ' #' + currentInvoice.invoiceNumber : '' }}</h1>
+      <p class="page-description">Review the invoice details, line items, and payment status.</p>
+    </div>
+    <div class="heading-actions">
+      @if (currentInvoice?.status === 'Draft') {
+        <a class="button secondary" [routerLink]="[indexPath, currentInvoice.id, 'edit']">Edit draft</a>
+      }
+      <a class="button secondary" [routerLink]="indexPath">Back to sales invoices</a>
+    </div>
+  </div>
+  @if (error) {
+    <div class="alert error" role="alert">{{ error }}</div>
+  }
+  @if (loading) {
+    <div class="loading-card"><span class="spinner"></span> Loading sales invoice…</div>
+  }
+  @if (!loading && currentInvoice) {
+    <section class="panel invoice-detail-panel">
+      <div class="invoice-detail-heading">
+        <div>
+          <p class="eyebrow">INVOICE DETAILS</p>
+          <h2>{{ currentInvoice.invoiceNumber }}</h2>
+        </div>
+        <span class="status-tag" [class.posted]="currentInvoice.status === 'Posted'">
+          {{ currentInvoice.status }}
+        </span>
+      </div>
+      <div class="invoice-detail-grid">
+        <div><span>Customer</span><strong>{{ optionLabel('parties', currentInvoice.partyId) }}</strong></div>
+        <div><span>Invoice date</span><strong>{{ currentInvoice.invoiceDate }}</strong></div>
+        <div><span>Due date</span><strong>{{ currentInvoice.dueDate }}</strong></div>
+        <div><span>Currency</span><strong>{{ currentInvoice.currencyCode }}</strong></div>
+        <div><span>Exchange rate</span><strong>{{ formatNumber(currentInvoice.exchangeRate, 6) }}</strong></div>
+        <div><span>Invoice ID</span><strong>{{ currentInvoice.id }}</strong></div>
+      </div>
+      <div class="invoice-detail-totals">
+        <div><span>Grand total</span><strong>{{ currentInvoice.currencyCode }} {{ formatNumber(currentInvoice.grandTotal) }}</strong></div>
+        <div><span>Allocated</span><strong>{{ currentInvoice.currencyCode }} {{ formatNumber(currentInvoice.allocatedTotal) }}</strong></div>
+        <div><span>Credited</span><strong>{{ currentInvoice.currencyCode }} {{ formatNumber(currentInvoice.creditedTotal) }}</strong></div>
+        <div><span>Refunded</span><strong>{{ currentInvoice.currencyCode }} {{ formatNumber(currentInvoice.refundedTotal) }}</strong></div>
+      </div>
+    </section>
+    <section class="table-panel panel">
+      <div class="table-header">
+        <div>
+          <h2>Invoice lines</h2>
+          <span>{{ currentInvoice.lines?.length ?? 0 }} {{ currentInvoice.lines?.length === 1 ? 'line' : 'lines' }}</span>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="invoice-line-table">
+          <thead>
+            <tr>
+              <th>Account</th>
+              <th>Description</th>
+              <th>Tax code</th>
+              <th class="numeric">Quantity</th>
+              <th class="numeric">Unit price</th>
+              <th class="numeric">Line subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of currentInvoice.lines ?? []; track $index) {
+              <tr>
+                <td>{{ optionLabel('accounts', line.accountId) }}</td>
+                <td>{{ line.description }}</td>
+                <td>{{ optionLabel('taxCodes', line.taxCodeId) }}</td>
+                <td class="numeric">{{ formatNumber(line.quantity) }}</td>
+                <td class="numeric">{{ currentInvoice.currencyCode }} {{ formatNumber(line.unitPrice) }}</td>
+                <td class="numeric">{{ currentInvoice.currencyCode }} {{ formatLineSubtotal(line) }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6">This invoice has no line details.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+} @else if (view !== 'index') {
   <div class="page-heading">
     <div>
       <p class="eyebrow">{{ view === 'create' ? 'NEW INVOICE' : 'EDIT INVOICE' }}</p>
@@ -90,7 +173,7 @@
         </div>
       } @else if (rows.length) {
         <div class="table-scroll">
-          <table>
+          <table class="sales-invoice-list-table">
             <thead>
               <tr>
                 <th>Invoice number</th>
@@ -122,20 +205,27 @@
                     }}</span>
                   </td>
                   <td class="action-cell">
-                    @if (invoice.status === 'Draft') {
+                    <div class="sales-invoice-actions">
                       <a
                         class="button secondary table-action"
-                        [routerLink]="[indexPath, invoice.id, 'edit']"
-                        >Edit</a
+                        [routerLink]="[indexPath, invoice.id, 'view']"
+                        >View</a
                       >
-                    }
-                    <button
-                      class="button secondary table-action"
-                      [disabled]="invoice.status === 'Posted'"
-                      (click)="openPostForm(invoice)"
-                    >
-                      {{ invoice.status === 'Posted' ? 'Posted' : 'Post' }}
-                    </button>
+                      @if (invoice.status === 'Draft') {
+                        <a
+                          class="button secondary table-action"
+                          [routerLink]="[indexPath, invoice.id, 'edit']"
+                          >Edit</a
+                        >
+                      }
+                      <button
+                        class="button secondary table-action"
+                        [disabled]="invoice.status === 'Posted'"
+                        (click)="openPostForm(invoice)"
+                      >
+                        {{ invoice.status === 'Posted' ? 'Posted' : 'Post' }}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               }

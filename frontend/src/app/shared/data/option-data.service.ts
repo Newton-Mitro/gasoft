@@ -9,6 +9,12 @@ interface OptionRequest {
   global: boolean;
 }
 
+export interface AccountingPeriodOption extends Choice {
+  startsOn: string;
+  endsOn: string;
+  status: string;
+}
+
 const OPTION_REQUESTS: Record<string, OptionRequest> = {
   groups: { endpoint: 'account-groups', global: false },
   years: { endpoint: 'fiscal-years', global: false },
@@ -37,6 +43,45 @@ export class OptionDataService {
     const request = OPTION_REQUESTS[source];
     if (!request) throw new Error(`Unknown option source: ${source}`);
     return this.getRawOptions(request).pipe(map(result => this.toOptions(source, result)));
+  }
+
+  getAccountingPeriodOptions(): Observable<AccountingPeriodOption[]> {
+    return this.getRawOptions(OPTION_REQUESTS['periods']).pipe(map(result => {
+      const response = result && typeof result === 'object'
+        ? result as { items?: unknown }
+        : null;
+      const rows = Array.isArray(result)
+        ? result
+        : Array.isArray(response?.items)
+          ? response.items
+          : null;
+      if (!rows) throw new Error('The accounting periods response has an unsupported format.');
+      if (!rows.every(isDataRow)) {
+        throw new Error('The accounting periods response contains an invalid record.');
+      }
+      return rows.map(row => {
+        const value = Number(row['id']);
+        const startsOn = row['startsOn'];
+        const endsOn = row['endsOn'];
+        const status = row['status'];
+        if (
+          !Number.isSafeInteger(value) ||
+          value <= 0 ||
+          typeof startsOn !== 'string' ||
+          typeof endsOn !== 'string' ||
+          typeof status !== 'string'
+        ) {
+          throw new Error('The accounting periods response contains an invalid record.');
+        }
+        return {
+          label: `${formatDate(startsOn)} – ${formatDate(endsOn)} · ${status}`,
+          value,
+          startsOn,
+          endsOn,
+          status,
+        };
+      });
+    }));
   }
 
   getBankAssetAccountOptions(): Observable<Choice[]> {

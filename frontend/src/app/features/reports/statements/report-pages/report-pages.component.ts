@@ -1,5 +1,7 @@
-import { ChangeDetectorRef, Component, Input, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, Input, OnDestroy, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Observable, Subscription } from 'rxjs';
 import { errorMessage } from '../../../../shared/utils/page-utils';
 import { FinancialReportService } from '../../data-access/report.service';
@@ -47,6 +49,7 @@ interface ReportVisualMetric {
 })
 export class FinancialReportPageComponent implements OnInit, OnDestroy {
   readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   @Input({ required: true }) reportType!: ReportType;
   title = '';
@@ -63,14 +66,29 @@ export class FinancialReportPageComponent implements OnInit, OnDestroy {
   private requestSubscription?: Subscription;
 
   constructor(
+    private readonly route: ActivatedRoute,
     private readonly reports: FinancialReportService,
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void {
-    this.asOfDate = new Date().toISOString().slice(0, 10);
     this.configureReport();
-    this.loadReport();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const fromDate = params.get('fromDate');
+      const toDate = params.get('toDate');
+      const asOfDate = params.get('asOfDate');
+      if (fromDate && toDate && /^\d{4}-\d{2}-\d{2}$/.test(fromDate) && /^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
+        this.fromDate = fromDate;
+        this.toDate = toDate;
+      } else {
+        this.fromDate = '';
+        this.toDate = '';
+      }
+      this.asOfDate = asOfDate && /^\d{4}-\d{2}-\d{2}$/.test(asOfDate)
+        ? asOfDate
+        : new Date().toISOString().slice(0, 10);
+      this.loadReport();
+    });
   }
 
   ngOnDestroy(): void {

@@ -22,6 +22,53 @@ describe('PosPageComponent checkout validation', () => {
     validation = TestBed.inject(FormValidationService);
   });
 
+  it('opens the setup tab when the company has not completed POS setup', () => {
+    const page = TestBed.runInInjectionContext(
+      () =>
+        new PosPageComponent(
+          {
+            get: vi.fn(() => of([
+              { id: 1, functionalCurrencyCode: 'USD', legalName: 'Test company' },
+            ])),
+          } as never,
+          { companyId: () => 1, isAdministrator: () => true } as never,
+          { getAll: () => of([]) } as never,
+          { getAll: () => of([]) } as never,
+          { getAll: () => of([]), getWalkInCustomer: () => of(null) } as never,
+          {
+            getOptions: () => of([]),
+            getAccountingPeriodOptions: () => of([]),
+            getAccountOptionsByType: () => of([]),
+          } as never,
+          {
+            getSettings: () => of({
+              warehouseId: null,
+              journalId: null,
+              accountingPeriodId: null,
+              revenueAccountId: null,
+              receivableAccountId: null,
+              settlementAccountId: null,
+              cardSettlementAccountId: null,
+              bankTransferSettlementAccountId: null,
+              mobileWalletSettlementAccountId: null,
+              otherSettlementAccountId: null,
+              taxCodeId: null,
+              taxAccountId: null,
+              inventoryAccountId: null,
+              costOfGoodsSoldAccountId: null,
+              loyaltyLiabilityAccountId: null,
+              loyaltyExpenseAccountId: null,
+            }),
+          } as never,
+          { markForCheck: vi.fn() } as never,
+        ),
+    );
+
+    page.ngOnInit();
+
+    expect(page.activeTab).toBe('setup');
+  });
+
   it('marks missing customer, cart, and required accounting selections', () => {
     const checkout = vi.fn();
     const page = createPage(checkout);
@@ -32,6 +79,27 @@ describe('PosPageComponent checkout validation', () => {
     expect(validation.messagesFor('partyId')).toEqual(['Select a customer.']);
     expect(validation.messagesFor('cart')).toEqual(['Add at least one item to the sale.']);
     expect(validation.messagesFor('warehouseId')).toEqual(['Select a warehouse.']);
+  });
+
+  it('blocks checkout when the selected open period does not include today', () => {
+    const checkout = vi.fn();
+    const page = createPage(checkout);
+    page.accountingPeriodId = 4;
+    page.accountingPeriods = [{
+      label: 'Future period · Open',
+      value: 4,
+      startsOn: '9999-01-01',
+      endsOn: '9999-12-31',
+      status: 'Open',
+    }];
+    page.options['periods'] = [{ value: 4, label: 'Future period · Open' }];
+
+    page.checkout();
+
+    expect(checkout).not.toHaveBeenCalled();
+    expect(validation.messagesFor('accountingPeriodId')).toEqual([
+      'The selected open accounting period does not include today’s sale date. Choose the period that contains today.',
+    ]);
   });
 
   it('accepts a walk-in customer for checkout', () => {
@@ -77,6 +145,15 @@ describe('PosPageComponent checkout validation', () => {
     expect(page.notifications.error).toHaveBeenCalledWith(
       'Set a selling price for Item in Inventory items before selling it.',
     );
+  });
+
+  it('moves from the cart to payment details when continuing with items', () => {
+    const page = createPage(vi.fn());
+    page.cart = [{ item: { id: 11 } as Item, quantity: 1, unitPrice: 12 }];
+
+    page.continueToPayment();
+
+    expect(page.checkoutStep).toBe(2);
   });
 
   it('uses the register selections when building a checkout request', () => {
@@ -135,6 +212,7 @@ describe('PosPageComponent checkout validation', () => {
     page.functionalCurrencyCode = 'USD';
 
     page.reviewPayment();
+    expect(page.checkoutStep).toBe(3);
     page.checkout();
 
     expect(checkout).toHaveBeenCalledWith(expect.objectContaining({
@@ -275,7 +353,7 @@ describe('PosPageComponent checkout validation', () => {
     isAdministrator = false,
     saveSettings: ReturnType<typeof vi.fn> = vi.fn(() => NEVER),
   ): PosPageComponent {
-    return TestBed.runInInjectionContext(
+    const page = TestBed.runInInjectionContext(
       () =>
         new PosPageComponent(
           {} as never,
@@ -303,5 +381,13 @@ describe('PosPageComponent checkout validation', () => {
           { markForCheck: vi.fn() } as never,
         ),
     );
+    page.accountingPeriods = [{
+      label: 'Open period',
+      value: 4,
+      startsOn: '1900-01-01',
+      endsOn: '9999-12-31',
+      status: 'Open',
+    }];
+    return page;
   }
 });

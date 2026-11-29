@@ -80,36 +80,38 @@
                   <td>{{ year.startsOn }}</td>
                   <td>{{ year.endsOn }}</td>
                   <td>{{ year.status }}</td>
-                  <td>
-                    @if (year.status === 'Open') {
-                      @if (isFirstFiscalYear(year)) {
-                        <a class="button secondary table-action"
-                          [routerLink]="[indexPath, year.id, 'starting-balances']">
-                          Set starting balances
-                        </a>
-                      } @else if (previousFiscalYear(year); as previousYear) {
-                        <button class="button secondary table-action" type="button"
-                          [disabled]="busyYearId === year.id || previousYear.status !== 'Closed'"
-                          [title]="previousYear.status !== 'Closed' ? 'Close the previous fiscal year first.' : null"
-                          (click)="prepareOpeningBalances(year)">
-                          {{ busyYearId === year.id ? 'Preparing…' : previousYear.status === 'Closed' ? 'Carry forward balances' : 'Close prior year first' }}
+                  <td class="action-cell">
+                    <div>
+                      @if (year.status === 'Open') {
+                        @if (isFirstFiscalYear(year)) {
+                          <a class="button secondary table-action"
+                            [routerLink]="[indexPath, year.id, 'starting-balances']">
+                            Set starting balances
+                          </a>
+                        } @else if (previousFiscalYear(year); as previousYear) {
+                          <button class="button secondary table-action" type="button"
+                            [disabled]="busyYearId === year.id || previousYear.status !== 'Closed'"
+                            [title]="previousYear.status !== 'Closed' ? 'Close the previous fiscal year first.' : null"
+                            (click)="prepareOpeningBalances(year)">
+                            {{ busyYearId === year.id ? 'Preparing…' : previousYear.status === 'Closed' ? 'Carry forward balances' : 'Close prior year first' }}
+                          </button>
+                        }
+                        <button class="button secondary table-action warning-action" type="button"
+                          [disabled]="busyYearId === year.id" (click)="changeStatus(year, 'close')">
+                          {{ busyYearId === year.id ? 'Checking…' : 'Close' }}
+                        </button>
+                        <a class="button secondary table-action" [routerLink]="[indexPath, year.id, 'edit']">Edit</a>
+                      } @else {
+                        <button class="button secondary table-action warning-action" type="button"
+                          [disabled]="busyYearId === year.id" (click)="changeStatus(year, 'reopen')">
+                          {{ busyYearId === year.id ? 'Reopening…' : 'Reopen' }}
                         </button>
                       }
-                      <button class="button secondary table-action warning-action" type="button"
-                        [disabled]="busyYearId === year.id" (click)="changeStatus(year, 'close')">
-                        {{ busyYearId === year.id ? 'Checking…' : 'Close' }}
+                      <button class="button secondary table-action" type="button"
+                        (click)="toggleStatusHistory(year.id)">
+                        {{ historyYearId === year.id ? 'Hide history' : 'History' }}
                       </button>
-                      <a class="button secondary table-action" [routerLink]="[indexPath, year.id, 'edit']">Edit</a>
-                    } @else {
-                      <button class="button secondary table-action warning-action" type="button"
-                        [disabled]="busyYearId === year.id" (click)="changeStatus(year, 'reopen')">
-                        {{ busyYearId === year.id ? 'Reopening…' : 'Reopen' }}
-                      </button>
-                    }
-                    <button class="button secondary table-action" type="button"
-                      (click)="toggleStatusHistory(year.id)">
-                      {{ historyYearId === year.id ? 'Hide history' : 'History' }}
-                    </button>
+                    </div>
                   </td>
                 </tr>
                 @if (checklistYearId === year.id && closeChecklist) {

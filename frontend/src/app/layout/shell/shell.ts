@@ -9,6 +9,7 @@ import { AuthenticatedImageComponent } from '../../shared/components/authenticat
 import { NotificationService } from '../../shared/services/notification.service';
 import { SearchableSelectDirective } from '../../shared/directives/searchable-select.directive';
 import { NotificationInboxComponent } from './notification-inbox.component';
+import { AiAssistantComponent } from '../../shared/components/ai-assistant/ai-assistant.component';
 import { appBrandingConfig } from '../../app-branding.config';
 
 interface CompanyOption {
@@ -40,6 +41,7 @@ interface NavSection {
     AuthenticatedImageComponent,
     SearchableSelectDirective,
     NotificationInboxComponent,
+    AiAssistantComponent,
   ],
   styleUrl: './shell.css',
   templateUrl: './shell.html',

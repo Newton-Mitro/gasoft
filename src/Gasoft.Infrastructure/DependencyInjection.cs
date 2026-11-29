@@ -1,4 +1,5 @@
 using Gasoft.Application.Abstractions;
+using Gasoft.Infrastructure.Assistant;
 using Gasoft.Infrastructure.Authentication;
 using Gasoft.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
@@ -43,6 +44,10 @@ public static class DependencyInjection
         services.AddScoped<ITaxService, TaxService>();
         services.AddScoped<IFixedAssetService, FixedAssetService>();
         services.AddScoped<IReportingService, ReportingService>();
+        services.AddOptions<OpenAiAssistantOptions>()
+            .Bind(configuration.GetSection(OpenAiAssistantOptions.SectionName));
+        services.AddHttpClient<IAiAssistantService, OpenAiAssistantService>(client =>
+            client.Timeout = TimeSpan.FromSeconds(30));
         services.AddScoped<IConsolidationService, ConsolidationService>();
         services.AddScoped<IBankReconciliationService, BankReconciliationService>();
         services.AddScoped<IExpenseReportService, ExpenseReportService>();

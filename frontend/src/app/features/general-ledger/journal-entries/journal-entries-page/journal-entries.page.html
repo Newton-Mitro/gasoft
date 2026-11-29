@@ -1,4 +1,89 @@
-@if (view !== 'index') {
+@if (view === 'show') {
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">GENERAL LEDGER</p>
+      <h1>View journal entry{{ currentEntry ? ' #' + currentEntry.id : '' }}</h1>
+      <p class="page-description">{{ currentEntry?.description ?? 'Review the journal entry details and lines.' }}</p>
+    </div>
+    <div class="heading-actions">
+      @if (currentEntry?.status === 'Draft') {
+        <a class="button secondary" [routerLink]="[indexPath, currentEntry.id, 'edit']">Edit draft</a>
+      }
+      <a class="button secondary" [routerLink]="indexPath">Back to journal entries</a>
+    </div>
+  </div>
+  @if (error) {
+    <div class="alert error" role="alert">{{ error }}</div>
+  }
+  @if (loading) {
+    <div class="loading-card"><span class="spinner"></span> Loading journal entry…</div>
+  }
+  @if (!loading && currentEntry) {
+    <section class="panel journal-entry-detail-panel">
+      <div class="journal-entry-detail-heading">
+        <div>
+          <p class="eyebrow">ENTRY DETAILS</p>
+          <h2>{{ currentEntry.description }}</h2>
+        </div>
+        <span class="status-tag" [class.posted]="currentEntry.status === 'Posted'">
+          {{ currentEntry.status }}
+        </span>
+      </div>
+      <div class="journal-entry-detail-grid">
+        <div><span>Journal</span><strong>{{ optionLabel('journals', currentEntry.journalId) }}</strong></div>
+        <div><span>Accounting period</span><strong>{{ optionLabel('periods', currentEntry.accountingPeriodId) }}</strong></div>
+        <div><span>Entry date</span><strong>{{ currentEntry.entryDate }}</strong></div>
+        <div><span>Entry ID</span><strong>{{ currentEntry.id }}</strong></div>
+        <div><span>Reversal of</span><strong>{{ currentEntry.reversalOfEntryId ?? '—' }}</strong></div>
+        <div><span>Reversed by</span><strong>{{ currentEntry.reversedByEntryId ?? '—' }}</strong></div>
+      </div>
+    </section>
+    <section class="table-panel panel">
+      <div class="table-header">
+        <div>
+          <h2>Journal entry lines</h2>
+          <span>{{ currentEntry.lines.length }} {{ currentEntry.lines.length === 1 ? 'line' : 'lines' }}</span>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="journal-entry-line-table">
+          <thead>
+            <tr>
+              <th>Account</th>
+              <th>Description</th>
+              <th>Currency</th>
+              <th class="numeric">Debit</th>
+              <th class="numeric">Credit</th>
+              <th class="numeric">Functional debit</th>
+              <th class="numeric">Functional credit</th>
+              <th class="numeric">Exchange rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of currentEntry.lines; track line.id) {
+              <tr>
+                <td>{{ optionLabel('accounts', line.accountId) }}</td>
+                <td>{{ line.description || '—' }}</td>
+                <td>{{ line.transactionCurrencyCode }}</td>
+                <td class="numeric">{{ formatNumber(line.debit) }}</td>
+                <td class="numeric">{{ formatNumber(line.credit) }}</td>
+                <td class="numeric">{{ formatNumber(line.functionalDebit) }}</td>
+                <td class="numeric">{{ formatNumber(line.functionalCredit) }}</td>
+                <td class="numeric">{{ formatNumber(line.exchangeRate, 6) }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8">This journal entry has no lines.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="journal-entry-totals">
+        <div><span>Total debit</span><strong>{{ formatNumber(currentEntry.totalDebit) }}</strong></div>
+        <div><span>Total credit</span><strong>{{ formatNumber(currentEntry.totalCredit) }}</strong></div>
+      </div>
+    </section>
+  }
+} @else if (view !== 'index') {
   <div class="page-heading">
     <div>
       <p class="eyebrow">{{ view === 'create' ? 'NEW JOURNAL ENTRY' : 'EDIT JOURNAL ENTRY' }}</p>
@@ -95,6 +180,11 @@
                   <td class="journal-entry-credit" data-label="Total credit">{{ formatAmount(entry.totalCredit) }}</td>
                   <td class="action-cell" data-label="Actions">
                     <div class="journal-entry-actions">
+                      <a
+                        class="button secondary table-action"
+                        [routerLink]="[indexPath, entry.id, 'view']"
+                        >View</a
+                      >
                       @if (entry.status === 'Draft' && !entry.reversalOfEntryId) {
                         <a
                           class="button secondary table-action"
