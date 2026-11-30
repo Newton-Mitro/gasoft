@@ -88,10 +88,21 @@ app.UseMiddleware<TenantMembershipMiddleware>();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
+static string PublicBaseUrl(string? value, string fallback) =>
+    Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+    (uri.Scheme is "http" or "https")
+        ? uri.GetLeftPart(UriPartial.Authority)
+        : fallback;
+
 app.MapGet("/api/v1/public/app-config", (IConfiguration configuration) =>
 {
     var appName = configuration["App:Name"]?.Trim();
-    return Results.Ok(new { appName = string.IsNullOrWhiteSpace(appName) ? "Finora" : appName });
+    return Results.Ok(new
+    {
+        appName = string.IsNullOrWhiteSpace(appName) ? "Finora" : appName,
+        mainAppUrl = PublicBaseUrl(configuration["App:MainUrl"], "http://localhost:4200"),
+        posAppUrl = PublicBaseUrl(configuration["App:PosUrl"], "http://pos.localhost:4201")
+    });
 }).AllowAnonymous();
 app.MapAuthEndpoints();
 app.MapAccountEndpoints();

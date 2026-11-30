@@ -184,7 +184,13 @@ import { appBrandingConfig } from '../../../../app-branding.config';
           @if (!availableWorkspaces) {
             <label>Email address<app-input name="email" type="email" [(ngModel)]="email" autocomplete="email" required /></label>
             <label>Password<app-input name="password" type="password" [(ngModel)]="password" autocomplete="current-password" required /></label>
-            <p class="auth-forgot"><a routerLink="/forgot-password">Forgot password?</a></p>
+            <p class="auth-forgot">
+              @if (isPosLogin) {
+                <a [href]="mainAppUrl + '/forgot-password'">Forgot password?</a>
+              } @else {
+                <a routerLink="/forgot-password">Forgot password?</a>
+              }
+            </p>
             <button class="button primary full" [disabled]="busy">{{ busy ? 'Signing in…' : 'Continue' }}</button>
           } @else {
             <div class="workspace-list" role="radiogroup" aria-label="Available workspaces">
@@ -218,7 +224,15 @@ import { appBrandingConfig } from '../../../../app-branding.config';
           }
           <p class="auth-switch" [class.workspace-footer]="availableWorkspaces">
             {{ availableWorkspaces ? 'Need another workspace?' : 'New to ' + appName + '?' }}
-            <a routerLink="/register">{{ availableWorkspaces ? 'Create one' : 'Create a workspace' }}</a>
+            @if (isPosLogin) {
+              <a [href]="mainAppUrl + '/register'">
+                {{ availableWorkspaces ? 'Create one' : 'Create a workspace' }}
+              </a>
+            } @else {
+              <a routerLink="/register">
+                {{ availableWorkspaces ? 'Create one' : 'Create a workspace' }}
+              </a>
+            }
           </p>
         </form>
       </section>
@@ -228,6 +242,9 @@ import { appBrandingConfig } from '../../../../app-branding.config';
 export class LoginPage {
   readonly notifications = inject(NotificationService);
   readonly appName = appBrandingConfig.appName;
+  readonly mainAppUrl = appBrandingConfig.mainAppUrl;
+  readonly returnToPos: boolean;
+  readonly isPosLogin: boolean;
   email = '';
   password = '';
   availableWorkspaces: WorkspaceOption[] | null = null;
@@ -240,6 +257,9 @@ export class LoginPage {
     private readonly router: Router,
     route: ActivatedRoute,
   ) {
+    const returnUrl = route.snapshot.queryParamMap.get('returnUrl');
+    this.isPosLogin = returnUrl === '/';
+    this.returnToPos = this.isPosLogin || returnUrl === '/pos' || returnUrl === '/pos/';
     if (route.snapshot.queryParamMap.get('reason') === 'session-expired') {
       this.error = 'Your session expired. Please sign in again.';
     }
@@ -285,7 +305,11 @@ export class LoginPage {
     this.auth.login(this.email.trim(), this.password, tenantId).subscribe({
       next: () => {
         this.notifications.success('Signed in successfully.');
-        void this.router.navigate(['/dashboard']);
+        if (this.returnToPos) {
+          window.location.assign(this.isPosLogin ? '/' : appBrandingConfig.posAppUrl);
+        } else {
+          void this.router.navigate(['/dashboard']);
+        }
       },
       error: error => {
         this.error = '';

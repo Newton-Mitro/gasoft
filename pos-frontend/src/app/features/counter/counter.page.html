@@ -1,0 +1,240 @@
+<main class="terminal">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Counter home"><span class="brand-mark">g.</span><span>counter</span></a>
+    <div class="topbar-center">
+      <span class="register-dot"></span>
+      <span>REGISTER OPEN</span>
+      <b>{{ companyName || businessName }}</b>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-button" type="button" aria-label="Register settings" title="Register settings" (click)="settingsOpen = true">⚙</button>
+      <button class="cashier-button" type="button" (click)="signOut()"><span class="cashier-avatar">C</span><span>Cashier</span><span class="sign-out">Exit</span></button>
+    </div>
+  </header>
+
+  <section class="work-area">
+    <div class="page-intro">
+      <div>
+        <p class="eyebrow">SALES FLOOR <span>/</span> NEW ORDER</p>
+        <h1>Make a sale<span>.</span></h1>
+      </div>
+      <div class="intro-meta">
+        <div class="today-mark"><span>●</span> LIVE REGISTER</div>
+        @if (currencyCode) { <span class="currency-tag">{{ currencyCode }}</span> }
+      </div>
+    </div>
+
+    @if (error) {
+      <div class="notice" role="alert"><span>!</span><p>{{ error }}</p><button type="button" aria-label="Dismiss message" (click)="error = ''">×</button></div>
+    }
+
+    @if (loading) {
+      <div class="loading-state"><span class="loader"></span><p>Setting up your counter…</p></div>
+    } @else if (!error || items.length) {
+      <div class="counter-layout">
+        <section class="catalog">
+          <div class="catalog-toolbar">
+            <div class="catalog-title"><span class="mini-label">YOUR PRODUCTS</span><strong>{{ items.length }} items</strong></div>
+            <label class="search-box">
+              <span aria-hidden="true">⌕</span>
+              <input type="search" [(ngModel)]="search" (keydown.enter)="addFirstMatch(); $event.preventDefault()" placeholder="Find or scan a product…" autocomplete="off" aria-label="Find products by name or SKU" />
+              @if (search) { <button type="button" aria-label="Clear search" (click)="search = ''">×</button> }
+              @else { <kbd>↵</kbd> }
+            </label>
+          </div>
+
+          <div class="product-grid">
+            @for (item of filteredItems; track item.id; let index = $index) {
+              <button class="product-card" type="button" [class.product-muted]="availableQuantity(item.id) <= 0 || !hasSellingPrice(item)" [disabled]="availableQuantity(item.id) <= 0 || !hasSellingPrice(item)" (click)="addItem(item)">
+                <span class="product-index">{{ (index + 1).toString().padStart(2, '0') }}</span>
+                <span class="product-symbol" aria-hidden="true">{{ item.name.slice(0, 1).toUpperCase() }}</span>
+                <span class="product-info">
+                  <strong>{{ item.name }}</strong>
+                  <small>{{ item.sku }} <span>·</span> {{ item.baseUnitCode }}</small>
+                  @if (hasSellingPrice(item)) {
+                    <span class="product-price">{{ formatMoney(item.unitSellingPrice!) }}</span>
+                  } @else {
+                    <span class="price-warning">Set price in {{ currencyCode }}</span>
+                  }
+                </span>
+                <span class="stock-state" [class.stock-empty]="availableQuantity(item.id) < 1">{{ availableQuantity(item.id) > 0 ? availableQuantity(item.id) + ' left' : 'Sold out' }}</span>
+                <span class="product-add" aria-hidden="true">+</span>
+              </button>
+            } @empty {
+              <div class="empty-products">
+                <span class="empty-glyph">⌕</span>
+                <strong>{{ search ? 'Nothing found' : 'Your shelves are waiting' }}</strong>
+                <p>{{ search ? 'Try another product name or SKU.' : 'Add inventory items to your catalog to start selling.' }}</p>
+              </div>
+            }
+          </div>
+          <div class="catalog-foot"><span>TIP</span><p>Scan a barcode or search by SKU, then press <kbd>Enter</kbd> to add the first match.</p></div>
+        </section>
+
+        <aside class="order-card" aria-label="Current order">
+          <div class="order-heading">
+            <div><span class="mini-label">CURRENT ORDER</span><h2>Basket <span>{{ cart.length }}</span></h2></div>
+            <button type="button" class="text-button" [disabled]="!cart.length" (click)="clearOrder()">Clear all</button>
+          </div>
+
+          <label class="customer-select">
+            <span>Customer</span>
+            <select name="customer" [(ngModel)]="selectedCustomerId">
+              @if (walkInCustomer) { <option [ngValue]="walkInCustomer.id">{{ walkInCustomer.displayName }} · walk-in</option> }
+              @for (customer of customers; track customer.id) { <option [ngValue]="customer.id">{{ customer.displayName }}</option> }
+            </select>
+          </label>
+
+          <div class="basket-lines">
+            @for (line of cart; track line.item.id) {
+              <article class="basket-line">
+                <div class="basket-product">
+                  <span class="basket-letter">{{ line.item.name.slice(0, 1).toUpperCase() }}</span>
+                  <span><strong>{{ line.item.name }}</strong><small>{{ formatMoney(line.item.unitSellingPrice!) }} / {{ line.item.baseUnitCode }}</small></span>
+                </div>
+                <div class="line-controls">
+                  <div class="quantity">
+                    <button type="button" [attr.aria-label]="'Decrease ' + line.item.name" (click)="changeQuantity(line.item.id, -1)">−</button>
+                    <span>{{ line.quantity }}</span>
+                    <button type="button" [attr.aria-label]="'Increase ' + line.item.name" [disabled]="line.quantity >= availableQuantity(line.item.id)" (click)="changeQuantity(line.item.id, 1)">+</button>
+                  </div>
+                  <strong>{{ formatMoney(line.quantity * line.item.unitSellingPrice!) }}</strong>
+                  <button class="remove-line" type="button" [attr.aria-label]="'Remove ' + line.item.name" (click)="removeItem(line.item.id)">×</button>
+                </div>
+              </article>
+            } @empty {
+              <div class="empty-basket">
+                <span class="basket-drawing" aria-hidden="true">▱</span>
+                <strong>Start with a product</strong>
+                <p>Tap an item to add it to this order.</p>
+              </div>
+            }
+          </div>
+
+          <div class="order-adjustments">
+            <label>Discount
+              <select name="discountType" [(ngModel)]="discountType" (ngModelChange)="discountValue = 0">
+                <option value="None">No discount</option>
+                <option value="Percentage">Percentage</option>
+                <option value="Fixed">Fixed amount</option>
+              </select>
+            </label>
+            @if (discountType !== 'None') {
+              <label class="adjustment-value">Value
+                <input name="discountValue" type="number" min="0" [max]="discountType === 'Percentage' ? 99.99 : subtotal" step="0.01" [(ngModel)]="discountValue" />
+                <small>{{ discountType === 'Percentage' ? '%' : currencyCode }}</small>
+              </label>
+            }
+            @if (selectedCustomerId !== walkInCustomer?.id && selectedCustomerId !== null) {
+              <label class="points-field">Loyalty points to redeem
+                <input name="pointsToRedeem" type="number" min="0" step="1" [(ngModel)]="pointsToRedeem" />
+              </label>
+            }
+          </div>
+
+          <div class="order-total">
+            <div><span>Subtotal</span><strong>{{ formatMoney(subtotal) }}</strong></div>
+            <div><span>Tax &amp; discounts</span><span class="total-note">Calculated at checkout</span></div>
+            <div class="grand-total"><span>Estimated total</span><strong>{{ formatMoney(subtotal) }}</strong></div>
+          </div>
+          <button class="pay-button" type="button" [disabled]="!canCheckout || quoteLoading" (click)="takePayment()">
+            <span>{{ quoteLoading ? 'Calculating total…' : 'Take payment' }}</span><span class="pay-arrow">→</span>
+          </button>
+          <p class="secure-note"><span>●</span> Stock and accounting update when payment completes</p>
+        </aside>
+      </div>
+    }
+  </section>
+
+  @if (settingsOpen) {
+    <div class="overlay">
+      <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <header class="dialog-heading">
+          <div><span class="mini-label">MANAGER AREA</span><h2 id="settings-title">Register setup</h2><p>Connect sales to your stock and books. This is a one-time setup.</p></div>
+          <button class="close-button" type="button" aria-label="Close setup" [disabled]="!setupComplete" (click)="settingsOpen = false">×</button>
+        </header>
+        @if (!isAdministrator) {
+          <div class="setup-callout">Ask a company administrator to complete or save these register settings.</div>
+        }
+        @if (setupError) { <div class="notice setup-notice" role="alert">{{ setupError }}</div> }
+        <div class="setup-grid">
+          @for (field of setupFields; track field.key) {
+            <label class="setup-field">{{ field.label }} @if (field.optional) { <small>OPTIONAL</small> }
+              <select [name]="field.key" [ngModel]="settings[field.key]" (ngModelChange)="changeSetting(field.key, $event)" [disabled]="!isAdministrator || savingSettings">
+                <option [ngValue]="null">{{ field.optional ? 'No tax' : 'Choose an option' }}</option>
+                @for (option of field.options; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }
+              </select>
+            </label>
+          }
+        </div>
+        @if (periodError) { <p class="setup-hint">{{ periodError }}</p> }
+        <footer class="dialog-footer">
+          <span>{{ setupComplete ? 'Register ready' : 'Complete all required fields to use the register' }}</span>
+          <button class="primary-button" type="button" [disabled]="!isAdministrator || !setupComplete || savingSettings" (click)="saveSettings()">{{ savingSettings ? 'Saving…' : 'Save register setup' }}</button>
+        </footer>
+        @if (!isAdministrator) { <button class="workspace-link switch-account" type="button" (click)="signOut()">Sign in with an administrator account</button> }
+      </section>
+    </div>
+  }
+
+  @if (paymentOpen && quote; as totals) {
+    <div class="overlay payment-overlay">
+      <section class="payment-dialog" role="dialog" aria-modal="true" aria-labelledby="payment-title">
+        <header class="dialog-heading">
+          <div><span class="mini-label">PAYMENT</span><h2 id="payment-title">Wrap it up.</h2><p>Choose how this customer would like to pay.</p></div>
+          <button class="close-button" type="button" aria-label="Back to order" (click)="closePayment()">×</button>
+        </header>
+        <div class="payment-layout">
+          <div class="payment-summary">
+            <span class="mini-label">AMOUNT TO COLLECT</span>
+            <strong class="amount-due">{{ formatMoney(totals.amountDue) }}</strong>
+            <div class="quote-breakdown">
+              <div><span>Items</span><strong>{{ formatMoney(totals.subtotal) }}</strong></div>
+              @if (isPositiveAmount(totals.discountAmount)) { <div><span>Discount</span><strong>−{{ formatMoney(totals.discountAmount) }}</strong></div> }
+              <div><span>Tax</span><strong>{{ formatMoney(totals.taxTotal) }}</strong></div>
+              @if (totals.pointsRedeemed > 0) { <div><span>Points used</span><strong>−{{ formatMoney(totals.pointsRedemptionAmount) }}</strong></div> }
+              <div class="quote-total"><span>Total</span><strong>{{ formatMoney(totals.grandTotal) }}</strong></div>
+            </div>
+            <p class="customer-chip"><span class="customer-avatar">{{ selectedCustomer?.displayName?.slice(0, 1) }}</span>{{ selectedCustomer?.displayName }}</p>
+          </div>
+          <div class="payment-controls">
+            <span class="mini-label">PAYMENT METHOD</span>
+            <div class="method-grid">
+              @for (method of paymentMethods; track method) {
+                <button type="button" [class.method-selected]="paymentMethod === method" (click)="paymentMethod = method"><span>{{ method === 'Cash' ? '¤' : method === 'Card' ? '▤' : method === 'Bank transfer' ? '⇄' : method === 'Mobile wallet' ? '▣' : '•••' }}</span>{{ method }}</button>
+              }
+            </div>
+            <label class="amount-field">Payment amount
+              <span><small>{{ currencyCode }}</small><input type="number" min="0" step="0.01" [(ngModel)]="paymentAmount" name="paymentAmount" /></span>
+            </label>
+            <p class="payment-exact">The payment amount must match the total due.</p>
+            @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
+            <button class="primary-button charge-button" type="button" [disabled]="saving || !setupComplete" (click)="chargeCustomer()">{{ saving ? 'Processing sale…' : isPositiveAmount(totals.amountDue) ? 'Charge ' + formatMoney(totals.amountDue) : 'Complete sale' }} <span>→</span></button>
+            <button class="back-link" type="button" [disabled]="saving" (click)="closePayment()">Back to basket</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  }
+
+  @if (receiptOpen && lastSale; as sale) {
+    <div class="overlay">
+      <section class="receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
+        <div class="receipt-stamp">✓</div>
+        <span class="mini-label">SALE COMPLETE</span>
+        <h2 id="receipt-title">That's a wrap.</h2>
+        <p class="receipt-number">{{ sale.invoice.invoiceNumber }}</p>
+        <div class="receipt-lines">
+          @for (line of sale.invoice.lines; track $index) {
+            <div><span>{{ line.quantity }} × {{ line.description }}</span><strong>{{ formatMoney(line.grossAmount) }}</strong></div>
+          }
+          <div class="receipt-total"><span>Paid {{ sale.payments[0]?.paymentMethod || paymentMethod }}</span><strong>{{ formatMoney(sale.invoice.grandTotal) }}</strong></div>
+        </div>
+        <div class="receipt-actions">
+          <button class="secondary-button" type="button" (click)="printReceipt()">Print receipt</button>
+          <button class="primary-button" type="button" (click)="receiptOpen = false">Start next sale <span>→</span></button>
+        </div>
+      </section>
+    </div>
+  }
+</main>

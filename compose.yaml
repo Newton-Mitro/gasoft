@@ -46,6 +46,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: 8080
       App__Name: ${APP_NAME:-Finora}
+      App__MainUrl: ${APP_URL:-http://localhost:4200}
+      App__PosUrl: ${POS_URL:-http://pos.localhost:4300}
       Email__FromName: ${APP_NAME:-Finora}
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Jwt__Issuer: ${JWT_ISSUER:?Set JWT_ISSUER in .env}
@@ -65,7 +67,15 @@ services:
     build:
       context: ./frontend
     ports:
-      - "127.0.0.1:${WEB_PORT:-4200}:4200"
+      - "127.0.0.1:${WEB_PORT:-4200}:80"
+    depends_on:
+      - api
+
+  pos:
+    build:
+      context: ./pos-frontend
+    ports:
+      - "127.0.0.1:${POS_WEB_PORT:-4300}:80"
     depends_on:
       - api
 

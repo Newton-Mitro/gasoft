@@ -17,7 +17,7 @@ export const adminGuard: CanActivateFn = () => {
     : inject(Router).createUrlTree(['/dashboard']);
 };
 
-function isTokenExpired(token: string): boolean {
+export function isTokenExpired(token: string): boolean {
   try {
     const payload = token.split('.')[1];
     if (!payload) return true;

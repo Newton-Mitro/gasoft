@@ -3,10 +3,10 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build && node scripts/check-initial-bundle.mjs",
-    "watch": "ng build --watch --configuration development",
-    "test": "ng test",
+    "start": "ng serve gasoft-frontend",
+    "build": "ng build gasoft-frontend && node scripts/check-initial-bundle.mjs",
+    "watch": "ng build gasoft-frontend --watch --configuration development",
+    "test": "ng test gasoft-frontend",
     "test:e2e": "playwright test"
   },
   "private": true,

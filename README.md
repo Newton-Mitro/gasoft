@@ -5,7 +5,7 @@ Gasoft is a multi-tenant accounting and business operations application. It prov
 ## Features
 
 - **Workspace and access management:** workspace registration, sign-in, company selection, users, and role-based access.
-- **Sales and receivables:** sales quotes, invoices, credit notes, refunds, customer payments, and a point-of-sale checkout.
+- **Sales and receivables:** sales quotes, invoices, credit notes, refunds, customer payments, and a separately hosted point-of-sale application.
 - **Purchasing and payables:** purchase orders, purchase bills, and supplier payments.
 - **Accounting:** chart of accounts, journals and entries, general ledger, fiscal years, accounting periods, and close workflows.
 - **Inventory:** item catalog, warehouses and locations, stock receipts/issues, valuation, inventory counts, and stock balances.
@@ -58,11 +58,11 @@ Start the app from the repository root:
 docker compose up --build -d
 ```
 
-Compose starts PostgreSQL, applies the EF Core migration to its persistent database volume, and then starts the API and Angular development server. Open [http://localhost:4200](http://localhost:4200). The API health check is at [http://localhost:5035/health](http://localhost:5035/health).
+Compose starts PostgreSQL, applies the EF Core migration to its persistent database volume, and then starts the API, main web app, and the standalone POS app from `pos-frontend/`. Open the main app at [http://localhost:4200](http://localhost:4200) and POS at [http://pos.localhost:4300](http://pos.localhost:4300). POS has its own sign-in session, cashier-focused design and checkout flow, and uses the existing API. The API health check is at [http://localhost:5035/health](http://localhost:5035/health).
 
 Stop the containers with `docker compose down`. The PostgreSQL database and uploaded files are stored in persistent volumes. To permanently delete the database and uploads, use `docker compose down --volumes`; this is destructive.
 
-This Compose configuration is intended for local development, not production deployment. It exposes the frontend and API on localhost and uses the Angular development server.
+This Compose configuration is intended for local development, not production deployment. It exposes the main app, POS server, and API on localhost. Nginx serves each independently built Angular app and forwards API requests. For a hosted deployment, set `APP_URL` and `POS_URL` to the public app origins and route the POS subdomain to the POS server port (`POS_WEB_PORT`); terminate TLS at the public reverse proxy.
 
 ## Run locally
 
@@ -134,7 +134,7 @@ curl http://localhost:5035/health
 
 ### 5. Start the frontend
 
-In a second terminal:
+In a second terminal, start the main frontend:
 
 ```sh
 cd frontend
@@ -142,11 +142,13 @@ npm ci
 npm start
 ```
 
-Open [http://localhost:4200](http://localhost:4200). The Angular development server proxies `/api` requests to the local API at `http://localhost:5035`.
+In a third terminal, start the independent POS project on its own port:
 
-Create a workspace through the registration page, then sign in and choose a company to use the application.
-
-Workspace owners and admins can download a ZIP backup or restore one as a new workspace from **Administration → Backup & restore**. Restoring creates a separate workspace and does not overwrite the current one. Backups exclude sign-in credentials, user memberships, notification history, email configuration, audit history, and uploaded files such as logos and expense receipts.
+```sh
+cd pos-frontend
+npm ci
+npm start
+```
 
 ## Tests and production build
 
@@ -156,12 +158,18 @@ Run backend tests from the repository root:
 dotnet test Gasoft.slnx --configuration Release
 ```
 
-The PostgreSQL outbox integration tests run when `GASOFT_TEST_POSTGRES` points to a disposable PostgreSQL test database. They create and drop isolated schemas and should not use the application database.
-
-Run frontend tests and build from `frontend/`:
+Run the main frontend tests and build from `frontend/`:
 
 ```sh
 npm test -- --watch=false
+npm run build
+```
+
+Build the standalone POS project from `pos-frontend/`:
+
+```sh
+npm ci
+npm test
 npm run build
 ```
 

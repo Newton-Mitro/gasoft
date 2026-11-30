@@ -82,7 +82,8 @@
             ) {
               <a
                 class="nav-link"
-                [routerLink]="link.path"
+                [attr.href]="link.external ? link.path : null"
+                [routerLink]="link.external ? null : link.path"
                 routerLinkActive="active"
                 [routerLinkActiveOptions]="{ exact: false }"
                 ariaCurrentWhenActive="page"

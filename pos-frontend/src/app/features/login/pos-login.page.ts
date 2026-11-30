@@ -1,0 +1,154 @@
+import { Component, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { PosAuthService, PosWorkspace } from '../../core/pos-auth.service';
+import { posBranding } from '../../core/pos-branding';
+
+@Component({
+  selector: 'pos-login-page',
+  imports: [FormsModule],
+  template: `
+    <main class="signin">
+      <section class="signin-story">
+        <div class="story-top">
+          <a class="wordmark" href="/" aria-label="Counter home"><span class="mark">g.</span> counter</a>
+          <span class="live"><i></i> REGISTER ACCESS</span>
+        </div>
+        <div class="story-middle">
+          <p class="kicker">YOUR FRONT COUNTER, REIMAGINED</p>
+          <h1>Good service.<br /><em>One smooth sale.</em></h1>
+          <p class="story-copy">A faster, calmer way to serve every customer who walks through your door.</p>
+          <div class="story-art" aria-hidden="true">
+            <div class="art-ticket"><span>SALE TOTAL</span><strong>৳ 2,450.00</strong><small>THANK YOU FOR SHOPPING</small></div>
+            <div class="art-disc"></div>
+            <div class="art-spark">✳</div>
+          </div>
+        </div>
+        <div class="story-bottom"><span>SECURE CHECKOUT</span><span>POWERED BY {{ businessName.toUpperCase() }}</span></div>
+      </section>
+
+      <section class="signin-side">
+        <div class="mobile-mark"><span class="mark">g.</span> counter</div>
+        <div class="signin-card">
+          <div class="step-tag"><span>{{ workspaces ? '02' : '01' }}</span> / 02</div>
+          @if (!workspaces) {
+            <p class="kicker">CASHIER SIGN IN</p>
+            <h2>Welcome to<br />your counter.</h2>
+            <p class="intro">Sign in with your business account to open the register.</p>
+            @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
+            <form (ngSubmit)="continue()">
+              <label for="cashier-email">Email address</label>
+              <input id="cashier-email" name="email" type="email" [(ngModel)]="email" autocomplete="username" placeholder="you@business.com" required />
+              <label for="cashier-password">Password</label>
+              <input id="cashier-password" name="password" type="password" [(ngModel)]="password" autocomplete="current-password" placeholder="Enter your password" required />
+              <div class="form-meta"><span>Access is protected</span><a [href]="mainAppUrl + '/forgot-password'">Forgot password?</a></div>
+              <button class="continue" type="submit" [disabled]="busy">{{ busy ? 'Checking account…' : 'Continue to register' }} <span>→</span></button>
+            </form>
+          } @else {
+            <p class="kicker">CHOOSE YOUR WORKSPACE</p>
+            <h2>Where are<br />you working?</h2>
+            <p class="intro">Choose the business location you want to open.</p>
+            @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
+            <div class="workspace-list" role="radiogroup" aria-label="Available workspaces">
+              @for (workspace of workspaces; track workspace.tenantId) {
+                <button class="workspace" type="button" [class.selected]="selectedTenantId === workspace.tenantId" (click)="selectedTenantId = workspace.tenantId">
+                  <span class="workspace-icon">{{ workspace.name.slice(0, 1).toUpperCase() }}</span>
+                  <span class="workspace-name">{{ workspace.name }}</span>
+                  <span class="workspace-check">{{ selectedTenantId === workspace.tenantId ? '✓' : '›' }}</span>
+                </button>
+              }
+            </div>
+            <button class="continue" type="button" [disabled]="busy || selectedTenantId === null" (click)="openRegister()">{{ busy ? 'Opening register…' : 'Open this register' }} <span>→</span></button>
+            <button class="back-link" type="button" [disabled]="busy" (click)="useDifferentAccount()">← Use a different account</button>
+          }
+        </div>
+        <footer class="signin-foot">
+          <a [href]="mainAppUrl">← Go to {{ businessName }} workspace</a>
+          <span>Need an account? <a [href]="mainAppUrl + '/register'">Create workspace</a></span>
+        </footer>
+      </section>
+    </main>
+  `,
+  styleUrl: './pos-login.page.css',
+})
+export class PosLoginPage {
+  private readonly auth = inject(PosAuthService);
+  private readonly route = inject(ActivatedRoute);
+  readonly businessName = posBranding.businessName;
+  readonly mainAppUrl = posBranding.mainAppUrl;
+  email = '';
+  password = '';
+  workspaces: PosWorkspace[] | null = null;
+  selectedTenantId: number | null = null;
+  busy = false;
+  error = '';
+
+  constructor() {
+    if (this.route.snapshot.queryParamMap.get('reason') === 'session-expired') {
+      this.error = 'Your session expired. Sign in again to continue.';
+    }
+  }
+
+  continue(): void {
+    this.busy = true;
+    this.error = '';
+    this.auth.getWorkspaces(this.email.trim(), this.password).subscribe({
+      next: workspaces => {
+        if (workspaces.length === 0) {
+          this.error = 'No workspace is available for this account.';
+          this.busy = false;
+          return;
+        }
+        this.workspaces = workspaces;
+        if (workspaces.length === 1) {
+          this.selectedTenantId = workspaces[0].tenantId;
+          this.busy = false;
+          this.openRegister();
+        } else {
+          this.selectedTenantId = null;
+          this.busy = false;
+        }
+      },
+      error: error => {
+        this.error = errorText(error, 'We could not verify those details. Please try again.');
+        this.busy = false;
+      },
+    });
+  }
+
+  openRegister(): void {
+    if (this.selectedTenantId === null || this.busy) return;
+    this.busy = true;
+    this.error = '';
+    this.auth.signIn(this.email.trim(), this.password, this.selectedTenantId).subscribe({
+      next: () => window.location.assign('/'),
+      error: error => {
+        this.error = errorText(error, 'Could not open this workspace. Please sign in again.');
+        this.busy = false;
+        this.workspaces = null;
+        this.selectedTenantId = null;
+        this.password = '';
+      },
+    });
+  }
+
+  useDifferentAccount(): void {
+    this.workspaces = null;
+    this.selectedTenantId = null;
+    this.error = '';
+    this.password = '';
+  }
+}
+
+function errorText(error: unknown, fallback: string): string {
+  if (error && typeof error === 'object' && 'error' in error) {
+    const body = error.error;
+    if (body && typeof body === 'object') {
+      if ('detail' in body && typeof body.detail === 'string') return body.detail;
+      if ('message' in body && typeof body.message === 'string') return body.message;
+      if ('title' in body && typeof body.title === 'string') return body.title;
+    }
+  }
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return fallback;
+}

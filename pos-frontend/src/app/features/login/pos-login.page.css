@@ -1,0 +1,81 @@
+.signin {
+  display: grid;
+  min-height: 100vh;
+  grid-template-columns: minmax(0, 1.05fr) minmax(420px, .95fr);
+  background: #fcfbf6;
+}
+
+.signin-story {
+  position: relative;
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 38px clamp(36px, 7vw, 104px) 28px;
+  background: #142f2b;
+  color: #f7f5e9;
+}
+
+.story-top, .story-bottom, .form-meta, .signin-foot, .wordmark, .live { display: flex; align-items: center; }
+.story-top, .story-bottom, .form-meta, .signin-foot { justify-content: space-between; }
+.wordmark { gap: 9px; font-family: Manrope, sans-serif; font-size: 15px; font-weight: 800; letter-spacing: -.5px; text-decoration: none; }
+.mark { display: inline-grid; width: 30px; height: 30px; place-items: center; border-radius: 9px 9px 9px 2px; background: #d3ef75; color: #142f2b; font-family: Manrope, sans-serif; font-size: 19px; font-weight: 800; }
+.live { gap: 8px; color: #abb9a9; font-size: 9px; font-weight: 700; letter-spacing: .14em; }
+.live i { width: 7px; height: 7px; border-radius: 50%; background: #d3ef75; box-shadow: 0 0 12px #d3ef75; }
+.story-middle { position: relative; z-index: 1; width: min(100%, 560px); margin: 55px auto; }
+.kicker { margin: 0 0 17px; color: #698877; font-size: 10px; font-weight: 800; letter-spacing: .17em; }
+.signin-story .kicker { color: #bbd28e; }
+.story-middle h1 { margin: 0; font-family: Manrope, sans-serif; font-size: clamp(42px, 6vw, 78px); font-weight: 700; letter-spacing: -.065em; line-height: .99; }
+.story-middle h1 em { color: #d3ef75; font-style: normal; }
+.story-copy { max-width: 370px; margin: 22px 0 0; color: #b7c3b9; font-size: 14px; line-height: 1.75; }
+.story-art { position: relative; height: 200px; margin-top: 40px; }
+.art-ticket { position: absolute; z-index: 1; right: 12%; top: 10px; display: grid; width: 236px; gap: 12px; padding: 21px; transform: rotate(-5deg); border: 1px solid rgb(255 255 255 / 12%); border-radius: 4px; background: #f8f6ec; color: #1d2928; box-shadow: 0 22px 45px rgb(0 0 0 / 20%); }
+.art-ticket span, .art-ticket small { color: #748078; font-size: 8px; font-weight: 800; letter-spacing: .12em; }
+.art-ticket strong { font-family: Manrope, sans-serif; font-size: 24px; letter-spacing: -.05em; }
+.art-ticket small { padding-top: 12px; border-top: 1px dashed #d7d4c8; }
+.art-disc { position: absolute; left: 10%; top: 20px; width: 144px; height: 144px; border: 1px solid rgb(211 239 117 / 28%); border-radius: 50%; box-shadow: 0 0 0 22px rgb(211 239 117 / 5%), 0 0 0 46px rgb(211 239 117 / 4%); }
+.art-spark { position: absolute; left: 23%; bottom: 11px; color: #d3ef75; font-size: 39px; }
+.story-bottom { color: #84968a; font-size: 8px; font-weight: 700; letter-spacing: .15em; }
+.signin-side { display: flex; min-height: 100vh; flex-direction: column; justify-content: center; padding: 30px clamp(32px, 7vw, 104px); }
+.signin-card { width: min(100%, 405px); margin: auto; }
+.mobile-mark { display: none; }
+.step-tag { margin-bottom: 32px; color: #9da69f; font-size: 10px; font-weight: 700; letter-spacing: .1em; }
+.step-tag span { color: #2c694f; }
+.signin-card h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 41px; font-weight: 700; letter-spacing: -.06em; line-height: 1.08; }
+.intro { margin: 13px 0 27px; color: #808983; font-size: 13px; line-height: 1.65; }
+.signin-card form { display: grid; }
+.signin-card label { margin: 0 0 8px; color: #4a5550; font-size: 11px; font-weight: 700; }
+.signin-card input { height: 49px; margin-bottom: 19px; padding: 0 14px; border: 1px solid #e1e2d9; border-radius: 8px; outline: 0; background: #fffefa; color: #1d2928; font-size: 13px; transition: border-color .16s, box-shadow .16s; }
+.signin-card input:focus { border-color: #56876c; box-shadow: 0 0 0 3px rgb(86 135 108 / 13%); }
+.signin-card input::placeholder { color: #adb3ad; }
+.form-meta { margin: -2px 0 20px; color: #919a93; font-size: 10px; }
+.form-meta a, .signin-foot a { color: #2c694f; font-weight: 700; text-decoration: none; }
+.continue { display: flex; width: 100%; min-height: 51px; align-items: center; justify-content: space-between; padding: 0 17px; border: 0; border-radius: 8px; background: #2c694f; color: white; font-size: 12px; font-weight: 700; transition: background .16s, transform .16s; }
+.continue:hover:not(:disabled) { transform: translateY(-1px); background: #204f3b; }
+.continue span { font-size: 18px; font-weight: 400; }
+.workspace-list { display: grid; gap: 9px; margin: 0 0 18px; }
+.workspace { display: flex; min-height: 60px; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid #e1e2d9; border-radius: 8px; background: #fffefa; text-align: left; }
+.workspace.selected { border-color: #2c694f; box-shadow: 0 0 0 2px rgb(44 105 79 / 10%); }
+.workspace-icon { display: grid; width: 35px; height: 35px; flex: 0 0 35px; place-items: center; border-radius: 50%; background: #e6edda; color: #2c694f; font-size: 13px; font-weight: 800; }
+.workspace-name { flex: 1; font-size: 12px; font-weight: 700; }
+.workspace-check { color: #2c694f; font-size: 17px; }
+.back-link { display: block; margin: 13px auto 0; padding: 7px; border: 0; background: transparent; color: #718078; font-size: 11px; }
+.form-error { margin: 0 0 17px; padding: 11px 12px; border-radius: 7px; background: #fae9e4; color: #a53d30; font-size: 11px; line-height: 1.5; }
+.signin-foot { width: min(100%, 405px); margin: 24px auto 0; color: #8d968f; font-size: 9px; }
+.signin-foot a { font-size: 9px; }
+
+@media (max-width: 850px) {
+  .signin { grid-template-columns: minmax(0, 1fr) minmax(350px, .9fr); }
+  .signin-story { padding-inline: 32px; }
+  .story-art { transform: scale(.85); transform-origin: left center; }
+  .signin-side { padding-inline: 32px; }
+}
+@media (max-width: 650px) {
+  .signin { display: block; }
+  .signin-story { display: none; }
+  .signin-side { min-height: 100vh; justify-content: flex-start; padding: 24px; }
+  .mobile-mark { display: flex; align-items: center; gap: 9px; margin-bottom: 50px; font-family: Manrope, sans-serif; font-size: 15px; font-weight: 800; }
+  .signin-card { margin: auto; }
+  .signin-foot { flex-direction: column; gap: 12px; margin-bottom: 8px; }
+}
