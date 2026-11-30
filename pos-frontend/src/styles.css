@@ -1,3 +1,5 @@
+@import '@ngxpert/hot-toast/styles.css';
+
 :root {
   color-scheme: light;
   font-family: 'DM Sans', sans-serif;
@@ -29,6 +31,7 @@
   --error-text: #a53d30;
   --error-surface: #fae9e4;
   --error-line: #efd6c9;
+  --overlay-backdrop: rgb(0 0 0 / 45%);
   --shadow: 0 16px 42px rgb(34 49 43 / 8%);
 }
 
@@ -91,10 +94,24 @@
   --error-text: #ff9a8f;
   --error-surface: #3a2825;
   --error-line: #75463e;
+  --overlay-backdrop: rgb(0 0 0 / 58%);
   --shadow: 0 16px 42px #00000050;
 }
 
 * { box-sizing: border-box; }
+* {
+  scrollbar-color: color-mix(in srgb, var(--accent) 56%, var(--line-strong)) var(--canvas);
+  scrollbar-width: thin;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: var(--canvas); }
+*::-webkit-scrollbar-thumb {
+  border: 2px solid var(--canvas);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 56%, var(--line-strong));
+}
+*::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+*::-webkit-scrollbar-corner { background: var(--canvas); }
 html, body { min-width: 320px; min-height: 100%; margin: 0; }
 body { min-height: 100vh; color: var(--ink); background: var(--canvas); }
 button, input, select { font: inherit; }
@@ -102,3 +119,34 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .48; }
 a { color: inherit; }
 ::selection { color: var(--accent-contrast); background: var(--accent-soft); }
+
+.pos-toast {
+  max-width: min(420px, calc(100vw - 32px)) !important;
+  padding: 13px 15px !important;
+  border: 1px solid var(--line) !important;
+  border-left: 3px solid var(--accent) !important;
+  border-radius: 10px !important;
+  background: var(--paper) !important;
+  color: var(--ink-strong) !important;
+  box-shadow: var(--shadow) !important;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.pos-toast-success { border-left-color: var(--accent-text) !important; }
+.pos-toast-info { border-left-color: var(--focus-color) !important; }
+.pos-toast .hot-toast-message { justify-content: flex-start; margin: 0 10px; }
+.pos-toast .hot-toast-icon { align-self: center; padding-top: 0; }
+.pos-toast .hot-toast-close-btn { align-self: center; flex: 0 0 auto; margin: 0 0 0 4px; border-radius: 5px; }
+.pos-toast .hot-toast-close-btn:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+
+.pos-swal-popup { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); }
+.pos-swal-title { color: var(--ink-strong); font-family: Manrope, ui-sans-serif, sans-serif; }
+.pos-swal-confirm, .pos-swal-cancel { padding: 10px 16px; border-radius: 7px; font: 700 12px 'DM Sans', sans-serif; }
+.pos-swal-confirm { background: var(--accent); color: #fff; }
+.pos-swal-confirm:hover { background: var(--accent-hover); }
+.pos-swal-confirm-danger { background: var(--red); }
+.pos-swal-confirm-danger:hover { background: color-mix(in srgb, var(--red) 82%, #000); }
+.pos-swal-cancel { margin-right: 8px; border: 1px solid var(--line); background: var(--surface-muted); color: var(--ink); }
+.pos-swal-cancel:hover { background: var(--surface-raised); }
+.pos-swal-confirm:focus-visible, .pos-swal-cancel:focus-visible { outline: 3px solid var(--focus-color); outline-offset: 2px; }

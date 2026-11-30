@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { provideHotToastConfig } from '@ngxpert/hot-toast';
 import { catchError, of, tap } from 'rxjs';
 import { routes } from './pos-app.routes';
 import { posAuthInterceptor } from './core/pos-auth.interceptor';
@@ -17,6 +18,7 @@ export const posAppConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
     provideHttpClient(withInterceptors([posAuthInterceptor])),
+    provideHotToastConfig({ position: 'top-right', duration: 4000, dismissible: true }),
     provideAppInitializer(() => {
       const http = inject(HttpClient);
       const document = inject(DOCUMENT);

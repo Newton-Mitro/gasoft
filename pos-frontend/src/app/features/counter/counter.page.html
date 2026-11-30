@@ -1,6 +1,6 @@
 <main class="terminal">
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Counter home"><span class="brand-mark">g.</span><span>counter</span></a>
+    <a class="brand" href="/" aria-label="Counter home"><img class="brand-logo" src="finora-logo.svg" alt="" /><span>counter</span></a>
     <div class="topbar-center">
       <span class="register-dot"></span>
       <span>REGISTER OPEN</span>
@@ -30,7 +30,7 @@
         </div>
       </details>
       <button class="icon-button" type="button" aria-label="Register settings" title="Register settings" [disabled]="setupLoading || !setupOptionsLoaded" (click)="settingsOpen = true">⚙</button>
-      <button class="cashier-button" type="button" (click)="signOut()"><span class="cashier-avatar">C</span><span>Cashier</span><span class="sign-out">Exit</span></button>
+      <div class="cashier-profile"><span class="cashier-avatar">C</span><span>Cashier</span><button class="sign-out" type="button" (click)="signOut()">Exit</button></div>
     </div>
   </header>
 
@@ -115,63 +115,69 @@
             </select>
           </label>
 
-          <div class="basket-lines">
-            @for (line of cart; track line.item.id) {
-              <article class="basket-line">
-                <div class="basket-product">
-                  <span class="basket-letter">{{ line.item.name.slice(0, 1).toUpperCase() }}</span>
-                  <span><strong>{{ line.item.name }}</strong><small>{{ formatMoney(line.item.unitSellingPrice!) }} / {{ line.item.baseUnitCode }}</small></span>
-                </div>
-                <div class="line-controls">
-                  <div class="quantity">
-                    <button type="button" [attr.aria-label]="'Decrease ' + line.item.name" (click)="changeQuantity(line.item.id, -1)">−</button>
-                    <span>{{ line.quantity }}</span>
-                    <button type="button" [attr.aria-label]="'Increase ' + line.item.name" [disabled]="line.quantity >= availableQuantity(line.item.id)" (click)="changeQuantity(line.item.id, 1)">+</button>
+          <div class="order-body">
+            <div class="basket-lines">
+              @for (line of cart; track line.item.id) {
+                <article class="basket-line">
+                  <div class="basket-product">
+                    <span class="basket-letter">{{ line.item.name.slice(0, 1).toUpperCase() }}</span>
+                    <span><strong>{{ line.item.name }}</strong><small>{{ formatMoney(line.item.unitSellingPrice!) }} / {{ line.item.baseUnitCode }}</small></span>
                   </div>
-                  <strong>{{ formatMoney(line.quantity * line.item.unitSellingPrice!) }}</strong>
-                  <button class="remove-line" type="button" [attr.aria-label]="'Remove ' + line.item.name" (click)="removeItem(line.item.id)">×</button>
+                  <div class="line-controls">
+                    <div class="quantity">
+                      <button type="button" [attr.aria-label]="'Decrease ' + line.item.name" (click)="changeQuantity(line.item.id, -1)">−</button>
+                      <span>{{ line.quantity }}</span>
+                      <button type="button" [attr.aria-label]="'Increase ' + line.item.name" [disabled]="line.quantity >= availableQuantity(line.item.id)" (click)="changeQuantity(line.item.id, 1)">+</button>
+                    </div>
+                    <strong>{{ formatMoney(line.quantity * line.item.unitSellingPrice!) }}</strong>
+                    <button class="remove-line" type="button" [attr.aria-label]="'Remove ' + line.item.name" (click)="removeItem(line.item.id)">×</button>
+                  </div>
+                </article>
+              } @empty {
+                <div class="empty-basket">
+                  <span class="basket-drawing" aria-hidden="true">▱</span>
+                  <strong>Start with a product</strong>
+                  <p>Tap an item to add it to this order.</p>
                 </div>
-              </article>
-            } @empty {
-              <div class="empty-basket">
-                <span class="basket-drawing" aria-hidden="true">▱</span>
-                <strong>Start with a product</strong>
-                <p>Tap an item to add it to this order.</p>
+              }
+            </div>
+
+            <div class="checkout-details">
+              <div class="order-adjustments">
+                <label>Discount
+                  <select name="discountType" [(ngModel)]="discountType" (ngModelChange)="discountValue = 0">
+                    <option value="None">No discount</option>
+                    <option value="Percentage">Percentage</option>
+                    <option value="Fixed">Fixed amount</option>
+                  </select>
+                </label>
+                @if (discountType !== 'None') {
+                  <label class="adjustment-value">Value
+                    <span class="adjustment-input">
+                      <input name="discountValue" type="number" min="0" [max]="discountType === 'Percentage' ? 99.99 : subtotal" step="0.01" [(ngModel)]="discountValue" />
+                      <small>{{ discountType === 'Percentage' ? '%' : currencyCode }}</small>
+                    </span>
+                  </label>
+                }
+                @if (selectedCustomerId !== walkInCustomer?.id && selectedCustomerId !== null) {
+                  <label class="points-field">Loyalty points to redeem
+                    <input name="pointsToRedeem" type="number" min="0" step="1" [(ngModel)]="pointsToRedeem" />
+                  </label>
+                }
               </div>
-            }
-          </div>
 
-          <div class="order-adjustments">
-            <label>Discount
-              <select name="discountType" [(ngModel)]="discountType" (ngModelChange)="discountValue = 0">
-                <option value="None">No discount</option>
-                <option value="Percentage">Percentage</option>
-                <option value="Fixed">Fixed amount</option>
-              </select>
-            </label>
-            @if (discountType !== 'None') {
-              <label class="adjustment-value">Value
-                <input name="discountValue" type="number" min="0" [max]="discountType === 'Percentage' ? 99.99 : subtotal" step="0.01" [(ngModel)]="discountValue" />
-                <small>{{ discountType === 'Percentage' ? '%' : currencyCode }}</small>
-              </label>
-            }
-            @if (selectedCustomerId !== walkInCustomer?.id && selectedCustomerId !== null) {
-              <label class="points-field">Loyalty points to redeem
-                <input name="pointsToRedeem" type="number" min="0" step="1" [(ngModel)]="pointsToRedeem" />
-              </label>
-            }
+              <div class="order-total">
+                <div><span>Subtotal</span><strong>{{ formatMoney(subtotal) }}</strong></div>
+                <div><span>Tax &amp; discounts</span><span class="total-note">Calculated at checkout</span></div>
+                <div class="grand-total"><span>Estimated total</span><strong>{{ formatMoney(subtotal) }}</strong></div>
+              </div>
+              <button class="pay-button" type="button" [disabled]="!canCheckout || quoteLoading" (click)="takePayment()">
+                <span>{{ quoteLoading ? 'Calculating total…' : 'Take payment' }}</span><span class="pay-arrow">→</span>
+              </button>
+              @if (setupLoading || customersLoading) { <p class="secure-note">Counter ready. Finishing checkout setup…</p> }
+              <p class="secure-note"><span>●</span> Stock and accounting update when payment completes</p>
+            </div>
           </div>
-
-          <div class="order-total">
-            <div><span>Subtotal</span><strong>{{ formatMoney(subtotal) }}</strong></div>
-            <div><span>Tax &amp; discounts</span><span class="total-note">Calculated at checkout</span></div>
-            <div class="grand-total"><span>Estimated total</span><strong>{{ formatMoney(subtotal) }}</strong></div>
-          </div>
-          <button class="pay-button" type="button" [disabled]="!canCheckout || quoteLoading" (click)="takePayment()">
-            <span>{{ quoteLoading ? 'Calculating total…' : 'Take payment' }}</span><span class="pay-arrow">→</span>
-          </button>
-          @if (setupLoading || customersLoading) { <p class="secure-note">Counter ready. Finishing checkout setup…</p> }
-          <p class="secure-note"><span>●</span> Stock and accounting update when payment completes</p>
         </aside>
       </div>
   </section>

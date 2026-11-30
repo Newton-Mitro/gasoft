@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { forkJoin, tap } from 'rxjs';
 import { PosAuthService } from '../../core/pos-auth.service';
 import { PosThemeService } from '../../core/pos-theme.service';
+import { PosNotificationService } from '../../core/pos-notification.service';
 import {
   PosApiService,
   PosBalance,
@@ -72,6 +73,7 @@ export class CounterPage implements OnInit {
   private readonly auth = inject(PosAuthService);
   private readonly router = inject(Router);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
+  private readonly notifications = inject(PosNotificationService);
   readonly theme = inject(PosThemeService);
 
   readonly businessName = posBranding.businessName;
@@ -425,13 +427,25 @@ export class CounterPage implements OnInit {
     this.cart = this.cart.filter(line => line.item.id !== itemId);
   }
 
-  clearOrder(): void {
+  async clearOrder(): Promise<void> {
+    if (!this.cart.length) return;
+    const confirmed = await this.notifications.confirm({
+      title: 'Clear current order?',
+      text: 'This will remove all items and reset the order adjustments.',
+      confirmButtonText: 'Clear order',
+      cancelButtonText: 'Keep order',
+      confirmButtonVariant: 'danger',
+    });
+    if (!confirmed) return;
+
     this.cart = [];
     this.error = '';
     this.quote = null;
     this.discountType = 'None';
     this.discountValue = 0;
     this.pointsToRedeem = 0;
+    this.changeDetectorRef.markForCheck();
+    this.notifications.info('Current order cleared.');
   }
 
   changeSetting(key: SettingKey, value: number | null): void {
@@ -455,6 +469,7 @@ export class CounterPage implements OnInit {
         this.settings = settings;
         this.savingSettings = false;
         this.settingsOpen = false;
+        this.notifications.success('Register settings saved.');
         this.changeDetectorRef.markForCheck();
       },
       error: error => {

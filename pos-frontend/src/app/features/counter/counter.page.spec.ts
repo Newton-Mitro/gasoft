@@ -3,14 +3,21 @@ import { Router } from '@angular/router';
 import { NEVER, Subject } from 'rxjs';
 import { PosAuthService } from '../../core/pos-auth.service';
 import { PosApiService, PosItem } from '../../core/pos-api.service';
+import { PosNotificationService } from '../../core/pos-notification.service';
 import { CounterPage } from './counter.page';
 
 describe('CounterPage', () => {
   let fixture: ComponentFixture<CounterPage>;
   let itemsResult: Subject<PosItem[]>;
+  let clearConfirmation = false;
+  let clearConfirmationCount = 0;
+  let infoMessages: string[];
 
   beforeEach(() => {
     itemsResult = new Subject<PosItem[]>();
+    clearConfirmation = false;
+    clearConfirmationCount = 0;
+    infoMessages = [];
 
     TestBed.configureTestingModule({
       imports: [CounterPage],
@@ -28,6 +35,17 @@ describe('CounterPage', () => {
         {
           provide: PosAuthService,
           useValue: { companyId: () => 1, isAdministrator: () => true },
+        },
+        {
+          provide: PosNotificationService,
+          useValue: {
+            confirm: () => {
+              clearConfirmationCount += 1;
+              return Promise.resolve(clearConfirmation);
+            },
+            info: (message: string) => infoMessages.push(message),
+            success: () => {},
+          },
         },
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
       ],
@@ -69,5 +87,49 @@ describe('CounterPage', () => {
     expect(fixture.nativeElement.querySelector('.loading-products')).toBeNull();
     expect(fixture.nativeElement.querySelector('.product-card')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-label="Current order"]')).not.toBeNull();
+  });
+
+  it('keeps the order when clearing is cancelled', async () => {
+    const page = fixture.componentInstance;
+    page.cart = [{ item: {
+      id: 1,
+      sku: 'ITEM-1',
+      name: 'Test item',
+      baseUnitCode: 'EA',
+      unitSellingPrice: 10,
+      sellingPriceCurrencyCode: 'BDT',
+    }, quantity: 2 }];
+    page.discountType = 'Percentage';
+    page.discountValue = 10;
+
+    await page.clearOrder();
+
+    expect(clearConfirmationCount).toBe(1);
+    expect(page.cart).toHaveLength(1);
+    expect(page.discountType).toBe('Percentage');
+    expect(page.discountValue).toBe(10);
+    expect(infoMessages).toEqual([]);
+  });
+
+  it('clears the order after confirmation', async () => {
+    const page = fixture.componentInstance;
+    clearConfirmation = true;
+    page.cart = [{ item: {
+      id: 1,
+      sku: 'ITEM-1',
+      name: 'Test item',
+      baseUnitCode: 'EA',
+      unitSellingPrice: 10,
+      sellingPriceCurrencyCode: 'BDT',
+    }, quantity: 1 }];
+    page.discountType = 'Fixed';
+    page.discountValue = 5;
+
+    await page.clearOrder();
+
+    expect(page.cart).toEqual([]);
+    expect(page.discountType).toBe('None');
+    expect(page.discountValue).toBe(0);
+    expect(infoMessages).toEqual(['Current order cleared.']);
   });
 });
