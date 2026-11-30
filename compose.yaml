@@ -82,6 +82,15 @@ services:
     depends_on:
       - api
 
+  storefront:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.storefront
+    ports:
+      - "127.0.0.1:${STOREFRONT_WEB_PORT:-4301}:80"
+    depends_on:
+      - api
+
   pos:
     build:
       context: ./pos-frontend

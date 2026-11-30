@@ -63,13 +63,13 @@ Start the app from the repository root:
 docker compose up --build -d
 ```
 
-Compose starts PostgreSQL, applies the EF Core migrations to its persistent database volume, and then starts the API, main app, and POS app. Open Gasoft at [http://localhost:4200](http://localhost:4200) and POS at [http://pos.localhost:4300](http://pos.localhost:4300). Commerce admin is part of Gasoft at `/commerce`, and public customer stores use `/shop/<store-slug>` on the same origin. Publish a company's store in Commerce to make its storefront available at `http://localhost:4200/shop/<store-slug>`; orders are fulfilled there into Gasoft invoices and inventory. POS has its own sign-in session, cashier-focused design, and uses the existing API. The API health check is at [http://localhost:5035/health](http://localhost:5035/health).
+Compose starts PostgreSQL, applies the EF Core migrations to its persistent database volume, and then starts the API, main app, standalone storefront app, and POS app. Open Gasoft at [http://localhost:4200](http://localhost:4200), the storefront app at [http://localhost:4301](http://localhost:4301), and POS at [http://pos.localhost:4300](http://pos.localhost:4300). Commerce admin is part of Gasoft at `/commerce`. Publish a company's store in Commerce to make its storefront available at `http://localhost:4301/shop/<store-slug>`; existing `http://localhost:4200/shop/<store-slug>` links remain available for compatibility. Orders are fulfilled into Gasoft invoices and inventory. POS has its own sign-in session, cashier-focused design, and uses the existing API. The API health check is at [http://localhost:5035/health](http://localhost:5035/health).
 
-Each store uses the path `/shop/<store-slug>` on the main app's origin. Set `APP_URL` to that public HTTPS origin so the API returns customers to order status after payment callbacks. Configure a publicly reachable HTTPS `SSLCOMMERZ_CALLBACK_BASE_URL` as above.
+Each store uses the path `/shop/<store-slug>` in the standalone storefront app. Set `APP_URL` to the public HTTPS origin that handles customer return links after payment callbacks. Configure a publicly reachable HTTPS `SSLCOMMERZ_CALLBACK_BASE_URL` as above.
 
 Stop the containers with `docker compose down`. The PostgreSQL database and uploaded files are stored in persistent volumes. To permanently delete the database and uploads, use `docker compose down --volumes`; this is destructive.
 
-This Compose configuration is intended for local development, not production deployment. It exposes the main app, POS server, and API on localhost. Nginx serves each independently built Angular app and forwards API requests. For a hosted deployment, set `APP_URL` and `POS_URL` to the public app origins and route the POS subdomain to the POS server port (`POS_WEB_PORT`); terminate TLS at the public reverse proxy.
+This Compose configuration is intended for local development, not production deployment. It exposes the main app, storefront, POS server, and API on localhost. Nginx serves each independently built Angular app and forwards API requests. For a hosted deployment, set `APP_URL` and `POS_URL` to the public app origins and route each app's domain to its server; terminate TLS at the public reverse proxy.
 
 ## Run locally
 
@@ -177,7 +177,14 @@ npm ci
 npm start
 ```
 
-In a third terminal, start the independent POS project on its own port:
+In another terminal, start the storefront app on port 4301:
+
+```sh
+cd frontend
+npm run start:storefront
+```
+
+In a fourth terminal, start the independent POS project on its own port:
 
 ```sh
 cd pos-frontend
@@ -185,7 +192,7 @@ npm ci
 npm start
 ```
 
-Commerce administration is available at [http://localhost:4200/commerce](http://localhost:4200/commerce) after signing in to the main app. In Store settings, choose a unique URL slug and publish the store. Customers can browse at `http://localhost:4200/shop/<store-slug>` and check out as guests or optionally register/sign in with email and password. Customer accounts require email verification, include password reset and show recent orders placed while signed in; they are store-scoped and separate from workspace staff accounts. COD orders await payment confirmation during fulfillment; SSLCOMMERZ orders await verified payment. Fulfillment posts the sale to Gasoft and updates inventory. For online payments, the API needs gateway credentials and a publicly reachable HTTPS callback URL; local gateway testing requires a public tunnel or deployed API.
+Commerce administration is available at [http://localhost:4200/commerce](http://localhost:4200/commerce) after signing in to the main app. In Store settings, choose a unique URL slug and publish the store. Customers can browse at `http://localhost:4301/shop/<store-slug>` and check out as guests or optionally register/sign in with email and password. Customer accounts require email verification, include password reset and show recent orders placed while signed in; they are store-scoped and separate from workspace staff accounts. COD orders await payment confirmation during fulfillment; SSLCOMMERZ orders await verified payment. Fulfillment posts the sale to Gasoft and updates inventory. For online payments, the API needs gateway credentials and a publicly reachable HTTPS callback URL; local gateway testing requires a public tunnel or deployed API.
 
 ## Tests and production build
 
@@ -210,7 +217,7 @@ npm test
 npm run build
 ```
 
-The main frontend build includes Commerce administration and the public storefront. The production build checks the compressed initial asset budget. To run the Playwright smoke test, install Chromium once and run the test script from `frontend/`:
+The main frontend build includes Commerce administration; the standalone storefront app reuses the storefront experience and public commerce API. The main production build checks the compressed initial asset budget. Build the storefront separately with `npm run build:storefront`. To run the Playwright smoke test, install Chromium once and run the test script from `frontend/`:
 
 ```sh
 npx playwright install chromium

@@ -5,6 +5,8 @@
     "ng": "ng",
     "start": "ng serve gasoft-frontend",
     "build": "ng build gasoft-frontend && node scripts/check-initial-bundle.mjs",
+    "start:storefront": "ng serve storefront --port 4301",
+    "build:storefront": "ng build storefront",
     "watch": "ng build gasoft-frontend --watch --configuration development",
     "test": "ng test gasoft-frontend",
     "test:e2e": "playwright test"
