@@ -24,7 +24,6 @@ interface NavLink {
   label: string;
   path: string;
   icon: string;
-  external?: boolean;
 }
 
 interface NavSection {
@@ -93,12 +92,6 @@ export class Shell {
     {
       label: 'SALES & RECEIVABLES',
       links: [
-        {
-          label: 'Point of sale',
-          path: appBrandingConfig.posAppUrl,
-          icon: 'fa-cash-register',
-          external: true,
-        },
         { label: 'Sales quotes', path: '/sales-quotes', icon: 'fa-file-signature' },
         { label: 'Sales invoices', path: '/sales-invoices', icon: 'fa-file-invoice-dollar' },
         { label: 'Credit notes', path: '/sales-credit-notes', icon: 'fa-file-circle-minus' },

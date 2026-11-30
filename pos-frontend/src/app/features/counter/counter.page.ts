@@ -1,20 +1,21 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, tap } from 'rxjs';
 import { PosAuthService } from '../../core/pos-auth.service';
+import { PosThemeService } from '../../core/pos-theme.service';
 import {
   PosApiService,
   PosBalance,
   PosChoice,
   PosCustomer,
-  PosData,
   PosItem,
   PosPeriod,
   PosQuote,
   PosQuoteInput,
   PosSaleInput,
   PosSaleResult,
+  PosSetupOptions,
   PosSettings,
   PosTender,
 } from '../../core/pos-api.service';
@@ -70,10 +71,21 @@ export class CounterPage implements OnInit {
   private readonly api = inject(PosApiService);
   private readonly auth = inject(PosAuthService);
   private readonly router = inject(Router);
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
+  readonly theme = inject(PosThemeService);
 
   readonly businessName = posBranding.businessName;
   readonly paymentMethods = PAYMENT_METHODS;
+  private itemsLoaded = false;
+  private companyLoaded = false;
+  private stockLoaded = false;
+  setupOptionsLoaded = false;
+  customersLoaded = false;
   loading = true;
+  companyLoading = true;
+  stockLoading = true;
+  setupLoading = false;
+  customersLoading = false;
   saving = false;
   savingSettings = false;
   error = '';
@@ -112,15 +124,159 @@ export class CounterPage implements OnInit {
     const companyId = this.auth.companyId();
     if (!companyId) {
       this.loading = false;
+      this.companyLoading = false;
+      this.stockLoading = false;
       this.error = 'Your register has no active company. Sign in again and select a company.';
       return;
     }
 
-    this.api.load(companyId).subscribe({
-      next: data => this.applyData(data),
+    this.loadItems(companyId);
+    this.loadCompany(companyId);
+    this.loadStock(companyId);
+    this.loadSetupOptions(companyId);
+    this.loadCustomers();
+  }
+
+  retryLoad(): void {
+    const companyId = this.auth.companyId();
+    if (!companyId) {
+      this.error = 'Your register has no active company. Sign in again and select a company.';
+      return;
+    }
+
+    this.error = '';
+    if (!this.itemsLoaded && !this.loading) this.loadItems(companyId);
+    if (!this.companyLoaded && !this.companyLoading) this.loadCompany(companyId);
+    if (!this.stockLoaded && !this.stockLoading) this.loadStock(companyId);
+    if (!this.setupOptionsLoaded && !this.setupLoading) this.loadSetupOptions(companyId);
+    if (!this.customersLoaded && !this.customersLoading) this.loadCustomers();
+  }
+
+  private loadItems(companyId: number): void {
+    this.loading = true;
+    this.error = '';
+    this.api.loadItems(companyId).subscribe({
+      next: items => {
+        this.items = items;
+        this.itemsLoaded = true;
+        this.loading = false;
+        this.changeDetectorRef.markForCheck();
+      },
       error: error => {
         this.loading = false;
-        this.error = message(error, 'Could not load register data. Please try again.');
+        this.error = message(error, 'Could not load products. Please try again.');
+        this.changeDetectorRef.markForCheck();
+      },
+      complete: () => {
+        if (this.loading) {
+          this.loading = false;
+          this.error = 'Product loading completed without a response. Please try again.';
+        }
+        this.changeDetectorRef.markForCheck();
+      },
+    });
+  }
+
+  private loadCompany(companyId: number): void {
+    this.companyLoading = true;
+    this.api.loadCompany(companyId).subscribe({
+      next: company => {
+        this.companyName = company.legalName;
+        this.currencyCode = company.functionalCurrencyCode;
+        this.companyLoaded = true;
+        this.companyLoading = false;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: error => {
+        this.companyLoading = false;
+        this.error = message(error, 'Could not load company details. Please retry.');
+        this.changeDetectorRef.markForCheck();
+      },
+      complete: () => {
+        if (this.companyLoading) {
+          this.companyLoading = false;
+          this.error = 'Company loading completed without a response. Please retry.';
+        }
+        this.changeDetectorRef.markForCheck();
+      },
+    });
+  }
+
+  private loadStock(companyId: number): void {
+    this.stockLoading = true;
+    this.api.getBalances(companyId).subscribe({
+      next: balances => {
+        this.balances = balances;
+        this.stockLoaded = true;
+        this.stockLoading = false;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: error => {
+        this.stockLoading = false;
+        this.error = message(error, 'Could not load stock balances. Please retry.');
+        this.changeDetectorRef.markForCheck();
+      },
+      complete: () => {
+        if (this.stockLoading) {
+          this.stockLoading = false;
+          this.error = 'Stock loading completed without a response. Please retry.';
+        }
+        this.changeDetectorRef.markForCheck();
+      },
+    });
+  }
+
+  private loadSetupOptions(companyId: number): void {
+    this.setupLoading = true;
+    this.setupError = '';
+    this.error = '';
+    this.api.loadSetupOptions(companyId).pipe(
+      tap(data => this.applySetupOptions(data)),
+    ).subscribe({
+      next: () => {
+        this.setupLoading = false;
+        this.setupOptionsLoaded = true;
+        this.settingsOpen = !this.setupComplete;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: error => {
+        this.setupLoading = false;
+        this.setupError = message(error, 'Could not load register setup options.');
+        this.error = this.setupError;
+        this.changeDetectorRef.markForCheck();
+      },
+      complete: () => {
+        if (this.setupLoading) {
+          this.setupLoading = false;
+          this.setupError = 'Register setup options completed without a response. Please retry.';
+          this.error = this.setupError;
+        }
+        this.changeDetectorRef.markForCheck();
+      },
+    });
+  }
+
+  private loadCustomers(): void {
+    this.customersLoading = true;
+    this.api.loadCustomers().pipe(
+      tap(data => this.applyCustomers(data.customers, data.walkInCustomer)),
+    ).subscribe({
+      next: () => {
+        this.customersLoading = false;
+        this.customersLoaded = true;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: error => {
+        this.customersLoading = false;
+        this.error = message(error, 'Could not load customers. Please retry.');
+        this.changeDetectorRef.markForCheck();
+      },
+      complete: () => {
+        if (this.customersLoading) {
+          this.customersLoading = false;
+          this.error = 'Customer loading completed without a response. Please retry.';
+        }
+        this.changeDetectorRef.markForCheck();
       },
     });
   }
@@ -299,10 +455,12 @@ export class CounterPage implements OnInit {
         this.settings = settings;
         this.savingSettings = false;
         this.settingsOpen = false;
+        this.changeDetectorRef.markForCheck();
       },
       error: error => {
         this.savingSettings = false;
         this.setupError = message(error, 'Could not save register settings.');
+        this.changeDetectorRef.markForCheck();
       },
     });
   }
@@ -326,10 +484,12 @@ export class CounterPage implements OnInit {
         this.paymentMethod = 'Cash';
         this.paymentOpen = true;
         this.quoteLoading = false;
+        this.changeDetectorRef.markForCheck();
       },
       error: error => {
         this.quoteLoading = false;
         this.error = message(error, 'Could not calculate the sale total.');
+        this.changeDetectorRef.markForCheck();
       },
     });
   }
@@ -378,14 +538,22 @@ export class CounterPage implements OnInit {
         this.paymentOpen = false;
         this.receiptOpen = true;
         this.saving = false;
+        this.changeDetectorRef.markForCheck();
         this.api.getBalances(companyId).subscribe({
-          next: balances => this.balances = balances,
-          error: error => this.error = `Sale completed, but stock could not be refreshed: ${message(error, 'refresh failed')}`,
+          next: balances => {
+            this.balances = balances;
+            this.changeDetectorRef.markForCheck();
+          },
+          error: error => {
+            this.error = `Sale completed, but stock could not be refreshed: ${message(error, 'refresh failed')}`;
+            this.changeDetectorRef.markForCheck();
+          },
         });
       },
       error: error => {
         this.saving = false;
         this.error = message(error, 'The sale could not be completed. No sale records were committed.');
+        this.changeDetectorRef.markForCheck();
       },
     });
   }
@@ -394,6 +562,17 @@ export class CounterPage implements OnInit {
     if (this.saving) return;
     this.paymentOpen = false;
     this.quote = null;
+  }
+
+  setThemeMode(value: string): void {
+    if (value === 'light' || value === 'dark' || value === 'system') {
+      this.theme.setMode(value);
+    }
+  }
+
+  setThemeColor(value: string): void {
+    const color = this.theme.colors.find(option => option.id === value);
+    if (color) this.theme.setColor(color.id);
   }
 
   printReceipt(): void {
@@ -411,13 +590,8 @@ export class CounterPage implements OnInit {
     return new Intl.NumberFormat(undefined, { style: 'currency', currency: this.currencyCode }).format(amount);
   }
 
-  private applyData(data: PosData): void {
-    this.items = data.items;
-    this.balances = data.balances;
-    this.walkInCustomer = data.walkInCustomer;
-    this.customers = data.customers.filter(customer => customer.id !== data.walkInCustomer.id);
-    this.companyName = data.company.legalName;
-    this.currencyCode = data.company.functionalCurrencyCode;
+  private applySetupOptions(data: PosSetupOptions): void {
+    this.settings = { ...data.settings };
     this.warehouseOptions = data.warehouses;
     this.journalOptions = data.journals;
     this.periodOptions = data.periods;
@@ -426,10 +600,12 @@ export class CounterPage implements OnInit {
     this.liabilityAccounts = data.liabilityAccounts;
     this.expenseAccounts = data.expenseAccounts;
     this.taxCodes = data.taxCodes;
-    this.settings = { ...data.settings };
-    this.selectedCustomerId = data.walkInCustomer.id;
-    this.loading = false;
-    this.settingsOpen = !this.setupComplete;
+  }
+
+  private applyCustomers(customers: PosCustomer[], walkInCustomer: PosCustomer): void {
+    this.walkInCustomer = walkInCustomer;
+    this.customers = customers.filter(customer => customer.id !== walkInCustomer.id);
+    this.selectedCustomerId = walkInCustomer.id;
   }
 
   private quotePayload(): PosQuoteInput {

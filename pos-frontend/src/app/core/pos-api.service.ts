@@ -1,6 +1,17 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, forkJoin, map } from 'rxjs';
+import {
+  Observable,
+  TimeoutError,
+  catchError,
+  forkJoin,
+  map,
+  throwError,
+  throwIfEmpty,
+  timeout,
+} from 'rxjs';
+
+const REGISTER_DATA_TIMEOUT_MS = 30_000;
 
 export interface PosItem {
   id: number;
@@ -131,12 +142,7 @@ export interface PosSaleInput extends PosQuoteInput {
   loyaltyExpenseAccountId: number;
 }
 
-export interface PosData {
-  items: PosItem[];
-  balances: PosBalance[];
-  customers: PosCustomer[];
-  walkInCustomer: PosCustomer;
-  company: PosCompany;
+export interface PosSetupOptions {
   settings: PosSettings;
   warehouses: PosChoice[];
   journals: PosChoice[];
@@ -152,23 +158,75 @@ export interface PosData {
 export class PosApiService {
   constructor(private readonly http: HttpClient) {}
 
-  load(companyId: number): Observable<PosData> {
+  loadItems(companyId: number): Observable<PosItem[]> {
+    return this.withLoadTimeout(
+      this.http.get<unknown>(this.companyUrl(companyId, 'items'))
+        .pipe(map(value => rows(value, isItem, 'items'))),
+      'inventory items',
+    );
+  }
+
+  loadCompany(companyId: number): Observable<PosCompany> {
+    return this.withLoadTimeout(
+      this.http.get<PosCompany[]>('/api/v1/tenant/companies').pipe(
+        map(companies => {
+          const company = companies.find(option => option.id === companyId);
+          if (!company) throw new Error('The selected company could not be found.');
+          return company;
+        }),
+      ),
+      'company list',
+    );
+  }
+
+  loadCustomers(): Observable<{ customers: PosCustomer[]; walkInCustomer: PosCustomer }> {
     return forkJoin({
-      items: this.http.get<unknown>(this.companyUrl(companyId, 'items')).pipe(map(value => rows(value, isItem, 'items'))),
-      balances: this.http.get<unknown>(this.companyUrl(companyId, 'inventory/balances')).pipe(map(value => rows(value, isBalance, 'stock balances'))),
-      parties: this.http.get<unknown>('/api/v1/parties').pipe(map(value => rows(value, isCustomer, 'customers and suppliers'))),
-      walkInCustomer: this.http.post<PosCustomer>('/api/v1/parties/walk-in', {}),
-      companies: this.http.get<PosCompany[]>('/api/v1/tenant/companies'),
-      warehouses: this.companyRows(companyId, 'warehouses', 'warehouses').pipe(map(toChoices)),
-      journals: this.companyRows(companyId, 'journals', 'journals').pipe(map(toChoices)),
-      periods: this.companyRows(companyId, 'accounting-periods', 'periods').pipe(map(toPeriods)),
-      accounts: this.companyRows(companyId, 'accounts', 'accounts'),
-      groups: this.companyRows(companyId, 'account-groups', 'account groups'),
-      taxReference: this.http.get<unknown>(this.companyUrl(companyId, 'tax-reference')),
-      settings: this.http.get<PosSettings>(this.companyUrl(companyId, 'pos/settings')),
+      parties: this.withLoadTimeout(
+        this.http.get<unknown>('/api/v1/parties')
+          .pipe(map(value => rows(value, isCustomer, 'customers and suppliers'))),
+        'customer list',
+      ),
+      walkInCustomer: this.withLoadTimeout(
+        this.http.post<PosCustomer>('/api/v1/parties/walk-in', {}),
+        'walk-in customer',
+      ),
+    }).pipe(map(result => ({
+      customers: result.parties.filter(party => party.isCustomer),
+      walkInCustomer: result.walkInCustomer,
+    })));
+  }
+
+  loadSetupOptions(companyId: number): Observable<PosSetupOptions> {
+    return forkJoin({
+      settings: this.withLoadTimeout(
+        this.http.get<PosSettings>(this.companyUrl(companyId, 'pos/settings')),
+        'register settings',
+      ),
+      warehouses: this.withLoadTimeout(
+        this.companyRows(companyId, 'warehouses', 'warehouses').pipe(map(toChoices)),
+        'warehouse list',
+      ),
+      journals: this.withLoadTimeout(
+        this.companyRows(companyId, 'journals', 'journals').pipe(map(toChoices)),
+        'journal list',
+      ),
+      periods: this.withLoadTimeout(
+        this.companyRows(companyId, 'accounting-periods', 'periods').pipe(map(toPeriods)),
+        'accounting periods',
+      ),
+      accounts: this.withLoadTimeout(
+        this.companyRows(companyId, 'accounts', 'accounts'),
+        'accounts',
+      ),
+      groups: this.withLoadTimeout(
+        this.companyRows(companyId, 'account-groups', 'account groups'),
+        'account groups',
+      ),
+      taxReference: this.withLoadTimeout(
+        this.http.get<unknown>(this.companyUrl(companyId, 'tax-reference')),
+        'tax reference',
+      ),
     }).pipe(map(result => {
-      const company = result.companies.find(option => option.id === companyId);
-      if (!company) throw new Error('The selected company could not be found.');
       const groupTypes = new Map(result.groups.map(group => [Number(group['id']), group['accountType']]));
       const accounts = result.accounts.filter(isPostingAccount);
       const choices = (type: string): PosChoice[] => accounts
@@ -185,11 +243,6 @@ export class PosApiService {
           })).filter(option => Number.isSafeInteger(option.value) && option.value > 0)
         : [];
       return {
-        items: result.items,
-        balances: result.balances,
-        customers: result.parties.filter(party => party.isCustomer),
-        walkInCustomer: result.walkInCustomer,
-        company,
         settings: result.settings,
         warehouses: result.warehouses,
         journals: result.journals,
@@ -204,12 +257,18 @@ export class PosApiService {
   }
 
   saveSettings(companyId: number, settings: PosSettings): Observable<PosSettings> {
-    return this.http.put<PosSettings>(this.companyUrl(companyId, 'pos/settings'), settings);
+    return this.withTimeout(
+      this.http.put<PosSettings>(this.companyUrl(companyId, 'pos/settings'), settings),
+      'saving register settings',
+    );
   }
 
   getBalances(companyId: number): Observable<PosBalance[]> {
-    return this.http.get<unknown>(this.companyUrl(companyId, 'inventory/balances'))
-      .pipe(map(value => rows(value, isBalance, 'stock balances')));
+    return this.withLoadTimeout(
+      this.http.get<unknown>(this.companyUrl(companyId, 'inventory/balances'))
+        .pipe(map(value => rows(value, isBalance, 'stock balances'))),
+      'stock balances',
+    );
   }
 
   quote(companyId: number, payload: PosQuoteInput): Observable<PosQuote> {
@@ -222,6 +281,20 @@ export class PosApiService {
 
   private companyRows(companyId: number, endpoint: string, label: string): Observable<Record<string, unknown>[]> {
     return this.http.get<unknown>(this.companyUrl(companyId, endpoint)).pipe(map(value => rows(value, isRecord, label)));
+  }
+
+  private withLoadTimeout<T>(request: Observable<T>, resource: string): Observable<T> {
+    return this.withTimeout(request, `loading ${resource}`);
+  }
+
+  private withTimeout<T>(request: Observable<T>, operation: string): Observable<T> {
+    return request.pipe(
+      timeout({ first: REGISTER_DATA_TIMEOUT_MS }),
+      catchError((error: unknown) => error instanceof TimeoutError
+        ? throwError(() => new Error(`Timed out ${operation}. Check the API connection and retry.`))
+        : throwError(() => error)),
+      throwIfEmpty(() => new Error(`The request for ${operation} completed without a response.`)),
+    );
   }
 
   private companyUrl(companyId: number, endpoint: string): string {

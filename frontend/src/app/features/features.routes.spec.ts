@@ -46,13 +46,12 @@ describe('feature routes', () => {
     expect(routedPages.has('balance-sheet')).toBe(true);
     expect(routedPages.has('budget-vs-actual')).toBe(true);
     expect(routedPages.has('fixed-assets')).toBe(true);
-    expect(routedPages.has('pos')).toBe(true);
+    expect(routedPages.has('pos')).toBe(false);
     expect(routedPages.has('notification-settings')).toBe(true);
     expect(routedPages.has('email-configuration')).toBe(true);
     expect(routedPages.has('backup-restore')).toBe(true);
     expect(SETTINGS_ROUTES.find((route) => route.path === 'settings/backup-restore')?.canActivate)
       .toContain(adminGuard);
-    expect(SETTINGS_ROUTES.find((route) => route.path === 'settings/pos')?.redirectTo).toBe('/pos');
   });
 
   it('routes resource pages through distinct feature components', () => {

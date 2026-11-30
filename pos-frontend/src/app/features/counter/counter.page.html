@@ -7,7 +7,29 @@
       <b>{{ companyName || businessName }}</b>
     </div>
     <div class="topbar-actions">
-      <button class="icon-button" type="button" aria-label="Register settings" title="Register settings" (click)="settingsOpen = true">⚙</button>
+      <details class="theme-menu">
+        <summary class="icon-button theme-menu-button" aria-label="Appearance settings" title="Appearance settings">◐</summary>
+        <div class="theme-popover">
+          <p>Appearance</p>
+          <label>
+            <span>Color mode</span>
+            <select aria-label="Color mode" [ngModel]="theme.mode()" (ngModelChange)="setThemeMode($event)">
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="system">System</option>
+            </select>
+          </label>
+          <label>
+            <span>Theme color</span>
+            <select aria-label="Theme color" [ngModel]="theme.color()" (ngModelChange)="setThemeColor($event)">
+              @for (color of theme.colors; track color.id) {
+                <option [value]="color.id">{{ color.label }}</option>
+              }
+            </select>
+          </label>
+        </div>
+      </details>
+      <button class="icon-button" type="button" aria-label="Register settings" title="Register settings" [disabled]="setupLoading || !setupOptionsLoaded" (click)="settingsOpen = true">⚙</button>
       <button class="cashier-button" type="button" (click)="signOut()"><span class="cashier-avatar">C</span><span>Cashier</span><span class="sign-out">Exit</span></button>
     </div>
   </header>
@@ -25,18 +47,18 @@
     </div>
 
     @if (error) {
-      <div class="notice" role="alert"><span>!</span><p>{{ error }}</p><button type="button" aria-label="Dismiss message" (click)="error = ''">×</button></div>
+      <div class="notice" role="alert"><span>!</span><p>{{ error }}</p><button type="button" class="retry-button" (click)="retryLoad()">Try again</button><button type="button" aria-label="Dismiss message" (click)="error = ''">×</button></div>
     }
 
-    @if (loading) {
-      <div class="loading-state"><span class="loader"></span><p>Setting up your counter…</p></div>
-    } @else if (!error || items.length) {
-      <div class="counter-layout">
+    <div class="counter-layout">
         <section class="catalog">
           <div class="catalog-toolbar">
-            <div class="catalog-title"><span class="mini-label">YOUR PRODUCTS</span><strong>{{ items.length }} items</strong></div>
+            <div class="catalog-title"><span class="mini-label">YOUR PRODUCTS</span><strong>{{ loading ? 'Loading…' : items.length + ' items' }}</strong></div>
             <label class="search-box">
-              <span aria-hidden="true">⌕</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8" />
+                <path d="m16 16 4.1 4.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
               <input type="search" [(ngModel)]="search" (keydown.enter)="addFirstMatch(); $event.preventDefault()" placeholder="Find or scan a product…" autocomplete="off" aria-label="Find products by name or SKU" />
               @if (search) { <button type="button" aria-label="Clear search" (click)="search = ''">×</button> }
               @else { <kbd>↵</kbd> }
@@ -44,20 +66,25 @@
           </div>
 
           <div class="product-grid">
-            @for (item of filteredItems; track item.id; let index = $index) {
-              <button class="product-card" type="button" [class.product-muted]="availableQuantity(item.id) <= 0 || !hasSellingPrice(item)" [disabled]="availableQuantity(item.id) <= 0 || !hasSellingPrice(item)" (click)="addItem(item)">
+            @if (loading) {
+              <div class="empty-products loading-products"><span class="loader"></span><strong>Loading products…</strong><p>Your order panel is ready while products load.</p></div>
+            } @else {
+              @for (item of filteredItems; track item.id; let index = $index) {
+              <button class="product-card" type="button" [class.product-muted]="companyLoading || stockLoading || availableQuantity(item.id) <= 0 || !hasSellingPrice(item)" [disabled]="companyLoading || stockLoading || availableQuantity(item.id) <= 0 || !hasSellingPrice(item)" (click)="addItem(item)">
                 <span class="product-index">{{ (index + 1).toString().padStart(2, '0') }}</span>
                 <span class="product-symbol" aria-hidden="true">{{ item.name.slice(0, 1).toUpperCase() }}</span>
                 <span class="product-info">
                   <strong>{{ item.name }}</strong>
                   <small>{{ item.sku }} <span>·</span> {{ item.baseUnitCode }}</small>
-                  @if (hasSellingPrice(item)) {
+                  @if (companyLoading) {
+                    <span class="price-warning">Loading company currency…</span>
+                  } @else if (hasSellingPrice(item)) {
                     <span class="product-price">{{ formatMoney(item.unitSellingPrice!) }}</span>
                   } @else {
                     <span class="price-warning">Set price in {{ currencyCode }}</span>
                   }
                 </span>
-                <span class="stock-state" [class.stock-empty]="availableQuantity(item.id) < 1">{{ availableQuantity(item.id) > 0 ? availableQuantity(item.id) + ' left' : 'Sold out' }}</span>
+                <span class="stock-state" [class.stock-empty]="!stockLoading && availableQuantity(item.id) < 1">{{ stockLoading ? 'Checking stock…' : availableQuantity(item.id) > 0 ? availableQuantity(item.id) + ' left' : 'Sold out' }}</span>
                 <span class="product-add" aria-hidden="true">+</span>
               </button>
             } @empty {
@@ -66,6 +93,7 @@
                 <strong>{{ search ? 'Nothing found' : 'Your shelves are waiting' }}</strong>
                 <p>{{ search ? 'Try another product name or SKU.' : 'Add inventory items to your catalog to start selling.' }}</p>
               </div>
+            }
             }
           </div>
           <div class="catalog-foot"><span>TIP</span><p>Scan a barcode or search by SKU, then press <kbd>Enter</kbd> to add the first match.</p></div>
@@ -79,9 +107,11 @@
 
           <label class="customer-select">
             <span>Customer</span>
-            <select name="customer" [(ngModel)]="selectedCustomerId">
-              @if (walkInCustomer) { <option [ngValue]="walkInCustomer.id">{{ walkInCustomer.displayName }} · walk-in</option> }
+            <select name="customer" [(ngModel)]="selectedCustomerId" [disabled]="customersLoading || !customersLoaded">
+              @if (customersLoading) { <option [ngValue]="null">Loading customers…</option> }
+              @else if (walkInCustomer) { <option [ngValue]="walkInCustomer.id">{{ walkInCustomer.displayName }} · walk-in</option> }
               @for (customer of customers; track customer.id) { <option [ngValue]="customer.id">{{ customer.displayName }}</option> }
+              @if (!customersLoading && !walkInCustomer) { <option [ngValue]="null">No customers available</option> }
             </select>
           </label>
 
@@ -140,10 +170,10 @@
           <button class="pay-button" type="button" [disabled]="!canCheckout || quoteLoading" (click)="takePayment()">
             <span>{{ quoteLoading ? 'Calculating total…' : 'Take payment' }}</span><span class="pay-arrow">→</span>
           </button>
+          @if (setupLoading || customersLoading) { <p class="secure-note">Counter ready. Finishing checkout setup…</p> }
           <p class="secure-note"><span>●</span> Stock and accounting update when payment completes</p>
         </aside>
       </div>
-    }
   </section>
 
   @if (settingsOpen) {

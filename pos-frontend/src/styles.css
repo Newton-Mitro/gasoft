@@ -1,26 +1,104 @@
 :root {
   color-scheme: light;
   font-family: 'DM Sans', sans-serif;
-  color: #1d2928;
-  background: #f3f1e9;
+  color: var(--ink);
+  background: var(--canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --ink: #1d2928;
-  --muted: #78817b;
-  --paper: #fffefa;
-  --canvas: #f3f1e9;
-  --line: #e8e5da;
+  --accent: #1a5944;
+  --accent-hover: #134a38;
+  --accent-soft: #e8f4ec;
+  --accent-text: #287453;
+  --accent-dark: #102d27;
+  --focus-color: #6ca982;
+  --accent-contrast: #1b513c;
+  --ink: color-mix(in srgb, #233d31 68%, var(--accent) 32%);
+  --ink-strong: color-mix(in srgb, #173b30 58%, var(--accent) 42%);
+  --muted: color-mix(in srgb, #718078 62%, var(--accent) 38%);
+  --subtle: color-mix(in srgb, #9aa49c 70%, var(--accent) 30%);
+  --paper: color-mix(in srgb, #fff 98%, var(--accent) 2%);
+  --canvas: color-mix(in srgb, #f5f8f5 94%, var(--accent) 6%);
+  --surface-muted: color-mix(in srgb, #f8faf8 90%, var(--accent) 10%);
+  --surface-raised: color-mix(in srgb, #f0f7f1 86%, var(--accent) 14%);
+  --line: color-mix(in srgb, #dce7df 72%, var(--accent) 28%);
+  --line-soft: color-mix(in srgb, #e8eee8 72%, var(--accent) 28%);
+  --line-strong: color-mix(in srgb, #bfcec4 72%, var(--accent) 28%);
   --green: #2c694f;
   --lime: #d3ef75;
   --red: #b74336;
+  --error-text: #a53d30;
+  --error-surface: #fae9e4;
+  --error-line: #efd6c9;
   --shadow: 0 16px 42px rgb(34 49 43 / 8%);
+}
+
+:root[data-accent='ocean'] {
+  --accent: #2563a6;
+  --accent-hover: #1d4f87;
+  --accent-soft: #e6f0fb;
+  --accent-text: #2a639c;
+  --accent-dark: #183454;
+  --accent-contrast: #184a7b;
+  --focus-color: #6ba2de;
+}
+
+:root[data-accent='violet'] {
+  --accent: #7554a5;
+  --accent-hover: #60428d;
+  --accent-soft: #f0eafa;
+  --accent-text: #684897;
+  --accent-dark: #37284f;
+  --accent-contrast: #503775;
+  --focus-color: #a68bcc;
+}
+
+:root[data-accent='amber'] {
+  --accent: #9a641e;
+  --accent-hover: #7d5016;
+  --accent-soft: #fbf1df;
+  --accent-text: #875617;
+  --accent-dark: #493416;
+  --accent-contrast: #6e4815;
+  --focus-color: #d29d4f;
+}
+
+:root[data-accent='rose'] {
+  --accent: #a64363;
+  --accent-hover: #87354f;
+  --accent-soft: #faeaf0;
+  --accent-text: #913653;
+  --accent-dark: #4a2633;
+  --accent-contrast: #772d45;
+  --focus-color: #d77f9b;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: color-mix(in srgb, #d9e3dc 78%, var(--accent) 22%);
+  --ink-strong: color-mix(in srgb, #edf4ef 78%, var(--accent) 22%);
+  --muted: color-mix(in srgb, #a4b2a9 72%, var(--accent) 28%);
+  --subtle: color-mix(in srgb, #929f96 72%, var(--accent) 28%);
+  --paper: color-mix(in srgb, #1b2420 86%, var(--accent) 14%);
+  --canvas: color-mix(in srgb, #111815 91%, var(--accent) 9%);
+  --surface-muted: color-mix(in srgb, #222c27 78%, var(--accent) 22%);
+  --surface-raised: color-mix(in srgb, #26342c 72%, var(--accent) 28%);
+  --line: color-mix(in srgb, #35443b 70%, var(--accent) 30%);
+  --line-soft: color-mix(in srgb, #29372f 72%, var(--accent) 28%);
+  --line-strong: color-mix(in srgb, #52675a 70%, var(--accent) 30%);
+  --accent-soft: color-mix(in srgb, var(--accent) 23%, #1b2420);
+  --accent-text: color-mix(in srgb, var(--accent) 58%, #e8f2eb);
+  --accent-contrast: #102119;
+  --error-text: #ff9a8f;
+  --error-surface: #3a2825;
+  --error-line: #75463e;
+  --shadow: 0 16px 42px #00000050;
 }
 
 * { box-sizing: border-box; }
 html, body { min-width: 320px; min-height: 100%; margin: 0; }
-body { min-height: 100vh; }
+body { min-height: 100vh; color: var(--ink); background: var(--canvas); }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .48; }
 a { color: inherit; }
-::selection { color: var(--ink); background: var(--lime); }
+::selection { color: var(--accent-contrast); background: var(--accent-soft); }

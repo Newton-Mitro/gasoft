@@ -33,11 +33,6 @@ export const SETTINGS_ROUTES: Routes = [
       ),
     data: { page: 'notification-settings' },
   },
-  {
-    path: 'settings/pos',
-    redirectTo: '/pos',
-    pathMatch: 'full',
-  },
   ...TAX_JURISDICTIONS_ROUTES,
   ...TAX_CODES_ROUTES,
   ...TAX_REGISTRATIONS_ROUTES,

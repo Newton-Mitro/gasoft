@@ -1,7 +1,7 @@
 pos-counter-page { display: block; min-height: 100vh; }
 
 .terminal { min-height: 100vh; background: var(--canvas); }
-.topbar { position: sticky; z-index: 5; top: 0; display: flex; height: 66px; align-items: center; justify-content: space-between; gap: 20px; padding: 0 clamp(20px, 4vw, 58px); border-bottom: 1px solid var(--line); background: #fffefa; }
+.topbar { position: sticky; z-index: 5; top: 0; display: flex; height: 66px; align-items: center; justify-content: space-between; gap: 20px; padding: 0 clamp(20px, 4vw, 58px); border-bottom: 1px solid var(--line); background: var(--paper); }
 .brand { display: flex; align-items: center; gap: 9px; color: var(--ink); font-family: Manrope, ui-sans-serif, sans-serif; font-size: 15px; font-weight: 800; letter-spacing: -.06em; text-decoration: none; }
 .brand-mark { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 9px 9px 9px 2px; background: #163d34; color: var(--lime); font-size: 17px; }
 .topbar-center { display: flex; align-items: center; gap: 9px; color: #78817b; font-size: 9px; font-weight: 700; letter-spacing: .11em; }
@@ -10,6 +10,13 @@ pos-counter-page { display: block; min-height: 100vh; }
 .topbar-actions { display: flex; align-items: center; gap: 13px; }
 .icon-button { width: 35px; height: 35px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: #66716b; font-size: 16px; }
 .icon-button:hover { border-color: #9baa9c; background: #f7f7ef; }
+.theme-menu { position: relative; }
+.theme-menu > summary { display: grid; place-items: center; list-style: none; cursor: pointer; }
+.theme-menu > summary::-webkit-details-marker { display: none; }
+.theme-popover { position: absolute; z-index: 12; top: calc(100% + 10px); right: 0; display: grid; width: 220px; gap: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); box-shadow: var(--shadow); }
+.theme-popover > p { margin: 0; color: var(--ink); font-size: 11px; font-weight: 800; }
+.theme-popover label { display: grid; gap: 6px; color: var(--muted); font-size: 9px; font-weight: 700; }
+.theme-popover select { width: 100%; height: 35px; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 10px; }
 .cashier-button { display: flex; align-items: center; gap: 9px; padding: 0; border: 0; background: transparent; color: #46514b; font-size: 10px; font-weight: 700; }
 .cashier-avatar { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; background: #e2e8d5; color: #315d43; font-size: 11px; }
 .sign-out { margin-left: 4px; color: #939b95; font-size: 9px; font-weight: 500; }
@@ -18,11 +25,11 @@ pos-counter-page { display: block; min-height: 100vh; }
 .eyebrow, .mini-label { margin: 0; color: #7d8981; font-size: 9px; font-weight: 800; letter-spacing: .15em; }
 .eyebrow span { padding: 0 5px; color: #c1c6bd; }
 .page-intro h1 { margin: 9px 0 0; color: #1d2928; font-family: Manrope, ui-sans-serif, sans-serif; font-size: clamp(29px, 4vw, 40px); font-weight: 700; letter-spacing: -.07em; line-height: 1; }
-.page-intro h1 span { color: #83a453; }
+.page-intro h1 span { color: var(--accent); }
 .intro-meta { display: flex; align-items: center; gap: 10px; padding-top: 21px; }
 .today-mark, .currency-tag { display: flex; min-height: 27px; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid #e2e6d9; border-radius: 99px; background: #f8f8f1; color: #63726a; font-size: 8px; font-weight: 800; letter-spacing: .08em; }
 .today-mark span { color: #5d9c65; font-size: 8px; }
-.currency-tag { border-color: #dce5ca; background: #edf2e4; color: #37583c; }
+.currency-tag { border-color: var(--accent-soft); background: var(--accent-soft); color: var(--accent-text); }
 .counter-layout { display: grid; grid-template-columns: minmax(0, 1fr) 362px; align-items: start; gap: 20px; }
 .catalog { min-width: 0; }
 .catalog-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
@@ -30,7 +37,7 @@ pos-counter-page { display: block; min-height: 100vh; }
 .catalog-title strong { color: #34413a; font-size: 11px; font-weight: 600; }
 .search-box { display: flex; width: min(100%, 336px); height: 42px; align-items: center; gap: 10px; padding: 0 11px; border: 1px solid #e2e0d6; border-radius: 8px; background: var(--paper); color: #77827a; }
 .search-box:focus-within { border-color: #71917a; box-shadow: 0 0 0 3px rgb(75 116 84 / 9%); }
-.search-box > span { font-size: 23px; line-height: 1; transform: rotate(-20deg); }
+.search-box > svg { display: block; width: 16px; height: 16px; flex: 0 0 16px; color: var(--muted); }
 .search-box input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 10px; }
 .search-box input::placeholder { color: #a2aaa3; }
 .search-box button { width: 22px; height: 22px; border: 0; border-radius: 5px; background: #eff0e9; color: #6b766e; }
@@ -47,7 +54,7 @@ kbd { padding: 3px 5px; border: 1px solid #e5e4dc; border-radius: 4px; backgroun
 .product-info strong { overflow: hidden; color: #2e3b35; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .product-info small { overflow: hidden; color: #929b93; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .product-info small span { padding: 0 3px; }
-.product-price { margin-top: 3px; color: #315f44; font-size: 11px; font-weight: 800; }
+.product-price { margin-top: 3px; color: var(--accent-text); font-size: 11px; font-weight: 800; }
 .price-warning { margin-top: 3px; color: #a26836; font-size: 8px; }
 .stock-state { position: absolute; right: 11px; bottom: 11px; padding: 4px 6px; border-radius: 5px; background: #f1f5eb; color: #5a7650; font-size: 7px; font-weight: 700; }
 .stock-state.stock-empty { background: #fae9e4; color: #a54b3e; }
@@ -102,8 +109,8 @@ kbd { padding: 3px 5px; border: 1px solid #e5e4dc; border-radius: 4px; backgroun
 .order-total .total-note { color: #969d95; font-size: 8px; }
 .order-total .grand-total { margin-top: 1px; padding-top: 12px; border-top: 1px dashed #e2e1d8; color: #354139; font-size: 11px; font-weight: 700; }
 .order-total .grand-total strong { color: #233d2f; font-family: Manrope, ui-sans-serif, sans-serif; font-size: 20px; letter-spacing: -.05em; }
-.pay-button, .primary-button { display: flex; min-height: 46px; align-items: center; justify-content: space-between; gap: 10px; padding: 0 15px; border: 0; border-radius: 7px; background: #234f3d; color: #fff; font-size: 10px; font-weight: 700; transition: background .15s, transform .15s; }
-.pay-button:hover:not(:disabled), .primary-button:hover:not(:disabled) { transform: translateY(-1px); background: #173c2c; }
+.pay-button, .primary-button { display: flex; min-height: 46px; align-items: center; justify-content: space-between; gap: 10px; padding: 0 15px; border: 0; border-radius: 7px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; transition: background .15s, transform .15s; }
+.pay-button:hover:not(:disabled), .primary-button:hover:not(:disabled) { transform: translateY(-1px); background: var(--accent-hover); }
 .pay-arrow { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 50%; background: rgb(255 255 255 / 13%); font-size: 16px; font-weight: 400; }
 .secure-note { margin: 11px 0 0; color: #99a098; font-size: 8px; text-align: center; }
 .secure-note span { padding-right: 4px; color: #6a9865; }
@@ -111,6 +118,8 @@ kbd { padding: 3px 5px; border: 1px solid #e5e4dc; border-radius: 4px; backgroun
 .notice > span { display: grid; width: 18px; height: 18px; flex: 0 0 18px; place-items: center; border-radius: 50%; background: #efd2c7; font-size: 10px; font-weight: 800; }
 .notice p { flex: 1; margin: 0; font-size: 10px; line-height: 1.5; }
 .notice button { border: 0; background: transparent; color: inherit; font-size: 17px; }
+.notice .retry-button { padding: 6px 9px; border: 1px solid currentColor; border-radius: 5px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.notice .retry-button:hover { background: #f5e1d9; }
 .loading-state { display: grid; min-height: 360px; align-content: center; justify-items: center; gap: 12px; color: #7c867e; font-size: 11px; }
 .loader { width: 25px; height: 25px; border: 2px solid #dae1d4; border-top-color: #518162; border-radius: 50%; animation: spin .75s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -166,6 +175,273 @@ kbd { padding: 3px 5px; border: 1px solid #e5e4dc; border-radius: 4px; backgroun
 .receipt-actions .primary-button, .receipt-actions .secondary-button { justify-content: center; }
 .secondary-button { min-height: 44px; padding: 0 12px; border: 1px solid #dfe3d8; border-radius: 7px; background: transparent; color: #4f6855; font-size: 9px; font-weight: 700; }
 
+html[data-theme='dark'] body,
+html[data-theme='dark'] .terminal { color: var(--ink); background: var(--canvas); }
+html[data-theme='dark'] .topbar,
+html[data-theme='dark'] .order-card,
+html[data-theme='dark'] .product-card,
+html[data-theme='dark'] .settings-dialog,
+html[data-theme='dark'] .payment-dialog,
+html[data-theme='dark'] .receipt-dialog,
+html[data-theme='dark'] .theme-popover,
+html[data-theme='dark'] .search-box,
+html[data-theme='dark'] .customer-select select,
+html[data-theme='dark'] .order-adjustments select,
+html[data-theme='dark'] .order-adjustments input,
+html[data-theme='dark'] .setup-field select,
+html[data-theme='dark'] .amount-field > span,
+html[data-theme='dark'] .method-grid button,
+html[data-theme='dark'] .close-button,
+html[data-theme='dark'] .secondary-button {
+  border-color: var(--line);
+  background-color: var(--paper);
+  color: var(--ink);
+}
+html[data-theme='dark'] .brand,
+html[data-theme='dark'] .topbar-center b,
+html[data-theme='dark'] .page-intro h1,
+html[data-theme='dark'] .catalog-title strong,
+html[data-theme='dark'] .product-info strong,
+html[data-theme='dark'] .order-heading h2,
+html[data-theme='dark'] .basket-product strong,
+html[data-theme='dark'] .line-controls > strong,
+html[data-theme='dark'] .order-total strong,
+html[data-theme='dark'] .dialog-heading h2,
+html[data-theme='dark'] .receipt-dialog h2,
+html[data-theme='dark'] .theme-popover > p,
+html[data-theme='dark'] .customer-select,
+html[data-theme='dark'] .order-adjustments label,
+html[data-theme='dark'] .setup-field,
+html[data-theme='dark'] .amount-field {
+  color: var(--ink);
+}
+html[data-theme='dark'] .topbar-center,
+html[data-theme='dark'] .eyebrow,
+html[data-theme='dark'] .mini-label,
+html[data-theme='dark'] .catalog-foot,
+html[data-theme='dark'] .customer-select,
+html[data-theme='dark'] .order-adjustments label,
+html[data-theme='dark'] .setup-field,
+html[data-theme='dark'] .dialog-heading p,
+html[data-theme='dark'] .secure-note,
+html[data-theme='dark'] .theme-popover label {
+  color: var(--muted);
+}
+html[data-theme='dark'] .today-mark,
+html[data-theme='dark'] .currency-tag,
+html[data-theme='dark'] .product-symbol,
+html[data-theme='dark'] .stock-state,
+html[data-theme='dark'] .basket-letter,
+html[data-theme='dark'] .order-heading h2 span,
+html[data-theme='dark'] .payment-summary,
+html[data-theme='dark'] .method-grid button.method-selected,
+html[data-theme='dark'] .setup-callout,
+html[data-theme='dark'] .receipt-stamp,
+html[data-theme='dark'] .customer-avatar {
+  border-color: var(--line);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+html[data-theme='dark'] .product-symbol,
+html[data-theme='dark'] .product-card:nth-child(4n + 2) .product-symbol,
+html[data-theme='dark'] .product-card:nth-child(4n + 3) .product-symbol,
+html[data-theme='dark'] .product-card:nth-child(4n) .product-symbol {
+  background: color-mix(in srgb, var(--accent) 22%, var(--paper));
+  color: var(--accent-text);
+}
+html[data-theme='dark'] .product-card:hover:not(:disabled),
+html[data-theme='dark'] .search-box:focus-within,
+html[data-theme='dark'] .customer-select select:focus,
+html[data-theme='dark'] .order-adjustments select:focus,
+html[data-theme='dark'] .order-adjustments input:focus,
+html[data-theme='dark'] .setup-field select:focus {
+  border-color: var(--focus-color);
+}
+html[data-theme='dark'] .empty-products,
+html[data-theme='dark'] .quantity,
+html[data-theme='dark'] .amount-field > span,
+html[data-theme='dark'] .method-grid button,
+html[data-theme='dark'] .close-button {
+  border-color: var(--line);
+}
+html[data-theme='dark'] .quantity button { background: var(--paper); color: var(--accent-text); }
+html[data-theme='dark'] .amount-due,
+html[data-theme='dark'] .product-price,
+html[data-theme='dark'] .pay-button,
+html[data-theme='dark'] .primary-button { color: #fff; }
+html[data-theme='dark'] .amount-due,
+html[data-theme='dark'] .product-price { color: var(--accent-text); }
+html[data-theme='dark'] .dialog-footer,
+html[data-theme='dark'] .dialog-footer span { color: var(--muted); }
+html[data-theme='dark'] .notice,
+html[data-theme='dark'] .form-error { border-color: var(--error-line); background: var(--error-surface); color: var(--error-text); }
+html[data-theme='dark'] .theme-menu-button:hover,
+html[data-theme='dark'] .icon-button:hover { background: var(--accent-soft); }
+
+:root[data-accent] .topbar,
+:root[data-accent] .today-mark,
+:root[data-accent] .icon-button,
+:root[data-accent] .theme-popover,
+:root[data-accent] .theme-popover select,
+:root[data-accent] .search-box,
+:root[data-accent] .product-card,
+:root[data-accent] .order-card,
+:root[data-accent] .customer-select select,
+:root[data-accent] .order-adjustments select,
+:root[data-accent] .order-adjustments input,
+:root[data-accent] .quantity,
+:root[data-accent] .settings-dialog,
+:root[data-accent] .payment-dialog,
+:root[data-accent] .receipt-dialog,
+:root[data-accent] .close-button,
+:root[data-accent] .method-grid button,
+:root[data-accent] .amount-field > span,
+:root[data-accent] .secondary-button {
+  border-color: var(--line);
+}
+:root[data-accent] .topbar-center b { border-left-color: var(--line); }
+:root[data-accent] .order-heading,
+:root[data-accent] .basket-line,
+:root[data-accent] .order-adjustments,
+:root[data-accent] .order-total .grand-total,
+:root[data-accent] .dialog-heading,
+:root[data-accent] .dialog-footer,
+:root[data-accent] .quote-breakdown,
+:root[data-accent] .quote-breakdown .quote-total,
+:root[data-accent] .receipt-lines,
+:root[data-accent] .receipt-lines .receipt-total,
+:root[data-accent] .art-ticket small {
+  border-color: var(--line-soft);
+}
+:root[data-accent] .topbar-center,
+:root[data-accent] .today-mark,
+:root[data-accent] .eyebrow,
+:root[data-accent] .mini-label,
+:root[data-accent] .icon-button,
+:root[data-accent] .sign-out,
+:root[data-accent] .search-box,
+:root[data-accent] .product-info small,
+:root[data-accent] .product-index,
+:root[data-accent] .catalog-foot,
+:root[data-accent] .empty-products p,
+:root[data-accent] .empty-basket,
+:root[data-accent] .basket-product small,
+:root[data-accent] .order-total > div,
+:root[data-accent] .order-total .total-note,
+:root[data-accent] .text-button,
+:root[data-accent] .customer-select,
+:root[data-accent] .order-adjustments label,
+:root[data-accent] .setup-field,
+:root[data-accent] .secure-note,
+:root[data-accent] .dialog-heading p,
+:root[data-accent] .dialog-footer,
+:root[data-accent] .quote-breakdown > div,
+:root[data-accent] .receipt-number,
+:root[data-accent] .receipt-lines > div,
+:root[data-accent] .payment-exact {
+  color: var(--muted);
+}
+:root[data-accent] .brand,
+:root[data-accent] .cashier-button,
+:root[data-accent] .page-intro h1,
+:root[data-accent] .catalog-title strong,
+:root[data-accent] .product-info strong,
+:root[data-accent] .order-heading h2,
+:root[data-accent] .basket-product strong,
+:root[data-accent] .line-controls > strong,
+:root[data-accent] .empty-products strong,
+:root[data-accent] .empty-basket strong,
+:root[data-accent] .order-total strong,
+:root[data-accent] .dialog-heading h2,
+:root[data-accent] .receipt-dialog h2,
+:root[data-accent] .theme-popover > p,
+:root[data-accent] .amount-field input {
+  color: var(--ink-strong);
+}
+:root[data-accent] .page-intro h1 span,
+:root[data-accent] .currency-tag,
+:root[data-accent] .product-price,
+:root[data-accent] .amount-due,
+:root[data-accent] .product-add,
+:root[data-accent] .stock-state:not(.stock-empty),
+:root[data-accent] .basket-letter,
+:root[data-accent] .order-heading h2 span,
+:root[data-accent] .workspace-link,
+:root[data-accent] .method-grid button > span,
+:root[data-accent] .method-grid button.method-selected,
+:root[data-accent] .customer-avatar,
+:root[data-accent] .receipt-stamp {
+  color: var(--accent-text);
+}
+:root[data-accent] .product-symbol,
+:root[data-accent] .product-card:nth-child(4n + 2) .product-symbol,
+:root[data-accent] .product-card:nth-child(4n + 3) .product-symbol,
+:root[data-accent] .product-card:nth-child(4n) .product-symbol,
+:root[data-accent] .currency-tag,
+:root[data-accent] .basket-letter,
+:root[data-accent] .order-heading h2 span,
+:root[data-accent] .setup-callout,
+:root[data-accent] .receipt-stamp,
+:root[data-accent] .customer-avatar,
+:root[data-accent] .workspace-icon {
+  background: var(--accent-soft);
+}
+:root[data-accent] .product-symbol,
+:root[data-accent] .product-card:nth-child(4n + 2) .product-symbol,
+:root[data-accent] .product-card:nth-child(4n + 3) .product-symbol,
+:root[data-accent] .product-card:nth-child(4n) .product-symbol,
+:root[data-accent] .search-box:focus-within,
+:root[data-accent] .customer-select select:focus,
+:root[data-accent] .order-adjustments select:focus,
+:root[data-accent] .order-adjustments input:focus,
+:root[data-accent] .setup-field select:focus,
+:root[data-accent] .product-card:hover:not(:disabled) {
+  border-color: var(--focus-color);
+}
+:root[data-accent] .search-box:focus-within,
+:root[data-accent] .customer-select select:focus,
+:root[data-accent] .order-adjustments select:focus,
+:root[data-accent] .order-adjustments input:focus,
+:root[data-accent] .setup-field select:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+:root[data-accent] .method-grid button.method-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+:root[data-accent] .product-symbol,
+:root[data-accent] .product-card:nth-child(4n + 2) .product-symbol,
+:root[data-accent] .product-card:nth-child(4n + 3) .product-symbol,
+:root[data-accent] .product-card:nth-child(4n) .product-symbol,
+:root[data-accent] .currency-tag,
+:root[data-accent] .basket-letter,
+:root[data-accent] .order-heading h2 span,
+:root[data-accent] .setup-callout,
+:root[data-accent] .receipt-stamp,
+:root[data-accent] .customer-avatar,
+:root[data-accent] .workspace-icon,
+:root[data-accent] .method-grid button.method-selected {
+  color: var(--accent-text);
+}
+:root[data-accent] .notice,
+:root[data-accent] .form-error {
+  border-color: var(--error-line);
+  color: var(--error-text);
+}
+:root[data-accent] .search-box input::placeholder,
+:root[data-accent] .adjustment-value small,
+:root[data-accent] .amount-field small {
+  color: var(--subtle);
+}
+:root[data-accent] .notice,
+:root[data-accent] .form-error { background: var(--error-surface); }
+:root[data-accent] .today-mark { background: var(--surface-muted); }
+:root[data-accent] .stock-state:not(.stock-empty) { background: var(--accent-soft); }
+:root[data-accent] .loader { border-color: var(--line); border-top-color: var(--accent); }
+:root[data-accent] .product-card:hover:not(:disabled) { box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 12%, transparent); }
+:root[data-accent] .register-dot { box-shadow: 0 0 0 3px var(--accent-soft); }
+
 @media (max-width: 1100px) {
   .counter-layout { grid-template-columns: minmax(0, 1fr) 340px; gap: 13px; }
   .work-area { padding-inline: 22px; }
@@ -202,6 +478,11 @@ kbd { padding: 3px 5px; border: 1px solid #e5e4dc; border-radius: 4px; backgroun
   .amount-due { margin: 7px 0 12px; font-size: 32px; }
   .quote-breakdown { gap: 8px; padding: 10px 0; }
   .receipt-actions { grid-template-columns: 1fr; }
+}
+@media (max-width: 360px) {
+  .topbar { gap: 8px; }
+  .topbar-center { flex: 0 0 7px; justify-content: center; gap: 0; }
+  .topbar-center > span:not(.register-dot) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
