@@ -97,7 +97,9 @@ public sealed partial class BillingService
             request.DiscountValue,
             request.PointsToRedeem);
         var calculation = await CalculatePosSaleAsync(companyId, quoteRequest, cancellationToken);
-        var quote = calculation.Quote;
+        var quote = request.ApplyLoyaltyRewards
+            ? calculation.Quote
+            : calculation.Quote with { AvailablePoints = 0, PointsEarned = 0 };
         var tenders = ResolvePosTenders(request, quote);
         if (tenders.Sum(tender => tender.Amount) != quote.AmountDue)
             throw Validation("tenders", "Payment amounts must equal the amount due after points are redeemed.");
@@ -263,7 +265,7 @@ public sealed partial class BillingService
             quote.PointsRedeemed,
             quote.PointsRedemptionAmount,
             quote.PointsEarned,
-            calculation.PointsBalance);
+            request.ApplyLoyaltyRewards ? calculation.PointsBalance : 0);
     }
 
     private async Task<PaymentDto> CreateAndPostPosPaymentAsync(

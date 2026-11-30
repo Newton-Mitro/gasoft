@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Gasoft.Application.Abstractions;
 using Gasoft.Application.Billing;
+using Gasoft.Application.Ecommerce;
 using Gasoft.Application.Inventory;
 using Gasoft.Domain.Entities;
 using Gasoft.Infrastructure.Persistence;
@@ -29,12 +30,34 @@ public sealed class SslCommerzPaymentService(
         long companyId,
         StartSslCommerzPaymentRequest request,
         CancellationToken cancellationToken)
+        => await StartAsync(companyId, request, null, cancellationToken);
+
+    public async Task<StartSslCommerzPaymentDto> StartCommerceOrderAsync(
+        long companyId,
+        long orderId,
+        StartSslCommerzPaymentRequest request,
+        CancellationToken cancellationToken) =>
+        await StartAsync(companyId, request, orderId, cancellationToken);
+
+    private async Task<StartSslCommerzPaymentDto> StartAsync(
+        long companyId,
+        StartSslCommerzPaymentRequest request,
+        long? commerceOrderId,
+        CancellationToken cancellationToken)
     {
         EnsureConfigured();
         var tenantId = currentTenant.TenantId
             ?? throw new UnauthorizedAccessException("A tenant-scoped access token is required.");
-        var userId = currentTenant.UserId
-            ?? throw new UnauthorizedAccessException("A user-scoped access token is required.");
+        var userId = currentTenant.UserId ?? (commerceOrderId.HasValue
+            ? 0
+            : throw new UnauthorizedAccessException("A user-scoped access token is required."));
+        if (commerceOrderId.HasValue &&
+            !await db.CommerceOrders.AnyAsync(
+                item => item.Id == commerceOrderId.Value &&
+                        item.CompanyId == companyId &&
+                        item.Status == "AwaitingPayment",
+                cancellationToken))
+            throw new KeyNotFoundException("The commerce order is not awaiting online payment.");
         var saleRequest = request.Sale
             ?? throw new SslCommerzPaymentValidationException(
                 new Dictionary<string, string[]> { ["sale"] = ["A POS sale is required."] });
@@ -91,6 +114,7 @@ public sealed class SslCommerzPaymentService(
         {
             TenantId = tenantId,
             CompanyId = companyId,
+            EcommerceOrderId = commerceOrderId,
             UserId = userId,
             TransactionId = transactionId,
             Status = "Initiated",
@@ -142,7 +166,7 @@ public sealed class SslCommerzPaymentService(
         if (initial is null)
             return new SslCommerzCallbackResult(transactionId, "Unknown");
         if (initial.Status != "Initiated")
-            return new SslCommerzCallbackResult(transactionId, initial.Status);
+            return await CreateCallbackResultAsync(initial, initial.Status, callbackKind, cancellationToken);
 
         if (callbackKind == "ipn")
         {
@@ -171,7 +195,15 @@ public sealed class SslCommerzPaymentService(
         var valueId = FormValue(form, "val_id");
         if (valueId.Length == 0)
             return new SslCommerzCallbackResult(transactionId, "Initiated");
-        var validation = await gateway.ValidateAsync(valueId, cancellationToken);
+        SslCommerzValidationResult validation;
+        try
+        {
+            validation = await gateway.ValidateAsync(valueId, cancellationToken);
+        }
+        catch (SslCommerzGatewayException) when (initial.EcommerceOrderId.HasValue)
+        {
+            return await CreateCallbackResultAsync(initial, initial.Status, callbackKind, cancellationToken);
+        }
         if (!IsProviderValidationApproved(validation))
             return await SetTerminalStatusAsync(initial, "Failed", cancellationToken);
         if (!MatchesPaymentIdentity(initial, validation, valueId))
@@ -186,6 +218,13 @@ public sealed class SslCommerzPaymentService(
                 "RequiresReview",
                 cancellationToken,
                 validation.ValueId);
+
+        if (initial.EcommerceOrderId.HasValue)
+            return await CompleteCommercePaymentAsync(
+                initial,
+                validation.ValueId,
+                callbackKind,
+                cancellationToken);
 
         SetCallbackPrincipal(initial);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -275,10 +314,30 @@ public sealed class SslCommerzPaymentService(
             payment.Status = status;
             payment.GatewayTransactionId = gatewayTransactionId;
             payment.UpdatedAt = DateTimeOffset.UtcNow;
+            if (payment.EcommerceOrderId.HasValue)
+            {
+                var order = await db.CommerceOrders.SingleAsync(
+                    item => item.Id == payment.EcommerceOrderId.Value &&
+                            item.CompanyId == payment.CompanyId,
+                    cancellationToken);
+                order.Status = status switch
+                {
+                    "Cancelled" => "PaymentCancelled",
+                    "RequiresReview" => "PaymentReview",
+                    _ => "PaymentFailed"
+                };
+                order.PaymentStatus = status switch
+                {
+                    "Cancelled" => "Cancelled",
+                    "RequiresReview" => "Review",
+                    _ => "Failed"
+                };
+                order.UpdatedAt = DateTimeOffset.UtcNow;
+            }
             await db.SaveChangesAsync(cancellationToken);
         }
         await transaction.CommitAsync(cancellationToken);
-        return new SslCommerzCallbackResult(payment.TransactionId, payment.Status);
+        return await CreateCallbackResultAsync(payment, payment.Status, "success", cancellationToken);
     }
 
     private async Task<SslCommerzCallbackResult> RequireReviewAsync(
@@ -298,10 +357,83 @@ public sealed class SslCommerzPaymentService(
             payment.Status = "RequiresReview";
             payment.GatewayTransactionId = gatewayTransactionId;
             payment.UpdatedAt = DateTimeOffset.UtcNow;
+            if (payment.EcommerceOrderId.HasValue)
+            {
+                var order = await db.CommerceOrders.SingleAsync(
+                    item => item.Id == payment.EcommerceOrderId.Value &&
+                            item.CompanyId == payment.CompanyId,
+                    cancellationToken);
+                order.Status = "PaymentReview";
+                order.PaymentStatus = "Review";
+                order.UpdatedAt = DateTimeOffset.UtcNow;
+            }
             await db.SaveChangesAsync(cancellationToken);
         }
         await reviewTransaction.CommitAsync(cancellationToken);
-        return new SslCommerzCallbackResult(payment.TransactionId, payment.Status);
+        return await CreateCallbackResultAsync(payment, payment.Status, "success", cancellationToken);
+    }
+
+    private async Task<SslCommerzCallbackResult> CompleteCommercePaymentAsync(
+        PosGatewayPayment initial,
+        string gatewayTransactionId,
+        string callbackKind,
+        CancellationToken cancellationToken)
+    {
+        SetCallbackPrincipal(initial);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await LockPaymentAsync(initial.Id, cancellationToken);
+        var payment = await db.PosGatewayPayments.SingleAsync(
+            item => item.Id == initial.Id && item.TransactionId == initial.TransactionId,
+            cancellationToken);
+        if (payment.Status == "Initiated")
+        {
+            var order = await db.CommerceOrders.SingleAsync(
+                item => item.Id == payment.EcommerceOrderId &&
+                        item.CompanyId == payment.CompanyId,
+                cancellationToken);
+            if (order.Status != "AwaitingPayment" || order.PaymentStatus != "Initiated")
+            {
+                payment.Status = "RequiresReview";
+                order.Status = "PaymentReview";
+                order.PaymentStatus = "Review";
+            }
+            else
+            {
+                payment.Status = "Completed";
+                order.Status = "AwaitingFulfillment";
+                order.PaymentStatus = "Paid";
+            }
+            payment.GatewayTransactionId = gatewayTransactionId;
+            payment.UpdatedAt = DateTimeOffset.UtcNow;
+            order.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
+        return await CreateCallbackResultAsync(payment, payment.Status, callbackKind, cancellationToken);
+    }
+
+    private async Task<SslCommerzCallbackResult> CreateCallbackResultAsync(
+        PosGatewayPayment payment,
+        string status,
+        string callbackKind,
+        CancellationToken cancellationToken)
+    {
+        if (!payment.EcommerceOrderId.HasValue || callbackKind == "ipn")
+            return new SslCommerzCallbackResult(payment.TransactionId, status);
+        var order = await db.CommerceOrders.IgnoreQueryFilters().AsNoTracking()
+            .SingleOrDefaultAsync(
+                item => item.Id == payment.EcommerceOrderId.Value &&
+                        item.TenantId == payment.TenantId &&
+                        item.CompanyId == payment.CompanyId,
+                cancellationToken);
+        if (order is null)
+            return new SslCommerzCallbackResult(payment.TransactionId, status);
+        var baseUrl = _options.CommerceReturnUrl.TrimEnd('/');
+        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var returnUri) ||
+            returnUri.Scheme is not ("http" or "https"))
+            throw new InvalidOperationException("Configure Payments:SSLCOMMERZ:CommerceReturnUrl as an HTTP or HTTPS origin.");
+        var url = $"{baseUrl}/shop/{Uri.EscapeDataString(order.StoreSlug)}/order/{Uri.EscapeDataString(order.OrderNumber)}?payment={Uri.EscapeDataString(status)}";
+        return new SslCommerzCallbackResult(payment.TransactionId, status, url);
     }
 
     private async Task LockPaymentAsync(long paymentId, CancellationToken cancellationToken)

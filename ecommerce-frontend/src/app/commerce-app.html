@@ -1,0 +1,59 @@
+@if (publicRoute) {
+  <commerce-storefront [storeSlug]="publicRoute.slug" [orderNumber]="publicRoute.orderNumber" />
+} @else if (auth.token()) {
+  <commerce-dashboard />
+} @else {
+  <main class="login-shell">
+    <section class="login-art" aria-label="Finora Commerce">
+      <a class="brand-lockup" href="/" aria-label="Finora Commerce home">
+        <span class="brand-mark">f<span>.</span></span>
+        <span>finora <small>COMMERCE</small></span>
+      </a>
+      <div class="art-copy">
+        <span class="eyebrow">YOUR COMMERCE, CONNECTED</span>
+        <h1>One place to run your next chapter.</h1>
+        <p>Manage your product catalog, customers, and sales with your Gasoft workspace.</p>
+      </div>
+      <div class="art-orbit orbit-one"></div>
+      <div class="art-orbit orbit-two"></div>
+      <div class="art-foot"><span>Inventory stays in sync</span><span>Secure workspace access</span></div>
+    </section>
+    <section class="login-main">
+      <div class="login-card">
+        <div class="mobile-brand"><span class="brand-mark">f<span>.</span></span> finora commerce</div>
+        <span class="eyebrow">WORKSPACE ACCESS</span>
+        <h2>{{ workspaceStep ? 'Choose your workspace' : 'Welcome back' }}</h2>
+        <p class="login-intro">
+          {{ workspaceStep ? 'Select the business workspace you want to manage.' : 'Sign in with your Gasoft account to continue.' }}
+        </p>
+        @if (workspaceStep) {
+          <label class="field-label" for="workspace">Workspace</label>
+          <select id="workspace" [(ngModel)]="selectedTenantId" [disabled]="busy">
+            @for (workspace of workspaces; track workspace.tenantId) {
+              <option [ngValue]="workspace.tenantId">{{ workspace.name }}</option>
+            }
+          </select>
+          <button class="primary-button login-submit" type="button" [disabled]="busy || !selectedTenantId" (click)="signIn()">
+            {{ busy ? 'Signing in…' : 'Continue to workspace' }} <span aria-hidden="true">→</span>
+          </button>
+          <button class="back-button" type="button" (click)="backToEmail()">← Use another account</button>
+        } @else {
+          <form (ngSubmit)="findWorkspaces()">
+            <label class="field-label" for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="username" required [(ngModel)]="email" [disabled]="busy" placeholder="you@company.com" />
+            <label class="field-label password-label" for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required [(ngModel)]="password" [disabled]="busy" placeholder="Enter your password" />
+            <button class="primary-button login-submit" type="submit" [disabled]="busy || !email || !password">
+              {{ busy ? 'Checking account…' : 'Continue' }} <span aria-hidden="true">→</span>
+            </button>
+          </form>
+        }
+        @if (errorMessage) {
+          <p class="login-error" role="alert">{{ errorMessage }}</p>
+        }
+        <p class="login-note">Your sign-in is handled securely by Gasoft.</p>
+      </div>
+      <footer class="login-footer">© {{ currentYear }} Finora · Commerce workspace</footer>
+    </section>
+  </main>
+}

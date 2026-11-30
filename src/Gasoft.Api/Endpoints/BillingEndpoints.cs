@@ -33,6 +33,9 @@ public static class BillingEndpoints
                     if (callbackKind == "ipn")
                         return Results.Ok(new { status = result.Status });
 
+                    if (result.RedirectUrl is not null)
+                        return Results.Redirect(result.RedirectUrl);
+
                     return RedirectToPos(options.Value.PosReturnUrl, result.Status, result.TransactionId)
                         ?? Results.Problem("The POS return URL is not configured.", statusCode: 503);
                 }

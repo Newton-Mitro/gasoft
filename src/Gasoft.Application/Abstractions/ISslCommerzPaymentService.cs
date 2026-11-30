@@ -9,6 +9,12 @@ public interface ISslCommerzPaymentService
         StartSslCommerzPaymentRequest request,
         CancellationToken cancellationToken);
 
+    Task<StartSslCommerzPaymentDto> StartCommerceOrderAsync(
+        long companyId,
+        long orderId,
+        StartSslCommerzPaymentRequest request,
+        CancellationToken cancellationToken);
+
     Task<SslCommerzCallbackResult> HandleCallbackAsync(
         string callbackKind,
         IReadOnlyDictionary<string, string?> form,

@@ -32,6 +32,16 @@ public sealed class ApiEndpointTests : IClassFixture<ApiTestFactory>
         Assert.Contains("\"posAppUrl\":\"https://pos.example.test\"", json);
     }
 
+    [Theory]
+    [InlineData("/api/v1/public/stores/not-published")]
+    [InlineData("/api/v1/public/stores/not-published/orders/EC-0123456789ABCDEF")]
+    public async Task PublicStorefrontAndOrderTracking_AreAnonymousAndDoNotExposeUnknownStores(string route)
+    {
+        var response = await _factory.CreateClient().GetAsync(route);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     [Fact]
     public async Task Login_InvalidCredentials_ReturnsUnauthorized()
     {

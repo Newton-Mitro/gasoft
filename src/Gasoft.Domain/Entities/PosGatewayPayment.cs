@@ -4,6 +4,7 @@ public sealed class PosGatewayPayment : TenantOwnedEntity
 {
     public long Id { get; set; }
     public long CompanyId { get; set; }
+    public long? EcommerceOrderId { get; set; }
     public long UserId { get; set; }
     public required string TransactionId { get; set; }
     public required string Status { get; set; }

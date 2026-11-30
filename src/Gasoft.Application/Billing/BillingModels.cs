@@ -294,7 +294,8 @@ public sealed record CheckoutPosSaleRequest(
     long PointsToRedeem = 0,
     long LoyaltyLiabilityAccountId = 0,
     long LoyaltyExpenseAccountId = 0,
-    IReadOnlyList<PosPaymentTenderRequest>? Tenders = null);
+    IReadOnlyList<PosPaymentTenderRequest>? Tenders = null,
+    bool ApplyLoyaltyRewards = true);
 
 public sealed record PosSaleDto(
     InvoiceDto Invoice,
@@ -328,7 +329,8 @@ public sealed record SslCommerzPaymentStatusDto(
 
 public sealed record SslCommerzCallbackResult(
     string TransactionId,
-    string Status);
+    string Status,
+    string? RedirectUrl = null);
 
 public sealed record PaymentDto(
     long Id,

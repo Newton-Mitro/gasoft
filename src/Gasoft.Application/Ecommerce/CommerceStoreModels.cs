@@ -1,0 +1,122 @@
+using Gasoft.Application.Billing;
+
+namespace Gasoft.Application.Ecommerce;
+
+public sealed record UpdateCommerceStoreSettingsRequest(
+    string StoreSlug,
+    bool IsEnabled,
+    bool CashOnDeliveryEnabled,
+    bool SslCommerzEnabled);
+
+public sealed record CommerceStoreSettingsDto(
+    long CompanyId,
+    string CompanyName,
+    string StoreSlug,
+    string CurrencyCode,
+    bool IsEnabled,
+    bool CashOnDeliveryEnabled,
+    bool SslCommerzEnabled);
+
+public sealed record PublicStoreDto(
+    string StoreSlug,
+    string StoreName,
+    string CurrencyCode,
+    bool CashOnDeliveryEnabled,
+    bool SslCommerzEnabled,
+    IReadOnlyList<PublicStoreProductDto> Products);
+
+public sealed record PublicStoreProductDto(
+    long Id,
+    string Sku,
+    string Name,
+    string UnitCode,
+    decimal UnitPrice,
+    string CurrencyCode);
+
+public sealed record CreateCommerceOrderRequest(
+    string? CustomerName,
+    string? Email,
+    string? Phone,
+    string? AddressLine1,
+    string? AddressLine2,
+    string? City,
+    string? Region,
+    string? PostalCode,
+    string? CountryCode,
+    string? PaymentMethod,
+    IReadOnlyList<CreateCommerceOrderLineRequest>? Lines);
+
+public sealed record CreateCommerceOrderLineRequest(long ProductId, decimal Quantity);
+
+public sealed record CommerceOrderLineDto(
+    long ProductId,
+    string Sku,
+    string Name,
+    decimal Quantity,
+    decimal UnitPrice,
+    decimal Total);
+
+public sealed record PublicCommerceOrderDto(
+    string StoreSlug,
+    string OrderNumber,
+    string Status,
+    string PaymentMethod,
+    string PaymentStatus,
+    string CurrencyCode,
+    decimal Subtotal,
+    decimal TaxTotal,
+    decimal GrandTotal,
+    IReadOnlyList<CommerceOrderLineDto> Lines,
+    string? GatewayUrl);
+
+public sealed record CommerceOrderAdminDto(
+    long Id,
+    string OrderNumber,
+    string Status,
+    string PaymentMethod,
+    string PaymentStatus,
+    string CustomerName,
+    string CustomerEmail,
+    string CustomerPhone,
+    string AddressLine1,
+    string? AddressLine2,
+    string City,
+    string? Region,
+    string? PostalCode,
+    string CountryCode,
+    string CurrencyCode,
+    decimal GrandTotal,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? FulfilledAt,
+    long? SalesInvoiceId,
+    IReadOnlyList<CommerceOrderLineDto> Lines);
+
+public sealed record FulfillCommerceOrderRequest(bool PaymentReceived);
+
+public sealed class CommerceOrderValidationException(IReadOnlyDictionary<string, string[]> errors)
+    : Exception("The commerce order request is invalid.")
+{
+    public IReadOnlyDictionary<string, string[]> Errors { get; } = errors;
+}
+
+public sealed class CommerceStoreSettingsValidationException(IReadOnlyDictionary<string, string[]> errors)
+    : Exception("The commerce store settings are invalid.")
+{
+    public IReadOnlyDictionary<string, string[]> Errors { get; } = errors;
+}
+
+public sealed class CommerceStoreNotFoundException(string message) : Exception(message);
+
+public sealed class CommerceOrderConflictException(string message) : Exception(message);
+
+public sealed record CommerceOrderPaymentStartResult(string TransactionId, string GatewayUrl);
+
+public sealed record EcommercePaymentCallbackDetails(
+    string TransactionId,
+    string Status,
+    string StoreSlug,
+    string OrderNumber);
+
+public sealed record EcommerceOrderCheckout(
+    CheckoutPosSaleRequest Sale,
+    SslCommerzCustomerDetails Customer);

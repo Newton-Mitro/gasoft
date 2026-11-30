@@ -67,6 +67,8 @@ public sealed class AppDbContext(
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
+    public DbSet<CommerceStoreSettings> CommerceStoreSettings => Set<CommerceStoreSettings>();
+    public DbSet<CommerceOrder> CommerceOrders => Set<CommerceOrder>();
     public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
     public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
     public DbSet<Item> Items => Set<Item>();
@@ -350,6 +352,67 @@ public sealed class AppDbContext(
             entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
         });
 
+        builder.Entity<CommerceStoreSettings>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.CompanyId }).IsUnique();
+            entity.HasIndex(x => x.StoreSlug).IsUnique();
+            entity.Property(x => x.StoreSlug).HasMaxLength(80).IsRequired();
+            entity.HasOne<Company>()
+                .WithMany()
+                .HasForeignKey(x => new { x.TenantId, x.CompanyId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
+        });
+
+        builder.Entity<CommerceOrder>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.TenantId, x.CompanyId, x.Id });
+            entity.HasIndex(x => new { x.TenantId, x.CompanyId, x.OrderNumber }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.CompanyId, x.Status, x.CreatedAt });
+            entity.Property(x => x.StoreSlug).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.OrderNumber).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.PaymentMethod).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.PaymentStatus).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.CustomerName).HasMaxLength(250).IsRequired();
+            entity.Property(x => x.CustomerEmail).HasMaxLength(320).IsRequired();
+            entity.Property(x => x.CustomerPhone).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.AddressLine1).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.AddressLine2).HasMaxLength(200);
+            entity.Property(x => x.City).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Region).HasMaxLength(100);
+            entity.Property(x => x.PostalCode).HasMaxLength(20);
+            entity.Property(x => x.CountryCode).HasMaxLength(2).IsFixedLength().IsRequired();
+            entity.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsRequired();
+            entity.Property(x => x.Subtotal).HasPrecision(20, 6);
+            entity.Property(x => x.TaxTotal).HasPrecision(20, 6);
+            entity.Property(x => x.GrandTotal).HasPrecision(20, 6);
+            entity.Property(x => x.LinesJson).IsRequired();
+            entity.Property(x => x.CheckoutRequestJson).IsRequired();
+            entity.HasOne<Company>()
+                .WithMany()
+                .HasForeignKey(x => new { x.TenantId, x.CompanyId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Party>()
+                .WithMany()
+                .HasForeignKey(x => new { x.TenantId, x.PartyId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<SalesInvoice>()
+                .WithMany()
+                .HasForeignKey(x => new { x.TenantId, x.CompanyId, x.SalesInvoiceId })
+                .HasPrincipalKey(x => new { x.TenantId, x.CompanyId, x.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_CommerceOrders_Amounts",
+                "\"Subtotal\" >= 0 AND \"TaxTotal\" >= 0 AND \"GrandTotal\" >= 0"));
+            entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
+        });
+
         builder.Entity<PosGatewayPayment>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -366,6 +429,11 @@ public sealed class AppDbContext(
                 .HasForeignKey(x => new { x.TenantId, x.CompanyId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id })
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<CommerceOrder>()
+                .WithMany()
+                .HasForeignKey(x => new { x.TenantId, x.CompanyId, x.EcommerceOrderId })
+                .HasPrincipalKey(x => new { x.TenantId, x.CompanyId, x.Id })
+                .OnDelete(DeleteBehavior.Restrict);
             entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
         });
 

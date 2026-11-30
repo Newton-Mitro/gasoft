@@ -12,6 +12,7 @@ Gasoft is a multi-tenant accounting and business operations application. It prov
 - **Business operations:** expense reports and reimbursements, fixed assets and depreciation, and bank reconciliation.
 - **Reporting:** financial statements, aging, cash flow, budgets, and consolidated reporting.
 - **Administration:** company settings, owner-only company deletion that retains shared workspace records and audit history, tax configuration, notification preferences, email configuration, audit history, and owner/admin workspace backups that can be restored as a separate copy.
+- **Commerce:** a separate admin workspace for publishing a public company storefront, managing orders, and fulfilling them into Gasoft invoices and inventory.
 
 ## Technology
 
@@ -52,7 +53,7 @@ Run `openssl rand -hex 32` a second time for a separate value, then put the gene
 
 To enable the AI assistant in the Docker setup, add your OpenAI API key to `.env` as `OPENAI_API_KEY`. The key is passed only to the API container; without it, the assistant remains unavailable. `OPENAI_MODEL` is optional and defaults to `gpt-4o-mini`. After changing these values, apply them with `docker compose up -d api`.
 
-To enable POS online payments, add your SSLCOMMERZ sandbox `store_id` and `store_passwd` to `.env` as `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD`. Keep `SSLCOMMERZ_SANDBOX=true` while testing and set `SSLCOMMERZ_CALLBACK_BASE_URL` to the public HTTPS origin of the API. SSLCOMMERZ must be able to reach the success, failure, cancellation, and IPN callback routes; a localhost URL is not reachable by the gateway. The POS returns to the origin configured by `POS_URL`. After changing gateway configuration, restart the API with `docker compose up -d api`.
+To enable POS or storefront online payments, add your SSLCOMMERZ sandbox `store_id` and `store_passwd` to `.env` as `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD`. Keep `SSLCOMMERZ_SANDBOX=true` while testing and set `SSLCOMMERZ_CALLBACK_BASE_URL` to the public HTTPS origin of the API. SSLCOMMERZ must be able to reach the success, failure, cancellation, and IPN callback routes; a localhost URL is not reachable by the gateway. Customers return to the POS at `POS_URL` or storefront at `COMMERCE_URL`. After changing gateway configuration, restart the API with `docker compose up -d api`.
 
 Start the app from the repository root:
 
@@ -60,7 +61,9 @@ Start the app from the repository root:
 docker compose up --build -d
 ```
 
-Compose starts PostgreSQL, applies the EF Core migration to its persistent database volume, and then starts the API, main web app, and the standalone POS app from `pos-frontend/`. Open the main app at [http://localhost:4200](http://localhost:4200) and POS at [http://pos.localhost:4300](http://pos.localhost:4300). POS has its own sign-in session, cashier-focused design and checkout flow, and uses the existing API. The API health check is at [http://localhost:5035/health](http://localhost:5035/health).
+Compose starts PostgreSQL, applies the EF Core migration to its persistent database volume, and then starts the API, main web app, POS app, and commerce app. Open the main app at [http://localhost:4200](http://localhost:4200), POS at [http://pos.localhost:4300](http://pos.localhost:4300), and commerce admin at [http://localhost:4400](http://localhost:4400). POS has its own sign-in session, cashier-focused design and checkout flow, and uses the existing API. Commerce admin shares Gasoft workspace authentication. Publish a company's store there to make its customer storefront available at `http://localhost:4400/shop/<store-slug>`; orders are fulfilled from this admin app into Gasoft invoices and inventory. The API health check is at [http://localhost:5035/health](http://localhost:5035/health).
+
+For production, set `COMMERCE_URL` to the public HTTPS origin of the commerce app. Each store uses the path `/shop/<store-slug>`; the API uses `App:CommerceUrl` (set by Compose from `COMMERCE_URL`) to return customers to order status after payment callbacks. Configure a publicly reachable HTTPS `SSLCOMMERZ_CALLBACK_BASE_URL` as above.
 
 Stop the containers with `docker compose down`. The PostgreSQL database and uploaded files are stored in persistent volumes. To permanently delete the database and uploads, use `docker compose down --volumes`; this is destructive.
 
@@ -104,7 +107,7 @@ dotnet user-secrets set "Ai:OpenAI:ApiKey" "<your-openai-api-key>" --project src
 
 Optionally set `"Ai:OpenAI:Model"` to override the default `gpt-4o-mini` model. Restart the API after changing user secrets.
 
-For POS online payments, configure SSLCOMMERZ sandbox values as API user secrets. `Payments:SSLCOMMERZ:CallbackBaseUrl` must be a publicly reachable HTTPS API origin; `App:PosUrl` is where customers return after checkout:
+For POS or storefront online payments, configure SSLCOMMERZ sandbox values as API user secrets. `Payments:SSLCOMMERZ:CallbackBaseUrl` must be a publicly reachable HTTPS API origin; `App:PosUrl` and `App:CommerceUrl` are where POS and storefront customers return after checkout:
 
 ```sh
 dotnet user-secrets set "Payments:SSLCOMMERZ:StoreId" "<sandbox-store-id>" --project src/Gasoft.Api
@@ -112,9 +115,10 @@ dotnet user-secrets set "Payments:SSLCOMMERZ:StorePassword" "<sandbox-store-pass
 dotnet user-secrets set "Payments:SSLCOMMERZ:Sandbox" "true" --project src/Gasoft.Api
 dotnet user-secrets set "Payments:SSLCOMMERZ:CallbackBaseUrl" "https://<public-api-host>" --project src/Gasoft.Api
 dotnet user-secrets set "App:PosUrl" "https://<public-pos-host>" --project src/Gasoft.Api
+dotnet user-secrets set "App:CommerceUrl" "https://<public-commerce-host>" --project src/Gasoft.Api
 ```
 
-The credentials stay server-side. The POS redirects to the hosted SSLCOMMERZ checkout and the API verifies the transaction with SSLCOMMERZ before posting the invoice and payment. Production mode should only be enabled with production merchant credentials and a production HTTPS deployment.
+The credentials stay server-side. The POS redirects to the hosted SSLCOMMERZ checkout and the API verifies the transaction before posting its invoice and payment. For storefront orders, verification marks the order paid but does not post accounting or deduct stock; an admin does that by fulfilling the order in the commerce app. Production mode should only be enabled with production merchant credentials and a production HTTPS deployment.
 
 The AI assistant retries transient provider 502/503/504 responses once; persistent errors display the provider HTTP status and safe error code, if supplied.
 
@@ -166,6 +170,16 @@ npm ci
 npm start
 ```
 
+Start the commerce app in another terminal:
+
+```sh
+cd ecommerce-frontend
+npm ci
+npm start
+```
+
+Open [http://localhost:4400](http://localhost:4400) and sign in with an existing Gasoft workspace account. In the store settings, choose a unique URL slug and publish the store. Customers can then browse at `http://localhost:4400/shop/<store-slug>` and check out as guests using enabled payment methods. COD orders await payment confirmation during fulfillment; SSLCOMMERZ orders await verified payment. Fulfillment posts the sale to Gasoft and updates inventory. For online payments, the API needs gateway credentials and a publicly reachable HTTPS callback URL; local gateway testing requires a public tunnel or deployed API.
+
 ## Tests and production build
 
 Run backend tests from the repository root:
@@ -186,6 +200,13 @@ Build the standalone POS project from `pos-frontend/`:
 ```sh
 npm ci
 npm test
+npm run build
+```
+
+Build the commerce app from `ecommerce-frontend/`:
+
+```sh
+npm ci
 npm run build
 ```
 

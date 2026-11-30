@@ -1,0 +1,29 @@
+using Gasoft.Application.Ecommerce;
+
+namespace Gasoft.Application.Abstractions;
+
+public interface ICommerceStoreService
+{
+    Task<CommerceStoreSettingsDto?> GetSettingsAsync(long companyId, CancellationToken cancellationToken);
+    Task<CommerceStoreSettingsDto?> SaveSettingsAsync(
+        long companyId,
+        UpdateCommerceStoreSettingsRequest request,
+        CancellationToken cancellationToken);
+    Task<PublicStoreDto?> GetStorefrontAsync(string storeSlug, CancellationToken cancellationToken);
+    Task<PublicCommerceOrderDto> CreateOrderAsync(
+        string storeSlug,
+        CreateCommerceOrderRequest request,
+        CancellationToken cancellationToken);
+    Task<PublicCommerceOrderDto?> GetPublicOrderAsync(
+        string storeSlug,
+        string orderNumber,
+        CancellationToken cancellationToken);
+    Task<IReadOnlyList<CommerceOrderAdminDto>> GetOrdersAsync(
+        long companyId,
+        CancellationToken cancellationToken);
+    Task<CommerceOrderAdminDto?> FulfillOrderAsync(
+        long companyId,
+        long orderId,
+        FulfillCommerceOrderRequest request,
+        CancellationToken cancellationToken);
+}

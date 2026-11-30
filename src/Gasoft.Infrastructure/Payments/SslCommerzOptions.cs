@@ -9,4 +9,5 @@ public sealed class SslCommerzOptions
     public bool Sandbox { get; set; } = true;
     public string CallbackBaseUrl { get; set; } = "";
     public string PosReturnUrl { get; set; } = "";
+    public string CommerceReturnUrl { get; set; } = "";
 }

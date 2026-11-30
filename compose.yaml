@@ -48,6 +48,7 @@ services:
       App__Name: ${APP_NAME:-Finora}
       App__MainUrl: ${APP_URL:-http://localhost:4200}
       App__PosUrl: ${POS_URL:-http://pos.localhost:4300}
+      App__CommerceUrl: ${COMMERCE_URL:-http://localhost:4400}
       Email__FromName: ${APP_NAME:-Finora}
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Jwt__Issuer: ${JWT_ISSUER:?Set JWT_ISSUER in .env}
@@ -80,6 +81,14 @@ services:
       context: ./pos-frontend
     ports:
       - "127.0.0.1:${POS_WEB_PORT:-4300}:80"
+    depends_on:
+      - api
+
+  ecommerce:
+    build:
+      context: ./ecommerce-frontend
+    ports:
+      - "127.0.0.1:${ECOMMERCE_WEB_PORT:-4400}:80"
     depends_on:
       - api
 

@@ -146,6 +146,60 @@ public sealed class SslCommerzPaymentServiceTests
     }
 
     [Fact]
+    public async Task VerifiedCommercePaymentWaitsForFulfillmentAndReturnsToOrderStatus()
+    {
+        await using var db = CreateContext();
+        await SeedCommercePaymentAsync(db);
+        var billing = CreateBilling();
+        var gateway = new GatewayStub(new SslCommerzValidationResult(
+            "VALID", "SSL-TEST-1", "VALUE-1", "10.00", "BDT", "BDT", "10.00", 0));
+        var service = CreateService(db, billing, gateway, new SslCommerzOptions
+        {
+            CommerceReturnUrl = "https://shop.example.test"
+        });
+
+        var result = await service.HandleCallbackAsync(
+            "success",
+            CallbackForm("SSL-TEST-1", "VALUE-1"),
+            CancellationToken.None);
+
+        var order = await db.CommerceOrders.SingleAsync();
+        Assert.Equal("Completed", result.Status);
+        Assert.Equal(
+            "https://shop.example.test/shop/acme/order/EC-ORDER-1?payment=Completed",
+            result.RedirectUrl);
+        Assert.Equal("AwaitingFulfillment", order.Status);
+        Assert.Equal("Paid", order.PaymentStatus);
+        Assert.Equal(0, billing.CheckoutCount);
+    }
+
+    [Fact]
+    public async Task CommerceCallbackGatewayErrorReturnsCustomerToPendingOrderStatus()
+    {
+        await using var db = CreateContext();
+        await SeedCommercePaymentAsync(db);
+        var gateway = new GatewayStub(new SslCommerzValidationResult(
+            "VALID", "unused", "unused", "10.00", "BDT", "BDT", "10.00", 0))
+        {
+            ValidationFailure = new SslCommerzGatewayException("Gateway temporarily unavailable.")
+        };
+        var service = CreateService(db, CreateBilling(), gateway, new SslCommerzOptions
+        {
+            CommerceReturnUrl = "https://shop.example.test"
+        });
+
+        var result = await service.HandleCallbackAsync(
+            "success",
+            CallbackForm("SSL-TEST-1", "VALUE-1"),
+            CancellationToken.None);
+
+        Assert.Equal("Initiated", result.Status);
+        Assert.Equal(
+            "https://shop.example.test/shop/acme/order/EC-ORDER-1?payment=Initiated",
+            result.RedirectUrl);
+    }
+
+    [Fact]
     public async Task StartUsesServerQuoteAndConfiguredCardSettlementAccount()
     {
         await using var db = CreateContext();
@@ -211,6 +265,51 @@ public sealed class SslCommerzPaymentServiceTests
             TenantId = 12,
             CompanyId = 56,
             UserId = 34,
+            TransactionId = "SSL-TEST-1",
+            Status = "Initiated",
+            CurrencyCode = "BDT",
+            Amount = 10,
+            CheckoutRequestJson = JsonSerializer.Serialize(CreateCheckoutRequest()),
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedCommercePaymentAsync(AppDbContext db)
+    {
+        db.CommerceOrders.Add(new CommerceOrder
+        {
+            Id = 88,
+            TenantId = 12,
+            CompanyId = 56,
+            PartyId = 1,
+            StoreSlug = "acme",
+            OrderNumber = "EC-ORDER-1",
+            Status = "AwaitingPayment",
+            PaymentMethod = "SslCommerz",
+            PaymentStatus = "Initiated",
+            CustomerName = "Test Customer",
+            CustomerEmail = "customer@example.test",
+            CustomerPhone = "01712345678",
+            AddressLine1 = "1 Main Street",
+            City = "Dhaka",
+            CountryCode = "BD",
+            CurrencyCode = "BDT",
+            Subtotal = 10,
+            TaxTotal = 0,
+            GrandTotal = 10,
+            LinesJson = "[]",
+            CheckoutRequestJson = "{}",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        db.PosGatewayPayments.Add(new PosGatewayPayment
+        {
+            TenantId = 12,
+            CompanyId = 56,
+            EcommerceOrderId = 88,
+            UserId = 0,
             TransactionId = "SSL-TEST-1",
             Status = "Initiated",
             CurrencyCode = "BDT",
@@ -311,6 +410,7 @@ public sealed class SslCommerzPaymentServiceTests
     private sealed class GatewayStub(SslCommerzValidationResult validation) : ISslCommerzGatewayClient
     {
         public string GatewayUrl { get; set; } = "";
+        public Exception? ValidationFailure { get; set; }
         public SslCommerzInitiationRequest? Initiation { get; private set; }
         public int ValidationCount { get; private set; }
 
@@ -327,6 +427,8 @@ public sealed class SslCommerzPaymentServiceTests
             CancellationToken cancellationToken)
         {
             ValidationCount++;
+            if (ValidationFailure is not null)
+                throw ValidationFailure;
             return Task.FromResult(validation);
         }
     }
