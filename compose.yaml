@@ -55,6 +55,10 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
       Ai__OpenAI__ApiKey: ${OPENAI_API_KEY:-}
       Ai__OpenAI__Model: ${OPENAI_MODEL:-gpt-4o-mini}
+      Payments__SSLCOMMERZ__StoreId: ${SSLCOMMERZ_STORE_ID:-}
+      Payments__SSLCOMMERZ__StorePassword: ${SSLCOMMERZ_STORE_PASSWORD:-}
+      Payments__SSLCOMMERZ__Sandbox: ${SSLCOMMERZ_SANDBOX:-true}
+      Payments__SSLCOMMERZ__CallbackBaseUrl: ${SSLCOMMERZ_CALLBACK_BASE_URL:-}
     ports:
       - "127.0.0.1:${API_PORT:-5035}:8080"
     volumes:

@@ -306,6 +306,30 @@ public sealed record PosSaleDto(
     long PointsEarned,
     long PointsBalance);
 
+public sealed record SslCommerzCustomerDetails(
+    string Email,
+    string Phone,
+    string AddressLine1,
+    string City,
+    string PostalCode,
+    string Country);
+
+public sealed record StartSslCommerzPaymentRequest(
+    CheckoutPosSaleRequest? Sale,
+    SslCommerzCustomerDetails? Customer);
+
+public sealed record StartSslCommerzPaymentDto(
+    string TransactionId,
+    string GatewayUrl);
+
+public sealed record SslCommerzPaymentStatusDto(
+    string Status,
+    PosSaleDto? Sale);
+
+public sealed record SslCommerzCallbackResult(
+    string TransactionId,
+    string Status);
+
 public sealed record PaymentDto(
     long Id,
     long CompanyId,

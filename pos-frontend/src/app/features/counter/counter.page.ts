@@ -19,6 +19,7 @@ import {
   PosSetupOptions,
   PosSettings,
   PosTender,
+  StartSslCommerzPaymentInput,
 } from '../../core/pos-api.service';
 import { posBranding } from '../../core/pos-branding';
 
@@ -34,6 +35,18 @@ interface SetupField {
   label: string;
   options: PosChoice[];
   optional?: boolean;
+}
+
+type PaymentMethod = PosTender['method'] | 'SSLCOMMERZ';
+
+interface PendingPaymentOrder {
+  transactionId: string;
+  companyId: number;
+  cart: CartLine[];
+  discountType: 'None' | 'Percentage' | 'Fixed';
+  discountValue: number;
+  pointsToRedeem: number;
+  selectedCustomerId: number;
 }
 
 const EMPTY_SETTINGS: PosSettings = {
@@ -55,12 +68,13 @@ const EMPTY_SETTINGS: PosSettings = {
   loyaltyExpenseAccountId: null,
 };
 
-const PAYMENT_METHODS: PosTender['method'][] = [
+const PAYMENT_METHODS: PaymentMethod[] = [
   'Cash',
   'Card',
   'Bank transfer',
   'Mobile wallet',
   'Other',
+  'SSLCOMMERZ',
 ];
 
 @Component({
@@ -118,8 +132,14 @@ export class CounterPage implements OnInit {
   pointsToRedeem = 0;
   quote: PosQuote | null = null;
   quoteLoading = false;
-  paymentMethod: PosTender['method'] = 'Cash';
+  paymentMethod: PaymentMethod = 'Cash';
   paymentAmount = 0;
+  payerEmail = '';
+  payerPhone = '';
+  payerAddressLine1 = '';
+  payerCity = '';
+  payerPostalCode = '';
+  payerCountry = '';
   lastSale: PosSaleResult | null = null;
 
   ngOnInit(): void {
@@ -137,6 +157,7 @@ export class CounterPage implements OnInit {
     this.loadStock(companyId);
     this.loadSetupOptions(companyId);
     this.loadCustomers();
+    this.resumeSslCommerzPayment(companyId);
   }
 
   retryLoad(): void {
@@ -497,6 +518,12 @@ export class CounterPage implements OnInit {
         this.quote = quote;
         this.paymentAmount = Number(quote.amountDue);
         this.paymentMethod = 'Cash';
+        this.payerEmail = this.selectedCustomer?.email ?? '';
+        this.payerPhone = this.selectedCustomer?.phone ?? '';
+        this.payerAddressLine1 = '';
+        this.payerCity = '';
+        this.payerPostalCode = '';
+        this.payerCountry = '';
         this.paymentOpen = true;
         this.quoteLoading = false;
         this.changeDetectorRef.markForCheck();
@@ -518,14 +545,17 @@ export class CounterPage implements OnInit {
       return;
     }
     const reference = `${localDate().replace(/-/g, '')}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const method: PosTender['method'] = this.paymentMethod === 'SSLCOMMERZ'
+      ? 'Card'
+      : this.paymentMethod;
     const payload: PosSaleInput = {
       ...this.quotePayload(),
       invoiceNumber: `POS-${reference}`,
       paymentNumber: `POS-PAY-${reference}`,
       tenders: due > 0 ? [{
-        method: this.paymentMethod,
+        method,
         amount: due,
-        settlementAccountId: this.accountForMethod(this.paymentMethod),
+        settlementAccountId: this.accountForMethod(method),
       }] : [],
       warehouseId: this.settings.warehouseId!,
       journalId: this.settings.journalId!,
@@ -540,30 +570,51 @@ export class CounterPage implements OnInit {
       loyaltyLiabilityAccountId: this.settings.loyaltyLiabilityAccountId!,
       loyaltyExpenseAccountId: this.settings.loyaltyExpenseAccountId!,
     };
+    if (this.paymentMethod === 'SSLCOMMERZ') {
+      if (due < 10 || due > 500000) {
+        this.error = 'SSLCOMMERZ supports payment amounts from BDT 10.00 to BDT 500,000.00.';
+        return;
+      }
+      const request: StartSslCommerzPaymentInput = {
+        sale: payload,
+        customer: {
+          email: this.payerEmail.trim(),
+          phone: this.payerPhone.trim(),
+          addressLine1: this.payerAddressLine1.trim(),
+          city: this.payerCity.trim(),
+          postalCode: this.payerPostalCode.trim(),
+          country: this.payerCountry.trim(),
+        },
+      };
+      this.saving = true;
+      this.error = '';
+      this.api.startSslCommerzPayment(companyId, request).subscribe({
+        next: result => {
+          try {
+            this.savePendingOrder(result.transactionId, companyId);
+          } catch (error) {
+            if (!(error instanceof DOMException)) throw error;
+            this.saving = false;
+            this.error = 'Could not preserve the basket before opening the secure payment page. Please retry.';
+            this.changeDetectorRef.markForCheck();
+            return;
+          }
+          window.location.assign(result.gatewayUrl);
+        },
+        error: error => {
+          this.saving = false;
+          this.error = message(error, 'Could not start the SSLCOMMERZ payment.');
+          this.changeDetectorRef.markForCheck();
+        },
+      });
+      return;
+    }
+
     this.saving = true;
     this.error = '';
     this.api.checkout(companyId, payload).subscribe({
       next: result => {
-        this.lastSale = result;
-        this.cart = [];
-        this.discountType = 'None';
-        this.discountValue = 0;
-        this.pointsToRedeem = 0;
-        this.quote = null;
-        this.paymentOpen = false;
-        this.receiptOpen = true;
-        this.saving = false;
-        this.changeDetectorRef.markForCheck();
-        this.api.getBalances(companyId).subscribe({
-          next: balances => {
-            this.balances = balances;
-            this.changeDetectorRef.markForCheck();
-          },
-          error: error => {
-            this.error = `Sale completed, but stock could not be refreshed: ${message(error, 'refresh failed')}`;
-            this.changeDetectorRef.markForCheck();
-          },
-        });
+        this.finishSale(result, companyId);
       },
       error: error => {
         this.saving = false;
@@ -620,7 +671,112 @@ export class CounterPage implements OnInit {
   private applyCustomers(customers: PosCustomer[], walkInCustomer: PosCustomer): void {
     this.walkInCustomer = walkInCustomer;
     this.customers = customers.filter(customer => customer.id !== walkInCustomer.id);
-    this.selectedCustomerId = walkInCustomer.id;
+    const validCustomerIds = new Set([walkInCustomer.id, ...this.customers.map(customer => customer.id)]);
+    if (this.selectedCustomerId === null || !validCustomerIds.has(this.selectedCustomerId))
+      this.selectedCustomerId = walkInCustomer.id;
+  }
+
+  private savePendingOrder(transactionId: string, companyId: number): void {
+    const pending: PendingPaymentOrder = {
+      transactionId,
+      companyId,
+      cart: this.cart,
+      discountType: this.discountType,
+      discountValue: this.discountValue,
+      pointsToRedeem: this.pointsToRedeem,
+      selectedCustomerId: this.selectedCustomerId!,
+    };
+    sessionStorage.setItem('gasoft.pos.pending-sslcommerz', JSON.stringify(pending));
+  }
+
+  private resumeSslCommerzPayment(companyId: number): void {
+    const params = new URLSearchParams(window.location.search);
+    const transactionId = params.get('sslcommerz_transaction');
+    if (!transactionId) return;
+
+    this.saving = true;
+    this.api.getSslCommerzPaymentStatus(companyId, transactionId).subscribe({
+      next: result => {
+        if (result.status === 'Completed' && result.sale) {
+          this.removePaymentReturnQuery();
+          sessionStorage.removeItem('gasoft.pos.pending-sslcommerz');
+          this.finishSale(result.sale, companyId);
+        } else if (result.status === 'Failed' || result.status === 'Cancelled') {
+          this.removePaymentReturnQuery();
+          this.restorePendingOrder(transactionId, companyId);
+          sessionStorage.removeItem('gasoft.pos.pending-sslcommerz');
+          this.saving = false;
+          this.error = result.status === 'Cancelled'
+            ? 'The online payment was cancelled. Your order is back in the basket.'
+            : 'The online payment was not completed. Your order is back in the basket.';
+          this.changeDetectorRef.markForCheck();
+        } else if (result.status === 'RequiresReview') {
+          this.removePaymentReturnQuery();
+          sessionStorage.removeItem('gasoft.pos.pending-sslcommerz');
+          this.saving = false;
+          this.error = 'Payment was confirmed, but the sale needs administrator review. Do not retry the payment.';
+          this.changeDetectorRef.markForCheck();
+        } else {
+          this.saving = false;
+          this.error = 'The online payment is still unconfirmed. Do not retry it yet; check the transaction with an administrator.';
+          this.changeDetectorRef.markForCheck();
+        }
+      },
+      error: error => {
+        this.saving = false;
+        this.error = message(error, 'Could not confirm the SSLCOMMERZ payment status.');
+        this.changeDetectorRef.markForCheck();
+      },
+    });
+  }
+
+  private restorePendingOrder(transactionId: string, companyId: number): void {
+    const stored = sessionStorage.getItem('gasoft.pos.pending-sslcommerz');
+    if (!stored) return;
+    try {
+      const value: unknown = JSON.parse(stored);
+      if (!isPendingPaymentOrder(value) ||
+          value.transactionId !== transactionId ||
+          value.companyId !== companyId)
+        return;
+      this.cart = value.cart;
+      this.discountType = value.discountType;
+      this.discountValue = value.discountValue;
+      this.pointsToRedeem = value.pointsToRedeem;
+      this.selectedCustomerId = value.selectedCustomerId;
+    } catch (error) {
+      if (error instanceof SyntaxError)
+        this.error = 'The saved order could not be restored after the online payment.';
+      else
+        throw error;
+    }
+  }
+
+  private removePaymentReturnQuery(): void {
+    window.history.replaceState({}, '', window.location.pathname);
+  }
+
+  private finishSale(result: PosSaleResult, companyId: number): void {
+    this.lastSale = result;
+    this.cart = [];
+    this.discountType = 'None';
+    this.discountValue = 0;
+    this.pointsToRedeem = 0;
+    this.quote = null;
+    this.paymentOpen = false;
+    this.receiptOpen = true;
+    this.saving = false;
+    this.changeDetectorRef.markForCheck();
+    this.api.getBalances(companyId).subscribe({
+      next: balances => {
+        this.balances = balances;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: error => {
+        this.error = `Sale completed, but stock could not be refreshed: ${message(error, 'refresh failed')}`;
+        this.changeDetectorRef.markForCheck();
+      },
+    });
   }
 
   private quotePayload(): PosQuoteInput {
@@ -673,4 +829,35 @@ function message(error: unknown, fallback: string): string {
   }
   if (error instanceof Error && error.message.trim()) return error.message;
   return fallback;
+}
+
+function isPendingPaymentOrder(value: unknown): value is PendingPaymentOrder {
+  if (!isRecord(value) || !Array.isArray(value['cart'])) return false;
+  return typeof value['transactionId'] === 'string' &&
+    typeof value['companyId'] === 'number' && Number.isSafeInteger(value['companyId']) &&
+    value['companyId'] > 0 &&
+    value['cart'].every(isStoredCartLine) &&
+    (value['discountType'] === 'None' || value['discountType'] === 'Percentage' || value['discountType'] === 'Fixed') &&
+    typeof value['discountValue'] === 'number' && Number.isFinite(value['discountValue']) &&
+    typeof value['pointsToRedeem'] === 'number' && Number.isSafeInteger(value['pointsToRedeem']) &&
+    typeof value['selectedCustomerId'] === 'number' && Number.isSafeInteger(value['selectedCustomerId']) &&
+    value['selectedCustomerId'] > 0;
+}
+
+function isStoredCartLine(value: unknown): value is CartLine {
+  if (!isRecord(value) || !isRecord(value['item'])) return false;
+  const item = value['item'];
+  return typeof value['quantity'] === 'number' && Number.isSafeInteger(value['quantity']) &&
+    value['quantity'] > 0 &&
+    Number.isSafeInteger(item['id']) &&
+    typeof item['sku'] === 'string' &&
+    typeof item['name'] === 'string' &&
+    typeof item['baseUnitCode'] === 'string' &&
+    (item['unitSellingPrice'] === null ||
+      typeof item['unitSellingPrice'] === 'number' && Number.isFinite(item['unitSellingPrice'])) &&
+    (item['sellingPriceCurrencyCode'] === null || typeof item['sellingPriceCurrencyCode'] === 'string');
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }

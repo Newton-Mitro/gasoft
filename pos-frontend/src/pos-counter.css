@@ -168,6 +168,11 @@ kbd { padding: 3px 5px; border: 1px solid #e5e4dc; border-radius: 4px; backgroun
 .method-grid button { display: grid; min-height: 58px; justify-items: center; gap: 3px; padding: 6px; border: 1px solid #e6e5dc; border-radius: 7px; background: #fffefa; color: #727d73; font-size: 8px; }
 .method-grid button > span { color: #60815d; font-size: 16px; }
 .method-grid button.method-selected { border-color: #4b7858; background: #eef3e7; color: #31563e; box-shadow: 0 0 0 1px #4b7858; }
+.gateway-customer-details { display: grid; gap: 9px; margin: 0 0 15px; padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-muted); }
+.gateway-customer-details > div { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.gateway-customer-details label { display: grid; gap: 5px; color: var(--muted); font-size: 9px; font-weight: 700; }
+.gateway-customer-details input { width: 100%; min-height: 36px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); color: var(--ink-strong); font: inherit; }
+.gateway-customer-details p { margin: 0; color: var(--subtle); font-size: 8px; line-height: 1.5; }
 .amount-field { display: grid; gap: 7px; color: #69756c; font-size: 9px; font-weight: 700; }
 .amount-field > span { display: flex; height: 43px; align-items: center; gap: 9px; padding: 0 11px; border: 1px solid #e2e3d9; border-radius: 6px; }
 .amount-field small { color: #8f988f; font-size: 8px; }

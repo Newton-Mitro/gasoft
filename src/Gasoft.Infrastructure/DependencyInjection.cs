@@ -1,6 +1,7 @@
 using Gasoft.Application.Abstractions;
 using Gasoft.Infrastructure.Assistant;
 using Gasoft.Infrastructure.Authentication;
+using Gasoft.Infrastructure.Payments;
 using Gasoft.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -20,6 +21,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Configure ConnectionStrings:Default.");
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
         services.AddDataProtection().SetApplicationName("Gasoft");
+        services.AddHostedService<CompanySetupSeederWorker>();
         services.AddHostedService<NotificationEmailOutboxWorker>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentTenant, CurrentTenant>();
@@ -31,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<IAccountingService, AccountingService>();
         services.AddScoped<IJournalEntryService, JournalEntryService>();
         services.AddScoped<IBillingService, BillingService>();
+        services.AddScoped<ISslCommerzPaymentService, SslCommerzPaymentService>();
         services.AddScoped<IPosSettingsService, PosSettingsService>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IStockMovementService, StockMovementService>();
@@ -49,6 +52,16 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(OpenAiAssistantOptions.SectionName));
         services.AddHttpClient<IAiAssistantService, OpenAiAssistantService>(client =>
             client.Timeout = TimeSpan.FromSeconds(30));
+        services.AddOptions<SslCommerzOptions>()
+            .Bind(configuration.GetSection(SslCommerzOptions.SectionName))
+            .Configure(options =>
+                options.PosReturnUrl = configuration["Payments:SSLCOMMERZ:PosReturnUrl"]
+                    ?? configuration["App:PosUrl"]
+                    ?? "http://pos.localhost:4300");
+        services.AddHttpClient<ISslCommerzGatewayClient, SslCommerzGatewayClient>(client =>
+            client.Timeout = TimeSpan.FromSeconds(30))
+            // The validation API requires store credentials in its query string.
+            .RemoveAllLoggers();
         services.AddScoped<IConsolidationService, ConsolidationService>();
         services.AddScoped<IBankReconciliationService, BankReconciliationService>();
         services.AddScoped<IExpenseReportService, ExpenseReportService>();

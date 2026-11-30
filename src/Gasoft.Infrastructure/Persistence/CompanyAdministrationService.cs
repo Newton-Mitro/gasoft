@@ -102,7 +102,7 @@ public sealed class CompanyAdministrationService(
         {
             await db.SaveChangesAsync(cancellationToken);
             await CompanySetupSeeder.SeedLedgerDefaultsAsync(
-                db, tenantId.Value, company, cancellationToken);
+                db, tenantId.Value, company.Id, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (IsCompanyCodeConflict(exception))

@@ -2,6 +2,9 @@ using Gasoft.Application.Abstractions;
 using Gasoft.Application.Billing;
 using Gasoft.Application.Inventory;
 using Gasoft.Application.Pos;
+using Gasoft.Infrastructure.Payments;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 
 namespace Gasoft.Api.Endpoints;
 
@@ -9,6 +12,52 @@ public static class BillingEndpoints
 {
     public static IEndpointRouteBuilder MapBillingEndpoints(this IEndpointRouteBuilder app)
     {
+        var sslCommerzCallbacks = app.MapGroup("/api/v1/payments/sslcommerz");
+        foreach (var callbackKind in new[] { "success", "fail", "cancel", "ipn" })
+        {
+            sslCommerzCallbacks.MapPost($"/{callbackKind}", async (
+                HttpRequest request,
+                ISslCommerzPaymentService service,
+                IOptions<SslCommerzOptions> options,
+                CancellationToken cancellationToken) =>
+            {
+                if (!request.HasFormContentType)
+                    return Results.BadRequest(new { error = "SSLCOMMERZ callbacks must use form data." });
+                var form = await request.ReadFormAsync(cancellationToken);
+                try
+                {
+                    var result = await service.HandleCallbackAsync(
+                        callbackKind,
+                        form.ToDictionary(pair => pair.Key, pair => (string?)pair.Value.ToString()),
+                        cancellationToken);
+                    if (callbackKind == "ipn")
+                        return Results.Ok(new { status = result.Status });
+
+                    return RedirectToPos(options.Value.PosReturnUrl, result.Status, result.TransactionId)
+                        ?? Results.Problem("The POS return URL is not configured.", statusCode: 503);
+                }
+                catch (SslCommerzPaymentValidationException exception)
+                {
+                    return Results.ValidationProblem(exception.Errors.ToDictionary());
+                }
+                catch (SslCommerzGatewayUnavailableException exception)
+                {
+                    return Results.Problem(exception.Message, statusCode: 503);
+                }
+                catch (SslCommerzGatewayException exception)
+                {
+                    if (callbackKind != "ipn")
+                    {
+                        var transactionId = form["tran_id"].ToString();
+                        var redirect = RedirectToPos(options.Value.PosReturnUrl, "Initiated", transactionId);
+                        if (redirect is not null)
+                            return redirect;
+                    }
+                    return Results.Problem(exception.Message, statusCode: 502);
+                }
+            }).AllowAnonymous();
+        }
+
         var companies = app.MapGroup("/api/v1/companies/{companyId:long}")
             .RequireAuthorization()
             .AddEndpointFilterFactory(RequestShapeValidationEndpointFilter.Create);
@@ -62,6 +111,43 @@ public static class BillingEndpoints
             }
             catch (InventoryConflictException exception) { return Results.Conflict(new { error = exception.Message }); }
             catch (KeyNotFoundException exception) { return Results.NotFound(new { error = exception.Message }); }
+        });
+
+        companies.MapPost("/pos/sslcommerz", async (
+            long companyId,
+            StartSslCommerzPaymentRequest request,
+            ISslCommerzPaymentService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                return Results.Ok(await service.StartAsync(companyId, request, cancellationToken));
+            }
+            catch (SslCommerzPaymentValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors.ToDictionary());
+            }
+            catch (SslCommerzGatewayUnavailableException exception)
+            {
+                return Results.Problem(exception.Message, statusCode: 503);
+            }
+            catch (SslCommerzGatewayException exception)
+            {
+                return Results.Problem(exception.Message, statusCode: 502);
+            }
+            catch (BillingValidationException exception) { return ValidationProblem(exception); }
+            catch (BillingConflictException exception) { return Results.Conflict(new { error = exception.Message }); }
+            catch (KeyNotFoundException exception) { return Results.NotFound(new { error = exception.Message }); }
+        });
+
+        companies.MapGet("/pos/sslcommerz/{transactionId}", async (
+            long companyId,
+            string transactionId,
+            ISslCommerzPaymentService service,
+            CancellationToken cancellationToken) =>
+        {
+            var status = await service.GetStatusAsync(companyId, transactionId, cancellationToken);
+            return status is null ? Results.NotFound() : Results.Ok(status);
         });
 
         companies.MapPost("/pos/quote", async (
@@ -548,4 +634,17 @@ public static class BillingEndpoints
 
     private static IResult ValidationProblem(BillingValidationException exception) =>
         Results.ValidationProblem(exception.Errors.ToDictionary(error => error.Key, error => error.Value));
+
+    private static IResult? RedirectToPos(string baseUrl, string status, string transactionId)
+    {
+        if (string.IsNullOrWhiteSpace(transactionId) ||
+            !Uri.TryCreate(baseUrl, UriKind.Absolute, out var posUrl) ||
+            posUrl.Scheme != Uri.UriSchemeHttp && posUrl.Scheme != Uri.UriSchemeHttps)
+            return null;
+        var returnUrl = new UriBuilder(posUrl)
+        {
+            Query = $"sslcommerz_status={Uri.EscapeDataString(status)}&sslcommerz_transaction={Uri.EscapeDataString(transactionId)}"
+        };
+        return Results.Redirect(returnUrl.Uri.ToString());
+    }
 }

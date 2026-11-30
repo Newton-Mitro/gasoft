@@ -52,6 +52,8 @@ Run `openssl rand -hex 32` a second time for a separate value, then put the gene
 
 To enable the AI assistant in the Docker setup, add your OpenAI API key to `.env` as `OPENAI_API_KEY`. The key is passed only to the API container; without it, the assistant remains unavailable. `OPENAI_MODEL` is optional and defaults to `gpt-4o-mini`. After changing these values, apply them with `docker compose up -d api`.
 
+To enable POS online payments, add your SSLCOMMERZ sandbox `store_id` and `store_passwd` to `.env` as `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD`. Keep `SSLCOMMERZ_SANDBOX=true` while testing and set `SSLCOMMERZ_CALLBACK_BASE_URL` to the public HTTPS origin of the API. SSLCOMMERZ must be able to reach the success, failure, cancellation, and IPN callback routes; a localhost URL is not reachable by the gateway. The POS returns to the origin configured by `POS_URL`. After changing gateway configuration, restart the API with `docker compose up -d api`.
+
 Start the app from the repository root:
 
 ```sh
@@ -102,7 +104,19 @@ dotnet user-secrets set "Ai:OpenAI:ApiKey" "<your-openai-api-key>" --project src
 
 Optionally set `"Ai:OpenAI:Model"` to override the default `gpt-4o-mini` model. Restart the API after changing user secrets.
 
-Transient provider 502/503/504 responses are retried once; persistent errors display the provider HTTP status and safe error code, if supplied.
+For POS online payments, configure SSLCOMMERZ sandbox values as API user secrets. `Payments:SSLCOMMERZ:CallbackBaseUrl` must be a publicly reachable HTTPS API origin; `App:PosUrl` is where customers return after checkout:
+
+```sh
+dotnet user-secrets set "Payments:SSLCOMMERZ:StoreId" "<sandbox-store-id>" --project src/Gasoft.Api
+dotnet user-secrets set "Payments:SSLCOMMERZ:StorePassword" "<sandbox-store-password>" --project src/Gasoft.Api
+dotnet user-secrets set "Payments:SSLCOMMERZ:Sandbox" "true" --project src/Gasoft.Api
+dotnet user-secrets set "Payments:SSLCOMMERZ:CallbackBaseUrl" "https://<public-api-host>" --project src/Gasoft.Api
+dotnet user-secrets set "App:PosUrl" "https://<public-pos-host>" --project src/Gasoft.Api
+```
+
+The credentials stay server-side. The POS redirects to the hosted SSLCOMMERZ checkout and the API verifies the transaction with SSLCOMMERZ before posting the invoice and payment. Production mode should only be enabled with production merchant credentials and a production HTTPS deployment.
+
+The AI assistant retries transient provider 502/503/504 responses once; persistent errors display the provider HTTP status and safe error code, if supplied.
 
 ### 3. Initialize the database
 
@@ -116,7 +130,9 @@ dotnet ef database update \
   --startup-project src/Gasoft.Api
 ```
 
-The single `InitialCreate` migration creates the schema and seeds reference data. It is intended for a **new, empty database**; it does not upgrade databases created with the previous migration chain. Do not run it against an existing database with data you need.
+The `InitialCreate` migration establishes the baseline schema and reference data for a **new, empty database**. Apply all subsequent migrations with `dotnet ef database update`; the baseline does not upgrade databases created with the previous migration chain.
+
+On API startup, missing default ledger accounts and journals are seeded for existing companies as well as newly created ones. Existing account codes and custom accounts are preserved.
 
 ### 4. Start the API
 

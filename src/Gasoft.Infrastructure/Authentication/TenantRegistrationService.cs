@@ -127,7 +127,7 @@ public sealed class TenantRegistrationService(
             });
             await dbContext.SaveChangesAsync(cancellationToken);
             await CompanySetupSeeder.SeedLedgerDefaultsAsync(
-                dbContext, tenant.Id, company, cancellationToken);
+                dbContext, tenant.Id, company.Id, cancellationToken);
             dbContext.AuditLogs.AddRange(
                 new AuditLog
                 {

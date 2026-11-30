@@ -18,6 +18,11 @@ public static class CompanySetupSeeder
     [
         ("1000", "Cash and cash equivalents", "Asset", null),
         ("1010", "Petty cash", "Asset", null),
+        ("1020", "Operating bank account", "Asset", null),
+        ("1030", "Card settlement clearing", "Asset", null),
+        ("1040", "Bank transfer clearing", "Asset", null),
+        ("1050", "Mobile wallet clearing", "Asset", null),
+        ("1060", "Other payment clearing", "Asset", null),
         ("1100", "Accounts receivable", "Asset", "WorkingCapitalAsset"),
         ("1200", "Inventory", "Asset", "WorkingCapitalAsset"),
         ("1300", "Recoverable tax", "Asset", "WorkingCapitalAsset"),
@@ -31,6 +36,7 @@ public static class CompanySetupSeeder
         ("2200", "Loans payable", "Liability", "Financing"),
         ("2300", "Accrued expenses", "Liability", "WorkingCapitalLiability"),
         ("2400", "Deferred revenue", "Liability", "WorkingCapitalLiability"),
+        ("2500", "Loyalty points liability", "Liability", "WorkingCapitalLiability"),
         ("3000", "Opening balance equity", "Equity", "Financing"),
         ("3100", "Retained earnings", "Equity", "Financing"),
         ("3200", "Owner contributions", "Equity", "Financing"),
@@ -40,6 +46,7 @@ public static class CompanySetupSeeder
         ("5000", "Cost of goods sold", "Expense", "Operating"),
         ("6000", "General expenses", "Expense", "Operating"),
         ("6100", "Inventory adjustments", "Expense", null),
+        ("6150", "Loyalty rewards expense", "Expense", "Operating"),
         ("6200", "Depreciation expense", "Expense", "NonCashAdjustment"),
         ("6300", "Interest expense", "Expense", "Operating"),
         ("6400", "Salaries and wages", "Expense", "Operating"),
@@ -54,19 +61,19 @@ public static class CompanySetupSeeder
     public static async Task SeedLedgerDefaultsAsync(
         AppDbContext db,
         long tenantId,
-        Company company,
+        long companyId,
         CancellationToken cancellationToken)
     {
         var existingGroups = await db.AccountGroups
             .IgnoreQueryFilters()
-            .Where(item => item.TenantId == tenantId && item.CompanyId == company.Id)
+            .Where(item => item.TenantId == tenantId && item.CompanyId == companyId)
             .ToListAsync(cancellationToken);
         var groupsToAdd = AccountGroups
             .Where(seed => existingGroups.All(existing => existing.Code != seed.Code))
             .Select(group => new AccountGroup
             {
                 TenantId = tenantId,
-                CompanyId = company.Id,
+                CompanyId = companyId,
                 Code = group.Code,
                 Name = group.Name,
                 AccountType = group.AccountType,
@@ -77,9 +84,9 @@ public static class CompanySetupSeeder
 
         var existingJournals = await db.Journals
             .IgnoreQueryFilters()
-            .Where(item => item.TenantId == tenantId && item.CompanyId == company.Id)
+            .Where(item => item.TenantId == tenantId && item.CompanyId == companyId)
             .ToListAsync(cancellationToken);
-        var journalsToAdd = GetDefaultJournals(tenantId, company.Id)
+        var journalsToAdd = GetDefaultJournals(tenantId, companyId)
             .Where(seed => existingJournals.All(existing => existing.Code != seed.Code))
             .ToArray();
         db.Journals.AddRange(journalsToAdd);
@@ -93,7 +100,7 @@ public static class CompanySetupSeeder
             group => groupsByCode[group.Code]);
         var existingAccountCodes = await db.ChartOfAccounts
             .IgnoreQueryFilters()
-            .Where(item => item.TenantId == tenantId && item.CompanyId == company.Id)
+            .Where(item => item.TenantId == tenantId && item.CompanyId == companyId)
             .Select(item => item.Code)
             .ToListAsync(cancellationToken);
         var accountsToAdd = Accounts
@@ -101,7 +108,7 @@ public static class CompanySetupSeeder
             .Select(account => new ChartOfAccount
             {
                 TenantId = tenantId,
-                CompanyId = company.Id,
+                CompanyId = companyId,
                 AccountGroupId = groupsByType[account.AccountType].Id,
                 Code = account.Code,
                 Name = account.Name,
@@ -112,6 +119,41 @@ public static class CompanySetupSeeder
             .ToArray();
         db.ChartOfAccounts.AddRange(accountsToAdd);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public static async Task<int> SeedExistingCompaniesAsync(
+        AppDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var companies = await db.Companies
+            .IgnoreQueryFilters()
+            .OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.TenantId })
+            .ToArrayAsync(cancellationToken);
+        var seededCompanyCount = 0;
+        foreach (var company in companies)
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            if (db.Database.IsNpgsql())
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM \"Companies\" WHERE \"Id\" = {company.Id} FOR UPDATE",
+                    cancellationToken);
+            }
+
+            if (!await db.Companies.IgnoreQueryFilters()
+                    .AnyAsync(item => item.Id == company.Id, cancellationToken))
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                continue;
+            }
+
+            await SeedLedgerDefaultsAsync(db, company.TenantId, company.Id, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            seededCompanyCount++;
+        }
+
+        return seededCompanyCount;
     }
 
     private static Journal[] GetDefaultJournals(long tenantId, long companyId) =>

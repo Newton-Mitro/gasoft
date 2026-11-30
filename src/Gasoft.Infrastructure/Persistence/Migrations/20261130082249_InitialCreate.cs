@@ -625,6 +625,36 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "PosGatewayPayments",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                    UserId = table.Column<long>(type: "bigint", nullable: false),
+                    TransactionId = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
+                    Amount = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
+                    CheckoutRequestJson = table.Column<string>(type: "text", nullable: false),
+                    SaleResultJson = table.Column<string>(type: "text", nullable: true),
+                    GatewayTransactionId = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    TenantId = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PosGatewayPayments", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_PosGatewayPayments_Companies_TenantId_CompanyId",
+                        columns: x => new { x.TenantId, x.CompanyId },
+                        principalTable: "Companies",
+                        principalColumns: new[] { "TenantId", "Id" },
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "PosSettings",
                 columns: table => new
                 {
@@ -637,10 +667,16 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     RevenueAccountId = table.Column<long>(type: "bigint", nullable: false),
                     ReceivableAccountId = table.Column<long>(type: "bigint", nullable: false),
                     SettlementAccountId = table.Column<long>(type: "bigint", nullable: false),
+                    CardSettlementAccountId = table.Column<long>(type: "bigint", nullable: true),
+                    BankTransferSettlementAccountId = table.Column<long>(type: "bigint", nullable: true),
+                    MobileWalletSettlementAccountId = table.Column<long>(type: "bigint", nullable: true),
+                    OtherSettlementAccountId = table.Column<long>(type: "bigint", nullable: true),
                     TaxCodeId = table.Column<long>(type: "bigint", nullable: true),
                     TaxAccountId = table.Column<long>(type: "bigint", nullable: true),
                     InventoryAccountId = table.Column<long>(type: "bigint", nullable: false),
                     CostOfGoodsSoldAccountId = table.Column<long>(type: "bigint", nullable: false),
+                    LoyaltyLiabilityAccountId = table.Column<long>(type: "bigint", nullable: true),
+                    LoyaltyExpenseAccountId = table.Column<long>(type: "bigint", nullable: true),
                     TenantId = table.Column<long>(type: "bigint", nullable: false)
                 },
                 constraints: table =>
@@ -1691,6 +1727,7 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     JournalEntryId = table.Column<long>(type: "bigint", nullable: true),
                     PaymentNumber = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     Direction = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
+                    PaymentMethod = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
                     PaymentDate = table.Column<DateOnly>(type: "date", nullable: false),
                     CurrencyCode = table.Column<string>(type: "character(3)", fixedLength: true, maxLength: 3, nullable: false),
                     ExchangeRate = table.Column<decimal>(type: "numeric(20,10)", precision: 20, scale: 10, nullable: false),
@@ -2084,6 +2121,45 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         column: x => x.TaxCodeId,
                         principalTable: "TaxCodes",
                         principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "LoyaltyPointTransactions",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                    PartyId = table.Column<long>(type: "bigint", nullable: false),
+                    SalesInvoiceId = table.Column<long>(type: "bigint", nullable: false),
+                    Type = table.Column<string>(type: "character varying(12)", maxLength: 12, nullable: false),
+                    Points = table.Column<long>(type: "bigint", nullable: false),
+                    CurrencyAmount = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
+                    TransactionDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    TenantId = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_LoyaltyPointTransactions", x => x.Id);
+                    table.CheckConstraint("CK_LoyaltyPointTransactions_Values", "\"Points\" > 0 AND \"CurrencyAmount\" > 0 AND \"Type\" IN ('Earn', 'Redeem')");
+                    table.ForeignKey(
+                        name: "FK_LoyaltyPointTransactions_Companies_TenantId_CompanyId",
+                        columns: x => new { x.TenantId, x.CompanyId },
+                        principalTable: "Companies",
+                        principalColumns: new[] { "TenantId", "Id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_LoyaltyPointTransactions_Parties_TenantId_PartyId",
+                        columns: x => new { x.TenantId, x.PartyId },
+                        principalTable: "Parties",
+                        principalColumns: new[] { "TenantId", "Id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_LoyaltyPointTransactions_SalesInvoices_TenantId_CompanyId_S~",
+                        columns: x => new { x.TenantId, x.CompanyId, x.SalesInvoiceId },
+                        principalTable: "SalesInvoices",
+                        principalColumns: new[] { "TenantId", "CompanyId", "Id" },
                         onDelete: ReferentialAction.Restrict);
                 });
 
@@ -3206,6 +3282,22 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_LoyaltyPointTransactions_TenantId_CompanyId_PartyId",
+                table: "LoyaltyPointTransactions",
+                columns: new[] { "TenantId", "CompanyId", "PartyId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LoyaltyPointTransactions_TenantId_CompanyId_SalesInvoiceId_~",
+                table: "LoyaltyPointTransactions",
+                columns: new[] { "TenantId", "CompanyId", "SalesInvoiceId", "Type" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LoyaltyPointTransactions_TenantId_PartyId",
+                table: "LoyaltyPointTransactions",
+                columns: new[] { "TenantId", "PartyId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_NotificationEmailOutbox_Status_NextAttemptAt_LeaseExpiresAt",
                 table: "NotificationEmailOutbox",
                 columns: new[] { "Status", "NextAttemptAt", "LeaseExpiresAt" });
@@ -3277,6 +3369,17 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 name: "IX_Payments_TenantId_PartyId",
                 table: "Payments",
                 columns: new[] { "TenantId", "PartyId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PosGatewayPayments_TenantId_CompanyId_CreatedAt",
+                table: "PosGatewayPayments",
+                columns: new[] { "TenantId", "CompanyId", "CreatedAt" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PosGatewayPayments_TenantId_TransactionId",
+                table: "PosGatewayPayments",
+                columns: new[] { "TenantId", "TransactionId" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_PosSettings_TenantId_CompanyId",
@@ -3628,6 +3731,9 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 name: "InventoryValuationLayers");
 
             migrationBuilder.DropTable(
+                name: "LoyaltyPointTransactions");
+
+            migrationBuilder.DropTable(
                 name: "NotificationEmailOutbox");
 
             migrationBuilder.DropTable(
@@ -3638,6 +3744,9 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "PaymentAllocations");
+
+            migrationBuilder.DropTable(
+                name: "PosGatewayPayments");
 
             migrationBuilder.DropTable(
                 name: "PosSettings");

@@ -33,6 +33,8 @@ export interface PosCustomer {
   partyNo: string;
   displayName: string;
   isCustomer: boolean;
+  email?: string | null;
+  phone?: string | null;
 }
 
 export interface PosChoice {
@@ -118,6 +120,30 @@ export interface PosSaleResult {
   pointsRedemptionAmount: number | string;
   pointsEarned: number;
   pointsBalance: number;
+}
+
+export interface SslCommerzCustomerDetails {
+  email: string;
+  phone: string;
+  addressLine1: string;
+  city: string;
+  postalCode: string;
+  country: string;
+}
+
+export interface StartSslCommerzPaymentInput {
+  sale: PosSaleInput;
+  customer: SslCommerzCustomerDetails;
+}
+
+export interface StartSslCommerzPaymentResult {
+  transactionId: string;
+  gatewayUrl: string;
+}
+
+export interface SslCommerzPaymentStatus {
+  status: string;
+  sale: PosSaleResult | null;
 }
 
 export interface PosTender {
@@ -279,6 +305,25 @@ export class PosApiService {
     return this.http.post<PosSaleResult>(this.companyUrl(companyId, 'pos/checkout'), payload);
   }
 
+  startSslCommerzPayment(
+    companyId: number,
+    payload: StartSslCommerzPaymentInput,
+  ): Observable<StartSslCommerzPaymentResult> {
+    return this.http.post<StartSslCommerzPaymentResult>(
+      this.companyUrl(companyId, 'pos/sslcommerz'),
+      payload,
+    );
+  }
+
+  getSslCommerzPaymentStatus(
+    companyId: number,
+    transactionId: string,
+  ): Observable<SslCommerzPaymentStatus> {
+    return this.http.get<SslCommerzPaymentStatus>(
+      this.companyUrl(companyId, `pos/sslcommerz/${encodeURIComponent(transactionId)}`),
+    );
+  }
+
   private companyRows(companyId: number, endpoint: string, label: string): Observable<Record<string, unknown>[]> {
     return this.http.get<unknown>(this.companyUrl(companyId, endpoint)).pipe(map(value => rows(value, isRecord, label)));
   }
@@ -360,7 +405,9 @@ function isBalance(value: unknown): value is PosBalance {
 function isCustomer(value: unknown): value is PosCustomer {
   return isRecord(value) && Number.isSafeInteger(value['id']) &&
     typeof value['partyNo'] === 'string' && typeof value['displayName'] === 'string' &&
-    typeof value['isCustomer'] === 'boolean';
+    typeof value['isCustomer'] === 'boolean' &&
+    (value['email'] === undefined || value['email'] === null || typeof value['email'] === 'string') &&
+    (value['phone'] === undefined || value['phone'] === null || typeof value['phone'] === 'string');
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

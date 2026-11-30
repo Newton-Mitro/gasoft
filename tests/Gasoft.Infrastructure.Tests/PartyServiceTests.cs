@@ -1,0 +1,88 @@
+using Gasoft.Application.Abstractions;
+using Gasoft.Application.Parties;
+using Gasoft.Domain.Entities;
+using Gasoft.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+
+namespace Gasoft.Infrastructure.Tests;
+
+public sealed class PartyServiceTests
+{
+    [Fact]
+    public async Task CreatePersistsNormalizedPartyAndScopesReadsToTenant()
+    {
+        var options = CreateOptions();
+        await using var db = CreateContext(options, 12);
+        db.Currencies.Add(new Currency { Code = "USD", Name = "US Dollar", DecimalPlaces = 2 });
+        await db.SaveChangesAsync();
+        var service = new PartyService(db, new CurrentTenantStub(12));
+
+        var created = await service.CreateAsync(
+            new CreatePartyRequest(" C-1 ", "  Customer One  ", true, false, " customer@example.com ", " 555 ", " usd "),
+            CancellationToken.None);
+
+        Assert.Equal("C-1", created.PartyNo);
+        Assert.Equal("Customer One", created.DisplayName);
+        Assert.Equal("customer@example.com", created.Email);
+        Assert.Equal("555", created.Phone);
+        Assert.Equal("USD", created.DefaultCurrencyCode);
+        Assert.Equal(created.Id, (await db.Parties.SingleAsync()).Id);
+
+        await using var otherTenantDb = CreateContext(options, 99);
+        var otherTenantService = new PartyService(otherTenantDb, new CurrentTenantStub(99));
+        Assert.Null(await otherTenantService.GetAsync(created.Id, CancellationToken.None));
+        Assert.Empty(await otherTenantService.GetAllAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateAddressValidatesCountryCodeAndPersistsNormalizedDefaultAddress()
+    {
+        await using var db = CreateContext(CreateOptions(), 12);
+        db.Parties.Add(new Party
+        {
+            TenantId = 12,
+            PartyNo = "C-1",
+            DisplayName = "Customer",
+            IsCustomer = true
+        });
+        await db.SaveChangesAsync();
+        var service = new PartyService(db, new CurrentTenantStub(12));
+
+        var invalid = await Assert.ThrowsAsync<PartyValidationException>(() =>
+            service.CreateAddressAsync(
+                1,
+                new CreatePartyAddressRequest("Billing", "1 Main St", null, "Dhaka", null, null, "BGD", true),
+                CancellationToken.None));
+        Assert.Contains("countryCode", invalid.Errors.Keys);
+        Assert.Empty(await db.PartyAddresses.ToListAsync());
+
+        var address = await service.CreateAddressAsync(
+            1,
+            new CreatePartyAddressRequest(" billing ", " 1 Main St ", null, " Dhaka ", null, null, "bd", true),
+            CancellationToken.None);
+
+        Assert.NotNull(address);
+        Assert.Equal("BILLING", address.AddressType);
+        Assert.Equal("1 Main St", address.Line1);
+        Assert.Equal("Dhaka", address.City);
+        Assert.Equal("BD", address.CountryCode);
+        Assert.True(address.IsDefault);
+        Assert.Single(await db.PartyAddresses.ToListAsync());
+    }
+
+    private static DbContextOptions<AppDbContext> CreateOptions() =>
+        new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+            .Options;
+
+    private static AppDbContext CreateContext(DbContextOptions<AppDbContext> options, long tenantId) =>
+        new(options, new CurrentTenantStub(tenantId));
+
+    private sealed class CurrentTenantStub(long? tenantId) : ICurrentTenant
+    {
+        public long? TenantId { get; } = tenantId;
+        public long? UserId => 34;
+    }
+}
