@@ -291,6 +291,17 @@ html[data-theme='dark'] .notice,
 html[data-theme='dark'] .form-error { border-color: var(--error-line); background: var(--error-surface); color: var(--error-text); }
 html[data-theme='dark'] .theme-menu-button:hover,
 html[data-theme='dark'] .icon-button:hover { background: var(--accent-soft); }
+html[data-theme='dark'] .mark,
+html[data-theme='dark'] .signin-story .kicker,
+html[data-theme='dark'] .story-middle h1 em,
+html[data-theme='dark'] .art-spark { color: var(--accent-text) !important; }
+html[data-theme='dark'] .live i { background: var(--accent-text) !important; }
+html[data-theme='dark'] .art-disc {
+  border-color: color-mix(in srgb, var(--accent-text) 28%, transparent) !important;
+  box-shadow:
+    0 0 0 22px color-mix(in srgb, var(--accent-text) 5%, transparent),
+    0 0 0 46px color-mix(in srgb, var(--accent-text) 4%, transparent) !important;
+}
 
 :root[data-accent] .topbar,
 :root[data-accent] .today-mark,
