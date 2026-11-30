@@ -19,5 +19,13 @@ public sealed record AssistantStatus(bool IsAvailable);
 public sealed class AssistantConfigurationException()
     : Exception("AI assistance is not configured.");
 
-public sealed class AssistantProviderException(string message, Exception? innerException = null)
-    : Exception(message, innerException);
+public sealed class AssistantProviderException(
+    string message,
+    Exception? innerException = null,
+    int? providerStatusCode = null,
+    string? providerErrorCode = null)
+    : Exception(message, innerException)
+{
+    public int? ProviderStatusCode { get; } = providerStatusCode;
+    public string? ProviderErrorCode { get; } = providerErrorCode;
+}

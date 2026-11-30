@@ -127,6 +127,71 @@ public static class CompanyAdministrationEndpoints
         .AddEndpointFilterFactory(RequestShapeValidationEndpointFilter.Create)
         .WithName("UpdateCompany");
 
+        app.MapDelete("/api/v1/companies/{companyId:long}", async (
+            long companyId,
+            ICompanyAdministrationService service,
+            IWebHostEnvironment environment,
+            ILogger<CompanyAdministrationService> logger,
+            ICurrentTenant currentTenant,
+            CancellationToken cancellationToken) =>
+        {
+            if (currentTenant.TenantId is not long tenantId)
+                return Results.Unauthorized();
+
+            try
+            {
+                var company = await service.DeleteCompanyAsync(companyId, cancellationToken);
+                if (company is null)
+                    return Results.NotFound(new { error = "Company was not found in this tenant." });
+
+                var fileCleanupFailed = false;
+                try
+                {
+                    ExpenseReceiptStorage.DeleteCompanyReceipts(environment, tenantId, companyId);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    fileCleanupFailed = true;
+                    logger.LogWarning(
+                        exception,
+                        "Could not remove receipt files for deleted company {CompanyId}.",
+                        companyId);
+                }
+
+                try
+                {
+                    ImageUpload.Delete(environment, company.LogoUrl);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    fileCleanupFailed = true;
+                    logger.LogWarning(
+                        exception,
+                        "Could not remove the logo file for deleted company {CompanyId}.",
+                        companyId);
+                }
+
+                if (fileCleanupFailed)
+                {
+                    return Results.Json(
+                        new
+                        {
+                            error = "The company was deleted, but some associated files could not be removed.",
+                            companyDeleted = true
+                        },
+                        statusCode: StatusCodes.Status500InternalServerError);
+                }
+
+                return Results.NoContent();
+            }
+            catch (CompanyConflictException exception)
+            {
+                return Results.Conflict(new { error = exception.Message });
+            }
+        })
+        .RequireAuthorization(policy => policy.RequireRole("Owner"))
+        .WithName("DeleteCompany");
+
         app.MapGet("/api/v1/companies/{companyId:long}/export", async (
             long companyId,
             ICompanyDataExportService service,

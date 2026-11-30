@@ -3,6 +3,14 @@ import { Observable, map } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
 import { Company, CreateCompanyPayload, UpdateCompanyPayload } from './company.model';
 
+export interface TenantBackupRestoreResult {
+  tenantId: number;
+  tenantName: string;
+  workspaceSlug: string;
+  companyId: number;
+  accessToken: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CompanyService {
   constructor(private readonly api: ApiService) {}
@@ -11,8 +19,27 @@ export class CompanyService {
     return this.api.get<unknown>(`/api/v1/companies/${id}`, false).pipe(map(toCompany));
   }
 
+  getAll(): Observable<Company[]> {
+    return this.api.get<unknown>('/api/v1/tenant/companies', false).pipe(map(toCompanies));
+  }
+
   exportData(companyId: number): Observable<Blob> {
     return this.api.getBlob(`/api/v1/companies/${companyId}/export`, false);
+  }
+
+  exportTenantBackup(): Observable<Blob> {
+    return this.api.getBlob('/api/v1/tenant/backup', false);
+  }
+
+  restoreTenantBackup(file: File, workspaceName: string): Observable<TenantBackupRestoreResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('workspaceName', workspaceName);
+    return this.api.post<TenantBackupRestoreResult>(
+      '/api/v1/tenant/backup/restore',
+      formData,
+      false,
+    );
   }
 
   create(payload: CreateCompanyPayload): Observable<Company> {
@@ -21,6 +48,10 @@ export class CompanyService {
 
   update(id: number, payload: UpdateCompanyPayload): Observable<Company> {
     return this.api.put<unknown>(`/api/v1/companies/${id}`, payload, false).pipe(map(toCompany));
+  }
+
+  delete(id: number): Observable<void> {
+    return this.api.delete<void>(`/api/v1/companies/${id}`, false);
   }
 
   uploadLogo(id: number, image: File): Observable<Company> {
@@ -32,6 +63,13 @@ export class CompanyService {
 
 function toCompany(value: unknown): Company {
   if (!isCompany(value)) throw new Error('The company response contains an invalid record.');
+  return value;
+}
+
+function toCompanies(value: unknown): Company[] {
+  if (!Array.isArray(value) || !value.every(isCompany)) {
+    throw new Error('The company list response contains invalid records.');
+  }
   return value;
 }
 

@@ -1,3 +1,4 @@
+using System.Data;
 using System.Net.Mail;
 using System.Text.RegularExpressions;
 using Gasoft.Application.Abstractions;
@@ -173,6 +174,59 @@ public sealed class CompanyAdministrationService(
         company.TaxId = Clean(request.TaxId);
         await db.SaveChangesAsync(cancellationToken);
         return ToDto(company);
+    }
+
+    public async Task<CompanyDto?> DeleteCompanyAsync(
+        long companyId,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId;
+        if (!tenantId.HasValue) return null;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            cancellationToken);
+        var company = await db.Companies.SingleOrDefaultAsync(
+            item => item.Id == companyId,
+            cancellationToken);
+        if (company is null) return null;
+
+        if (await db.Companies.CountAsync(cancellationToken) <= 1)
+            throw new CompanyConflictException("The last company in a workspace cannot be deleted.");
+
+        var deletedCompany = ToDto(company);
+        foreach (var statement in CompanyDataDeletionPlanner.CreateStatements(db.Model))
+        {
+            int affectedRows;
+            do
+            {
+                affectedRows = await db.Database.ExecuteSqlRawAsync(
+                    statement.Sql,
+                    [
+                        new NpgsqlParameter("tenantId", tenantId.Value),
+                        new NpgsqlParameter("companyId", companyId)
+                    ],
+                    cancellationToken);
+            } while (statement.RepeatUntilNoRowsAffected && affectedRows > 0);
+        }
+
+        db.AuditLogs.Add(new AuditLog
+        {
+            TenantId = tenantId.Value,
+            ActorUserId = currentTenant.UserId,
+            Action = "CompanyDeleted",
+            EntityType = nameof(Company),
+            EntityId = companyId.ToString(),
+            DetailsJson = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                company.Code,
+                company.LegalName
+            }),
+            CreatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return deletedCompany;
     }
 
     private static CompanyDto ToDto(Company company) => new(

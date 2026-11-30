@@ -104,6 +104,7 @@ app.MapInventoryEndpoints();
 app.MapReportingEndpoints();
 app.MapAiAssistantEndpoints();
 app.MapCompanyAdministrationEndpoints();
+app.MapTenantDataBackupEndpoints();
 app.MapTenantUserEndpoints();
 app.MapTaxEndpoints();
 app.MapBankReconciliationEndpoints();

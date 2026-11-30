@@ -15,4 +15,5 @@ public interface ICompanyAdministrationService
         long companyId,
         UpdateCompanyRequest request,
         CancellationToken cancellationToken);
+    Task<CompanyDto?> DeleteCompanyAsync(long companyId, CancellationToken cancellationToken);
 }

@@ -118,6 +118,10 @@ export class AuthService {
     this.companyLogoUrl.set(null);
   }
 
+  switchWorkspace(token: string, tenantId: number, companyId: number, workspaceSlug: string): void {
+    this.save(token, tenantId, companyId, workspaceSlug);
+  }
+
   updateCompanyLogoUrl(logoUrl: string | null): void {
     this.companyLogoUrl.set(logoUrl);
   }

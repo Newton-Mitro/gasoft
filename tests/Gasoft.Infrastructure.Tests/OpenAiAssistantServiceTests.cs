@@ -76,9 +76,10 @@ public sealed class OpenAiAssistantServiceTests
     [Fact]
     public async Task ReplyAsync_returns_a_provider_error_without_exposing_provider_response_body()
     {
-        var handler = new QueueHandler("""{"error":"private provider diagnostic"}""")
+        var responseBody = """{"error":{"code":"upstream_unavailable","message":"private provider diagnostic"}}""";
+        var handler = new QueueHandler(responseBody, responseBody)
         {
-            ResponseStatus = HttpStatusCode.InternalServerError
+            ResponseStatuses = [HttpStatusCode.ServiceUnavailable, HttpStatusCode.ServiceUnavailable]
         };
         await using var db = CreateDbContext();
         await SeedCompanyAsync(db, tenantId: 12, companyId: 77);
@@ -91,6 +92,32 @@ public sealed class OpenAiAssistantServiceTests
             CancellationToken.None));
 
         Assert.DoesNotContain("private provider diagnostic", exception.Message, StringComparison.Ordinal);
+        Assert.Equal((int)HttpStatusCode.ServiceUnavailable, exception.ProviderStatusCode);
+        Assert.Equal("upstream_unavailable", exception.ProviderErrorCode);
+        Assert.Equal(2, handler.RequestBodies.Count);
+    }
+
+    [Fact]
+    public async Task ReplyAsync_retries_one_transient_provider_error()
+    {
+        var handler = new QueueHandler(
+            """{"error":{"code":"server_overloaded"}}""",
+            """{"choices":[{"message":{"role":"assistant","content":"Try again succeeded."},"finish_reason":"stop"}]}""")
+        {
+            ResponseStatuses = [HttpStatusCode.ServiceUnavailable, HttpStatusCode.OK]
+        };
+        await using var db = CreateDbContext();
+        await SeedCompanyAsync(db, tenantId: 12, companyId: 77);
+        var service = CreateService(handler, db, new ReportingServiceStub());
+
+        var result = await service.ReplyAsync(
+            12,
+            77,
+            [new AssistantMessage("user", "Summarize cash flow.")],
+            CancellationToken.None);
+
+        Assert.Equal("Try again succeeded.", result.Content);
+        Assert.Equal(2, handler.RequestBodies.Count);
     }
 
     private static OpenAiAssistantService CreateService(
@@ -131,13 +158,18 @@ public sealed class OpenAiAssistantServiceTests
         private readonly Queue<string> _responses = new(responses);
         public List<string> RequestBodies { get; } = [];
         public HttpStatusCode ResponseStatus { get; init; } = HttpStatusCode.OK;
+        public IReadOnlyList<HttpStatusCode> ResponseStatuses { get; init; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             RequestBodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
-            return new HttpResponseMessage(ResponseStatus)
+            var responseIndex = RequestBodies.Count - 1;
+            var statusCode = responseIndex < ResponseStatuses.Count
+                ? ResponseStatuses[responseIndex]
+                : ResponseStatus;
+            return new HttpResponseMessage(statusCode)
             {
                 Content = new StringContent(
                     _responses.Dequeue(),

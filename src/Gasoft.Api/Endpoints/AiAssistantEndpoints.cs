@@ -62,11 +62,16 @@ public static class AiAssistantEndpoints
                     detail: "Ask your administrator to configure the AI provider.",
                     statusCode: StatusCodes.Status503ServiceUnavailable);
             }
-            catch (AssistantProviderException)
+            catch (AssistantProviderException exception)
             {
+                var detail = exception.ProviderStatusCode is { } statusCode
+                    ? $"OpenAI returned HTTP {statusCode}" +
+                        (exception.ProviderErrorCode is { } errorCode ? $" ({errorCode})" : string.Empty) +
+                        ". Please try again shortly."
+                    : "Please try again shortly.";
                 return Results.Problem(
                     title: "AI assistance is temporarily unavailable",
-                    detail: "Please try again shortly.",
+                    detail: detail,
                     statusCode: StatusCodes.Status503ServiceUnavailable);
             }
             catch (KeyNotFoundException)

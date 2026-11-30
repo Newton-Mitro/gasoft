@@ -68,6 +68,26 @@ internal static class ExpenseReceiptStorage
             File.Delete(path);
     }
 
+    public static void DeleteCompanyReceipts(
+        IWebHostEnvironment environment,
+        long tenantId,
+        long companyId)
+    {
+        var root = Path.GetFullPath(Path.Combine(
+            environment.ContentRootPath,
+            "App_Data",
+            "uploads",
+            "expense-receipts"));
+        var companyDirectory = Path.GetFullPath(Path.Combine(
+            root,
+            tenantId.ToString(),
+            companyId.ToString()));
+        if (!companyDirectory.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            throw new InvalidOperationException("The company receipt directory is outside the storage root.");
+        if (Directory.Exists(companyDirectory))
+            Directory.Delete(companyDirectory, recursive: true);
+    }
+
     public static (FileStream? Stream, string? ContentType) OpenRead(
         IWebHostEnvironment environment,
         long tenantId,

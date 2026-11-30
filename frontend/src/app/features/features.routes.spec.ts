@@ -6,6 +6,7 @@ import { FISCAL_YEARS_ROUTES } from './general-ledger/fiscal-years/fiscal-years.
 import { INVENTORY_ROUTES } from './inventory/inventory.routes';
 import { PROFILE_ROUTES } from './profile/profile.routes';
 import { SETTINGS_ROUTES } from './settings/settings.routes';
+import { adminGuard } from '../core/auth.guard';
 
 describe('feature routes', () => {
   it('provides a separate route for first-year starting balances', () => {
@@ -48,6 +49,9 @@ describe('feature routes', () => {
     expect(routedPages.has('pos')).toBe(true);
     expect(routedPages.has('notification-settings')).toBe(true);
     expect(routedPages.has('email-configuration')).toBe(true);
+    expect(routedPages.has('backup-restore')).toBe(true);
+    expect(SETTINGS_ROUTES.find((route) => route.path === 'settings/backup-restore')?.canActivate)
+      .toContain(adminGuard);
     expect(SETTINGS_ROUTES.find((route) => route.path === 'settings/pos')?.redirectTo).toBe('/pos');
   });
 

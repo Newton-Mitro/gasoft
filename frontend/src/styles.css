@@ -3467,6 +3467,11 @@ html[data-theme='dark'] .app-shell .main-content .pos-search kbd {
   box-shadow: var(--surface-shadow);
 }
 
+:root .content-area .pos-layout > .panel,
+:root .content-area .pos-receipt {
+  border-top-color: var(--accent);
+}
+
 :root .content-area .empty-state.panel {
   border-color: var(--border);
   border-radius: 0;
@@ -3484,7 +3489,7 @@ html[data-theme='dark'] .app-shell .main-content .pos-search kbd {
   padding: 4px;
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--surface);
 }
 

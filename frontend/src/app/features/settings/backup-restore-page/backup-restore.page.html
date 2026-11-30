@@ -1,0 +1,108 @@
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ADMINISTRATION</p>
+    <h1>
+      <i class="page-heading-icon fa-solid fa-box-archive" aria-hidden="true"></i>
+      Backup &amp; restore
+    </h1>
+    <p class="page-description">
+      Download a workspace backup or restore one as a separate copy. Only workspace owners and
+      admins can use these tools.
+    </p>
+  </div>
+</div>
+
+<section class="panel data-export" aria-labelledby="tenant-backup-title">
+  <div class="data-export-icon" aria-hidden="true">
+    <i class="fa-solid fa-box-archive"></i>
+  </div>
+  <div class="data-export-copy">
+    <p class="eyebrow">WORKSPACE RECOVERY</p>
+    <h2 id="tenant-backup-title">Back up workspace</h2>
+    <p class="data-export-description">
+      Download a ZIP of this workspace’s tenant-owned records. The backup excludes sign-in
+      credentials, user memberships, notification history, audit history, email settings, and
+      uploaded files.
+    </p>
+    <p class="data-export-security">
+      <i class="fa-solid fa-lock" aria-hidden="true"></i>
+      Keep the backup somewhere secure.
+    </p>
+  </div>
+  <div class="backup-restore-actions">
+    <button
+      class="button primary"
+      type="button"
+      [disabled]="backupExporting"
+      (click)="exportTenantBackup()"
+    >
+      <i
+        class="fa-solid"
+        [class.fa-download]="!backupExporting"
+        [class.fa-spinner]="backupExporting"
+        [class.fa-spin]="backupExporting"
+        aria-hidden="true"
+      ></i>
+      {{ backupExporting ? 'Preparing backup…' : 'Download backup' }}
+    </button>
+  </div>
+</section>
+
+<section class="panel data-export" aria-labelledby="tenant-restore-title">
+  <div class="data-export-icon" aria-hidden="true">
+    <i class="fa-solid fa-rotate-left"></i>
+  </div>
+  <div class="data-export-copy">
+    <p class="eyebrow">RESTORE AS A COPY</p>
+    <h2 id="tenant-restore-title">Restore workspace backup</h2>
+    <p class="data-export-description">
+      Choose a Gasoft workspace backup and a name for the new workspace. The current workspace
+      stays unchanged, and you’ll be switched to the restored copy when it’s ready.
+    </p>
+    @if (selectedBackupFile) {
+      <p class="data-export-security">
+        <i class="fa-solid fa-file-zipper" aria-hidden="true"></i>
+        Selected: {{ selectedBackupFile.name }}
+      </p>
+    }
+    @if (restoreError) {
+      <p class="backup-restore-error" role="alert">{{ restoreError }}</p>
+    }
+  </div>
+  <div class="backup-restore-form">
+    <label>
+      Backup ZIP
+      <input
+        type="file"
+        accept=".zip,application/zip"
+        aria-label="Workspace backup ZIP file"
+        (change)="onBackupFileSelected($event)"
+      />
+    </label>
+    <label>
+      New workspace name
+      <input
+        type="text"
+        name="restoreWorkspaceName"
+        maxlength="200"
+        required
+        [(ngModel)]="restoreWorkspaceName"
+      />
+    </label>
+    <button
+      class="button primary"
+      type="button"
+      [disabled]="restoringBackup || !selectedBackupFile"
+      (click)="restoreTenantBackup()"
+    >
+      <i
+        class="fa-solid"
+        [class.fa-rotate-left]="!restoringBackup"
+        [class.fa-spinner]="restoringBackup"
+        [class.fa-spin]="restoringBackup"
+        aria-hidden="true"
+      ></i>
+      {{ restoringBackup ? 'Restoring…' : 'Restore as copy' }}
+    </button>
+  </div>
+</section>

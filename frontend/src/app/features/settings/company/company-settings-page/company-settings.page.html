@@ -260,5 +260,47 @@
         </button>
       </div>
     </section>
+    @if (canDeleteCompany) {
+      <section class="panel company-danger-zone" aria-labelledby="company-delete-title">
+        <div class="company-danger-symbol" aria-hidden="true">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div class="company-danger-content">
+          <div class="company-danger-heading">
+            <p class="company-danger-eyebrow">DANGER ZONE</p>
+            <span class="company-danger-badge">
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              Permanent action
+            </span>
+          </div>
+          <h2 id="company-delete-title">Delete company</h2>
+          <p class="company-danger-description">
+            Permanently remove this company, its company-specific records, uploaded receipts, and logo.
+          </p>
+          <div class="company-danger-note">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+            <span>
+              Shared workspace records and audit history are retained. The final company in a
+              workspace cannot be deleted.
+            </span>
+          </div>
+        </div>
+        <button
+          class="button danger company-danger-button"
+          type="button"
+          [disabled]="deleting"
+          (click)="deleteCompany()"
+        >
+          <i
+            class="fa-solid"
+            [class.fa-spinner]="deleting"
+            [class.fa-spin]="deleting"
+            [class.fa-trash-can]="!deleting"
+            aria-hidden="true"
+          ></i>
+          <span>{{ deleting ? 'Deleting…' : 'Delete company' }}</span>
+        </button>
+      </section>
+    }
   }
 }

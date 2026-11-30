@@ -14,6 +14,8 @@ public sealed class AppDbContext(
     ICurrentTenant currentTenant)
     : IdentityDbContext<ApplicationUser, IdentityRole<long>, long>(options)
 {
+    private bool _suppressSaveChangesHooks;
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<AppNotification> Notifications => Set<AppNotification>();
     public DbSet<NotificationEmailOutbox> NotificationEmailOutbox => Set<NotificationEmailOutbox>();
@@ -87,6 +89,9 @@ public sealed class AppDbContext(
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        if (_suppressSaveChangesHooks)
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+
         var pendingAudits = CaptureAuditEntries();
         if (pendingAudits.Count == 0)
         {
@@ -129,6 +134,9 @@ public sealed class AppDbContext(
         bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default)
     {
+        if (_suppressSaveChangesHooks)
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
         var pendingAudits = CaptureAuditEntries();
         if (pendingAudits.Count == 0)
         {
@@ -167,6 +175,13 @@ public sealed class AppDbContext(
                 RestoreEntriesAfterAuditSave(pendingAudits);
             throw;
         }
+    }
+
+    internal IDisposable SuppressSaveChangesHooks()
+    {
+        var previousValue = _suppressSaveChangesHooks;
+        _suppressSaveChangesHooks = true;
+        return new SaveChangesHooksScope(this, previousValue);
     }
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -2006,4 +2021,9 @@ public sealed class AppDbContext(
         string? NotificationTitle,
         string? NotificationMessage,
         string? NotificationEventType);
+
+    private sealed class SaveChangesHooksScope(AppDbContext context, bool previousValue) : IDisposable
+    {
+        public void Dispose() => context._suppressSaveChangesHooks = previousValue;
+    }
 }

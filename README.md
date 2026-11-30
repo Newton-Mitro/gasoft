@@ -11,7 +11,7 @@ Gasoft is a multi-tenant accounting and business operations application. It prov
 - **Inventory:** item catalog, warehouses and locations, stock receipts/issues, valuation, inventory counts, and stock balances.
 - **Business operations:** expense reports and reimbursements, fixed assets and depreciation, and bank reconciliation.
 - **Reporting:** financial statements, aging, cash flow, budgets, and consolidated reporting.
-- **Administration:** company settings, tax configuration, notification preferences, email configuration, and audit history.
+- **Administration:** company settings, owner-only company deletion that retains shared workspace records and audit history, tax configuration, notification preferences, email configuration, audit history, and owner/admin workspace backups that can be restored as a separate copy.
 
 ## Technology
 
@@ -49,6 +49,8 @@ openssl rand -hex 32
 ```
 
 Run `openssl rand -hex 32` a second time for a separate value, then put the generated values in `.env` as `POSTGRES_PASSWORD` and `JWT_SIGNING_KEY`. Keep `.env` private; it is excluded from Git.
+
+To enable the AI assistant in the Docker setup, add your OpenAI API key to `.env` as `OPENAI_API_KEY`. The key is passed only to the API container; without it, the assistant remains unavailable. `OPENAI_MODEL` is optional and defaults to `gpt-4o-mini`. After changing these values, apply them with `docker compose up -d api`.
 
 Start the app from the repository root:
 
@@ -92,6 +94,16 @@ dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project 
 
 Replace `<your-local-database-password>` with the password you chose. The signing-key command requires `openssl`; alternatively, set a randomly generated key of at least 32 bytes. Never commit real credentials.
 
+To enable the AI assistant in the native setup, configure the OpenAI API key as a user secret:
+
+```sh
+dotnet user-secrets set "Ai:OpenAI:ApiKey" "<your-openai-api-key>" --project src/Gasoft.Api
+```
+
+Optionally set `"Ai:OpenAI:Model"` to override the default `gpt-4o-mini` model. Restart the API after changing user secrets.
+
+Transient provider 502/503/504 responses are retried once; persistent errors display the provider HTTP status and safe error code, if supplied.
+
 ### 3. Initialize the database
 
 Install the EF Core CLI tool if it is not already installed, then apply the consolidated baseline migration:
@@ -133,6 +145,8 @@ npm start
 Open [http://localhost:4200](http://localhost:4200). The Angular development server proxies `/api` requests to the local API at `http://localhost:5035`.
 
 Create a workspace through the registration page, then sign in and choose a company to use the application.
+
+Workspace owners and admins can download a ZIP backup or restore one as a new workspace from **Administration → Backup & restore**. Restoring creates a separate workspace and does not overwrite the current one. Backups exclude sign-in credentials, user memberships, notification history, email configuration, audit history, and uploaded files such as logos and expense receipts.
 
 ## Tests and production build
 

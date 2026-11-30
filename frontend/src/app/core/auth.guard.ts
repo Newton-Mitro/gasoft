@@ -10,6 +10,13 @@ export const authGuard: CanActivateFn = () => {
   return inject(Router).createUrlTree(['/login']);
 };
 
+export const adminGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isAdministrator()
+    ? true
+    : inject(Router).createUrlTree(['/dashboard']);
+};
+
 function isTokenExpired(token: string): boolean {
   try {
     const payload = token.split('.')[1];

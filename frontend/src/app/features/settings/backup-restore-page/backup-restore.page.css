@@ -1,0 +1,52 @@
+.backup-restore-actions,
+.backup-restore-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.backup-restore-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.backup-restore-form input[type='text'],
+.backup-restore-form input[type='file'] {
+  max-width: 260px;
+  min-height: 40px;
+  padding: 8px 10px;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.backup-restore-form input[type='file'] {
+  max-width: 230px;
+}
+
+.backup-restore-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .backup-restore-actions,
+  .backup-restore-form {
+    justify-content: stretch;
+  }
+
+  .backup-restore-actions .button,
+  .backup-restore-form .button,
+  .backup-restore-form label,
+  .backup-restore-form input {
+    width: 100%;
+    max-width: none;
+  }
+}

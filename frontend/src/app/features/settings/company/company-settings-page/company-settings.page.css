@@ -1,0 +1,170 @@
+.company-danger-zone {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  margin-top: 18px;
+  padding: 22px 24px;
+  border: 1px solid color-mix(in srgb, var(--error-text) 24%, var(--border));
+  border-left: 4px solid var(--error-text);
+  background:
+    linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--error-text) 5%, var(--surface)),
+      var(--surface) 68%
+    );
+  box-shadow: var(--surface-shadow);
+}
+
+.company-danger-symbol {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--error-text) 22%, var(--border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--error-text) 10%, var(--surface));
+  color: var(--error-text);
+  font-size: 19px;
+}
+
+.company-danger-content {
+  min-width: 0;
+}
+
+.company-danger-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 5px;
+}
+
+.company-danger-eyebrow {
+  margin: 0;
+  color: var(--error-text);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+}
+
+.company-danger-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 1px solid color-mix(in srgb, var(--error-text) 19%, var(--border));
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--error-text) 6%, var(--surface));
+  color: var(--error-text);
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.company-danger-content h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.25px;
+}
+
+.company-danger-description {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.company-danger-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 11px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--error-text) 13%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--error-text) 4%, var(--surface));
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.company-danger-note i {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--error-text);
+}
+
+:host .company-danger-zone .company-danger-button.button.danger {
+  min-width: 154px;
+  min-height: 42px;
+  padding: 0 15px;
+  border-color: color-mix(in srgb, var(--error-text) 42%, var(--border));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--error-text) 12%, var(--surface));
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--error-text) 11%, transparent);
+  color: var(--error-text);
+  font-size: 11px;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+:host .company-danger-zone .company-danger-button.button.danger:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--error-text) 60%, var(--border));
+  background: color-mix(in srgb, var(--error-text) 18%, var(--surface));
+  box-shadow: 0 7px 16px color-mix(in srgb, var(--error-text) 17%, transparent);
+}
+
+:host .company-danger-zone .company-danger-button.button.danger:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--error-text) 35%, transparent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  .company-danger-zone {
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 14px;
+    padding: 18px;
+  }
+
+  .company-danger-symbol {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    font-size: 17px;
+  }
+
+  .company-danger-button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .company-danger-zone {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .company-danger-symbol {
+    width: 38px;
+    height: 38px;
+    font-size: 16px;
+  }
+
+  .company-danger-button {
+    grid-column: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host .company-danger-zone .company-danger-button.button.danger {
+    transition: none;
+  }
+}

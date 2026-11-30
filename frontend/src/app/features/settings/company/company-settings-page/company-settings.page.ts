@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -16,7 +17,7 @@ import { FieldValidationDirective } from '../../../../shared/directives/field-va
   selector: 'app-company-settings-page',
   imports: [RouterLink, RecordFormComponent, AuthenticatedImageComponent, FieldValidationDirective],
   templateUrl: './company-settings.page.html',
-  styleUrl: '../../../../shared/styles/feature-page.css',
+  styleUrls: ['../../../../shared/styles/feature-page.css', './company-settings.page.css'],
 })
 export class CompanySettingsPageComponent implements OnInit, OnDestroy {
   readonly notifications = inject(NotificationService);
@@ -56,6 +57,7 @@ export class CompanySettingsPageComponent implements OnInit, OnDestroy {
   loading = false;
   saving = false;
   exporting = false;
+  deleting = false;
   logoUploading = false;
   logoError = '';
   logoPreview: string | null = null;
@@ -96,6 +98,10 @@ export class CompanySettingsPageComponent implements OnInit, OnDestroy {
   get companyInitial(): string {
     const legalName = String(this.form['legalName'] ?? '').trim();
     return legalName ? legalName.charAt(0).toUpperCase() : 'C';
+  }
+
+  get canDeleteCompany(): boolean {
+    return this.auth.role() === 'Owner';
   }
 
   onLogoSelected(event: Event): void {
@@ -285,8 +291,84 @@ export class CompanySettingsPageComponent implements OnInit, OnDestroy {
     });
   }
 
+  async deleteCompany(): Promise<void> {
+    const companyId = this.auth.companyId();
+    const company = this.company;
+    if (!companyId || !company || this.deleting || !this.canDeleteCompany) return;
+
+    const confirmed = await this.notifications.confirm({
+      title: 'Permanently delete this company?',
+      text: `You are about to delete ${company.legalName} and its company-specific accounting, tax, sales, purchasing, inventory, expense, fixed asset, budget, bank reconciliation, POS records, uploaded receipts, and logo. Shared workspace records and audit history are retained. The final company in a workspace cannot be deleted.`,
+      confirmButtonText: 'Continue to delete',
+      confirmButtonVariant: 'danger',
+      icon: 'warning',
+    });
+    if (!confirmed) return;
+
+    const companyCode = await this.notifications.prompt({
+      title: 'Confirm company deletion',
+      text: `Type ${company.code} exactly to permanently delete this company.`,
+      placeholder: company.code,
+      confirmButtonText: 'Delete permanently',
+      requiredMessage: 'Enter the company code to continue.',
+    });
+    if (companyCode === null) return;
+    if (companyCode.trim().toUpperCase() !== company.code) {
+      this.notifications.error('The company code did not match. Nothing was deleted.');
+      return;
+    }
+
+    this.deleting = true;
+    this.companies.delete(companyId).subscribe({
+      next: () => this.loadCompaniesAfterDelete(),
+      error: error => {
+        if (error instanceof HttpErrorResponse && error.error?.companyDeleted === true) {
+          this.loadCompaniesAfterDelete(errorMessage(
+            error,
+            'Company deleted, but some associated files could not be removed.',
+          ));
+          return;
+        }
+
+        this.deleting = false;
+        this.notifications.error(errorMessage(error, 'Could not delete the company.'));
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
   closeForm(): void {
     void this.router.navigateByUrl('/settings/company');
+  }
+
+  private loadCompaniesAfterDelete(warning?: string): void {
+    this.companies.getAll().subscribe({
+      next: companies => {
+        this.deleting = false;
+        if (companies.length === 0) {
+          this.auth.logout();
+          this.notifications.error('No companies remain in this workspace. Sign in again to continue.');
+          void this.router.navigateByUrl('/login');
+          return;
+        }
+
+        this.auth.updateCompanyId(companies[0].id);
+        if (warning) {
+          this.notifications.error(warning);
+        } else {
+          this.notifications.success('Company and its company-specific data permanently deleted.');
+        }
+        window.location.reload();
+      },
+      error: error => {
+        this.deleting = false;
+        this.auth.logout();
+        this.notifications.error(
+          errorMessage(error, 'Company deleted, but the workspace could not be reloaded. Sign in again.'),
+        );
+        void this.router.navigateByUrl('/login');
+      },
+    });
   }
 
   private loadCompany(): void {

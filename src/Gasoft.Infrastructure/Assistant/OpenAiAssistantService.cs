@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -20,6 +21,8 @@ public sealed class OpenAiAssistantService(
 {
     private const int MaximumToolRounds = 3;
     private const int MaximumToolCalls = 5;
+    private const int MaximumProviderAttempts = 2;
+    private static readonly TimeSpan ProviderRetryDelay = TimeSpan.FromMilliseconds(500);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly JsonElement[] Tools =
     [
@@ -210,31 +213,51 @@ public sealed class OpenAiAssistantService(
         IReadOnlyList<object> conversation,
         CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/chat/completions");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey.Trim());
-        request.Content = JsonContent.Create(new
-        {
-            model = string.IsNullOrWhiteSpace(_options.Model) ? "gpt-4o-mini" : _options.Model.Trim(),
-            messages = conversation,
-            tools = Tools,
-            tool_choice = "auto",
-            temperature = 0.2,
-            max_completion_tokens = 800
-        }, options: JsonOptions);
-
         try
         {
-            using var response = await httpClient.SendAsync(
-                request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            if (!response.IsSuccessStatusCode)
+            for (var attempt = 1; attempt <= MaximumProviderAttempts; attempt++)
             {
-                logger.LogWarning("OpenAI assistant request failed with status {StatusCode}.", (int)response.StatusCode);
-                throw new AssistantProviderException("The AI provider could not complete the request.");
-            }
+                using var request = new HttpRequestMessage(
+                    HttpMethod.Post, "https://api.openai.com/v1/chat/completions");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey.Trim());
+                request.Content = JsonContent.Create(new
+                {
+                    model = string.IsNullOrWhiteSpace(_options.Model) ? "gpt-4o-mini" : _options.Model.Trim(),
+                    messages = conversation,
+                    tools = Tools,
+                    tool_choice = "auto",
+                    temperature = 0.2,
+                    max_completion_tokens = 800
+                }, options: JsonOptions);
 
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-            return document.RootElement.Clone();
+                using var response = await httpClient.SendAsync(
+                    request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                if (!response.IsSuccessStatusCode)
+                {
+                    if (attempt < MaximumProviderAttempts && IsTransientProviderFailure(response.StatusCode))
+                    {
+                        logger.LogWarning(
+                            "OpenAI assistant request returned transient status {StatusCode}; retrying once.",
+                            (int)response.StatusCode);
+                        await Task.Delay(ProviderRetryDelay, cancellationToken);
+                        continue;
+                    }
+
+                    var errorCode = await ReadProviderErrorCodeAsync(response.Content, cancellationToken);
+                    logger.LogWarning(
+                        "OpenAI assistant request failed with status {StatusCode} and provider code {ProviderErrorCode}.",
+                        (int)response.StatusCode,
+                        errorCode);
+                    throw new AssistantProviderException(
+                        "The AI provider could not complete the request.",
+                        providerStatusCode: (int)response.StatusCode,
+                        providerErrorCode: errorCode);
+                }
+
+                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+                return document.RootElement.Clone();
+            }
         }
         catch (HttpRequestException exception)
         {
@@ -251,6 +274,44 @@ public sealed class OpenAiAssistantService(
             logger.LogWarning(exception, "OpenAI assistant returned an invalid response.");
             throw new AssistantProviderException("The AI provider returned an invalid response.", exception);
         }
+
+        throw new InvalidOperationException("The OpenAI request loop completed without a response.");
+    }
+
+    private static bool IsTransientProviderFailure(HttpStatusCode statusCode) =>
+        statusCode is HttpStatusCode.BadGateway or
+            HttpStatusCode.ServiceUnavailable or
+            HttpStatusCode.GatewayTimeout;
+
+    private static async Task<string?> ReadProviderErrorCodeAsync(
+        HttpContent content,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var stream = await content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+            if (!document.RootElement.TryGetProperty("error", out var error) ||
+                error.ValueKind != JsonValueKind.Object)
+                return null;
+
+            foreach (var propertyName in new[] { "code", "type" })
+            {
+                if (!error.TryGetProperty(propertyName, out var value) ||
+                    value.ValueKind != JsonValueKind.String)
+                    continue;
+
+                var code = value.GetString();
+                if (code is { Length: > 0 and <= 64 } &&
+                    code.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-'))
+                    return code;
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return null;
     }
 
     private async Task<object> ExecuteToolAsync(

@@ -5,8 +5,18 @@ import { TAX_REGISTRATIONS_ROUTES } from './tax-registrations/tax-registrations.
 import { COMPANY_ROUTES } from './company/company.routes';
 import { AUDIT_HISTORY_ROUTES } from './audit-history/audit-history.routes';
 import { USERS_ROUTES } from './users/users.routes';
+import { adminGuard } from '../../core/auth.guard';
 
 export const SETTINGS_ROUTES: Routes = [
+  {
+    path: 'settings/backup-restore',
+    loadComponent: () =>
+      import('./backup-restore-page/backup-restore.page').then(
+        (module) => module.BackupRestorePageComponent,
+      ),
+    canActivate: [adminGuard],
+    data: { page: 'backup-restore' },
+  },
   {
     path: 'settings/email',
     loadComponent: () =>
