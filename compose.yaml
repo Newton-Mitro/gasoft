@@ -48,8 +48,9 @@ services:
       App__Name: ${APP_NAME:-Finora}
       App__MainUrl: ${APP_URL:-http://localhost:4200}
       App__PosUrl: ${POS_URL:-http://pos.localhost:4300}
-      App__CommerceUrl: ${APP_URL:-http://localhost:4200}
+      App__CommerceUrl: ${STOREFRONT_URL:-http://localhost:4301}
       Email__FrontendBaseUrl: ${APP_URL:-http://localhost:4200}
+      Email__CommerceFrontendBaseUrl: ${STOREFRONT_URL:-http://localhost:4301}
       Email__FromName: ${APP_NAME:-Finora}
       Email__SmtpHost: ${EMAIL_SMTP_HOST:-}
       Email__SmtpPort: ${EMAIL_SMTP_PORT:-587}

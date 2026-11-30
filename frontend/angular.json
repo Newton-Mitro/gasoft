@@ -114,7 +114,7 @@
                 "input": "projects/storefront/public"
               }
             ],
-            "styles": ["src/styles.css"]
+            "styles": ["projects/storefront/src/styles.css"]
           },
           "configurations": {
             "production": {

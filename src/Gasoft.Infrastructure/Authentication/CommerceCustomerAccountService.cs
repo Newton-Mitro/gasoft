@@ -374,7 +374,10 @@ public sealed class CommerceCustomerAccountService(
         var parameters = string.Join(
             "&",
             query.Select(item => $"{Uri.EscapeDataString(item.Key)}={Uri.EscapeDataString(item.Value)}"));
-        return $"{emailOptions.Value.FrontendBaseUrl.TrimEnd('/')}/shop/{Uri.EscapeDataString(storeSlug)}?{parameters}";
+        var storefrontBaseUrl = string.IsNullOrWhiteSpace(emailOptions.Value.CommerceFrontendBaseUrl)
+            ? emailOptions.Value.FrontendBaseUrl
+            : emailOptions.Value.CommerceFrontendBaseUrl;
+        return $"{storefrontBaseUrl.TrimEnd('/')}/shop/{Uri.EscapeDataString(storeSlug)}?{parameters}";
     }
 
     private static (string DisplayName, string Email, string Password) ValidateRegistration(

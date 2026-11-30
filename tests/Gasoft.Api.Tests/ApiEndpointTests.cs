@@ -30,6 +30,7 @@ public sealed class ApiEndpointTests : IClassFixture<ApiTestFactory>
         Assert.Contains("\"appName\":\"Test Finora\"", json);
         Assert.Contains("\"mainAppUrl\":\"https://main.example.test\"", json);
         Assert.Contains("\"posAppUrl\":\"https://pos.example.test\"", json);
+        Assert.Contains("\"commerceAppUrl\":\"https://storefront.example.test\"", json);
     }
 
     [Theory]

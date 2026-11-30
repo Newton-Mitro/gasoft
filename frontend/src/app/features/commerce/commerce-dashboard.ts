@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { HotToastService } from '@ngxpert/hot-toast';
+import { appBrandingConfig } from '../../app-branding.config';
 import { apiErrorMessage } from './api-error';
 import { AuthService } from '../../core/auth.service';
 import { InputComponent } from '../../shared/components/input/input.component';
@@ -107,7 +108,9 @@ export class CommerceDashboard implements OnInit {
 
   get storefrontUrl(): string {
     const slug = this.storeSettings?.storeSlug ?? this.storeSettingsForm.storeSlug;
-    return slug ? `${window.location.origin}/shop/${encodeURIComponent(slug)}` : '';
+    return slug
+      ? `${appBrandingConfig.commerceAppUrl.replace(/\/+$/, '')}/shop/${encodeURIComponent(slug)}`
+      : '';
   }
 
   get customers(): Party[] {

@@ -7,6 +7,7 @@ public sealed class EmailOptions
     public const string SectionName = "Email";
 
     public string FrontendBaseUrl { get; set; } = string.Empty;
+    public string CommerceFrontendBaseUrl { get; set; } = string.Empty;
     public string SmtpHost { get; set; } = string.Empty;
     public int SmtpPort { get; set; } = 587;
     public string SmtpUsername { get; set; } = string.Empty;

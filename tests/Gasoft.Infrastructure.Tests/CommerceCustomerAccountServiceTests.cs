@@ -33,7 +33,7 @@ public sealed class CommerceCustomerAccountServiceTests
 
         Assert.Null(registration.Session);
         Assert.Contains("customer@example.test", emailSender.LastEmail);
-        Assert.Contains("/shop/sample?verifyEmail=", emailSender.LastHtmlBody);
+        Assert.Contains("https://storefront.example.test/shop/sample?verifyEmail=", emailSender.LastHtmlBody);
         var user = await users.FindByEmailAsync("customer@example.test");
         Assert.NotNull(user);
         Assert.False(user.EmailConfirmed);
@@ -120,7 +120,11 @@ public sealed class CommerceCustomerAccountServiceTests
             services.GetRequiredService<SignInManager<ApplicationUser>>(),
             new TokenServiceStub(),
             emailSender,
-            Options.Create(new EmailOptions { FrontendBaseUrl = "https://shop.example.test" }),
+            Options.Create(new EmailOptions
+            {
+                FrontendBaseUrl = "https://main.example.test",
+                CommerceFrontendBaseUrl = "https://storefront.example.test"
+            }),
             services.GetRequiredService<ILogger<CommerceCustomerAccountService>>());
 
     private static async Task SeedStoreAsync(AppDbContext db, long tenantId, long companyId, string slug)

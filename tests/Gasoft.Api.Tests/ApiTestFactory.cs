@@ -32,6 +32,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         builder.UseSetting("App:Name", "Test Finora");
         builder.UseSetting("App:MainUrl", "https://main.example.test/path");
         builder.UseSetting("App:PosUrl", "https://pos.example.test/path");
+        builder.UseSetting("App:CommerceUrl", "https://storefront.example.test/path");
         builder.ConfigureAppConfiguration((_, configuration) =>
         {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -43,7 +44,8 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 ["ConnectionStrings:Default"] = "Host=localhost;Database=gasoft-tests",
                 ["App:Name"] = "Test Finora",
                 ["App:MainUrl"] = "https://main.example.test/path",
-                ["App:PosUrl"] = "https://pos.example.test/path"
+                ["App:PosUrl"] = "https://pos.example.test/path",
+                ["App:CommerceUrl"] = "https://storefront.example.test/path"
             });
         });
 

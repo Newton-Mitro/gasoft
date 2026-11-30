@@ -62,8 +62,8 @@ public static class DependencyInjection
                     ?? "http://pos.localhost:4300")
             .Configure(options =>
                 options.CommerceReturnUrl = configuration["Payments:SSLCOMMERZ:CommerceReturnUrl"]
-                    ?? configuration["App:MainUrl"]
-                    ?? "http://localhost:4200");
+                    ?? configuration["App:CommerceUrl"]
+                    ?? "http://localhost:4301");
         services.AddHttpClient<ISslCommerzGatewayClient, SslCommerzGatewayClient>(client =>
             client.Timeout = TimeSpan.FromSeconds(30))
             // The validation API requires store credentials in its query string.

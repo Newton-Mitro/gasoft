@@ -12,16 +12,6 @@ import { SETTINGS_ROUTES } from './features/settings/settings.routes';
 export const routes: Routes = [
   ...AUTH_ROUTES,
   {
-    path: 'shop/:storeSlug/order/:orderNumber',
-    loadComponent: () =>
-      import('./features/commerce/commerce-storefront').then(module => module.CommerceStorefront),
-  },
-  {
-    path: 'shop/:storeSlug',
-    loadComponent: () =>
-      import('./features/commerce/commerce-storefront').then(module => module.CommerceStorefront),
-  },
-  {
     path: '',
     component: Shell,
     canActivate: [authGuard],

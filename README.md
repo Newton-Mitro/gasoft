@@ -55,7 +55,7 @@ To enable the AI assistant in the Docker setup, add your OpenAI API key to `.env
 
 Store customer accounts use email verification and password-reset links. To enable them in Docker, set `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT`, `EMAIL_SMTP_USERNAME`, `EMAIL_SMTP_PASSWORD`, and `EMAIL_FROM_ADDRESS` in `.env`, then restart the API. Guest checkout remains available without email configuration.
 
-To enable POS or storefront online payments, add your SSLCOMMERZ sandbox `store_id` and `store_passwd` to `.env` as `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD`. Keep `SSLCOMMERZ_SANDBOX=true` while testing and set `SSLCOMMERZ_CALLBACK_BASE_URL` to the public HTTPS origin of the API. SSLCOMMERZ must be able to reach the success, failure, cancellation, and IPN callback routes; a localhost URL is not reachable by the gateway. Customers return to the POS at `POS_URL`; storefront callbacks return to the main app at `APP_URL`. After changing gateway configuration, restart the API with `docker compose up -d api`.
+To enable POS or storefront online payments, add your SSLCOMMERZ sandbox `store_id` and `store_passwd` to `.env` as `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD`. Keep `SSLCOMMERZ_SANDBOX=true` while testing and set `SSLCOMMERZ_CALLBACK_BASE_URL` to the public HTTPS origin of the API. SSLCOMMERZ must be able to reach the success, failure, cancellation, and IPN callback routes; a localhost URL is not reachable by the gateway. Customers return to the POS at `POS_URL` and to the standalone storefront at `STOREFRONT_URL`; `APP_URL` remains the main app origin. After changing gateway configuration, restart the API with `docker compose up -d api`.
 
 Start the app from the repository root:
 
@@ -63,13 +63,13 @@ Start the app from the repository root:
 docker compose up --build -d
 ```
 
-Compose starts PostgreSQL, applies the EF Core migrations to its persistent database volume, and then starts the API, main app, standalone storefront app, and POS app. Open Gasoft at [http://localhost:4200](http://localhost:4200), the storefront app at [http://localhost:4301](http://localhost:4301), and POS at [http://pos.localhost:4300](http://pos.localhost:4300). Commerce admin is part of Gasoft at `/commerce`. Publish a company's store in Commerce to make its storefront available at `http://localhost:4301/shop/<store-slug>`; existing `http://localhost:4200/shop/<store-slug>` links remain available for compatibility. Orders are fulfilled into Gasoft invoices and inventory. POS has its own sign-in session, cashier-focused design, and uses the existing API. The API health check is at [http://localhost:5035/health](http://localhost:5035/health).
+Compose starts PostgreSQL, applies the EF Core migrations to its persistent database volume, and then starts the API, main app, standalone storefront app, and POS app. Open Gasoft at [http://localhost:4200](http://localhost:4200), the storefront app at [http://localhost:4301](http://localhost:4301), and POS at [http://pos.localhost:4300](http://pos.localhost:4300). Commerce admin is part of Gasoft at `/commerce`. Publish a company's store in Commerce to make its storefront available at `http://localhost:4301/shop/<store-slug>`; storefront pages are served only by the standalone app. Orders are fulfilled into Gasoft invoices and inventory. POS has its own sign-in session, cashier-focused design, and uses the existing API. The API health check is at [http://localhost:5035/health](http://localhost:5035/health).
 
-Each store uses the path `/shop/<store-slug>` in the standalone storefront app. Set `APP_URL` to the public HTTPS origin that handles customer return links after payment callbacks. Configure a publicly reachable HTTPS `SSLCOMMERZ_CALLBACK_BASE_URL` as above.
+Each store uses the path `/shop/<store-slug>` in the standalone storefront app. Set `STOREFRONT_URL` to its public HTTPS origin for customer email links and payment returns; set `APP_URL` to the main app origin. Configure a publicly reachable HTTPS `SSLCOMMERZ_CALLBACK_BASE_URL` as above.
 
 Stop the containers with `docker compose down`. The PostgreSQL database and uploaded files are stored in persistent volumes. To permanently delete the database and uploads, use `docker compose down --volumes`; this is destructive.
 
-This Compose configuration is intended for local development, not production deployment. It exposes the main app, storefront, POS server, and API on localhost. Nginx serves each independently built Angular app and forwards API requests. For a hosted deployment, set `APP_URL` and `POS_URL` to the public app origins and route each app's domain to its server; terminate TLS at the public reverse proxy.
+This Compose configuration is intended for local development, not production deployment. It exposes the main app, storefront, POS server, and API on localhost. Nginx serves each independently built Angular app and forwards API requests. For a hosted deployment, set `APP_URL`, `STOREFRONT_URL`, and `POS_URL` to their public app origins and route each app's domain to its server; terminate TLS at the public reverse proxy.
 
 ## Run locally
 
@@ -109,10 +109,11 @@ dotnet user-secrets set "Ai:OpenAI:ApiKey" "<your-openai-api-key>" --project src
 
 Optionally set `"Ai:OpenAI:Model"` to override the default `gpt-4o-mini` model. Restart the API after changing user secrets.
 
-To enable storefront customer registration, verification, and password reset, configure the API's email sender and main-app URL:
+To enable storefront customer registration, verification, and password reset, configure the API's email sender, main-app URL, and storefront URL:
 
 ```sh
 dotnet user-secrets set "Email:FrontendBaseUrl" "http://localhost:4200" --project src/Gasoft.Api
+dotnet user-secrets set "Email:CommerceFrontendBaseUrl" "http://localhost:4301" --project src/Gasoft.Api
 dotnet user-secrets set "Email:SmtpHost" "<smtp-host>" --project src/Gasoft.Api
 dotnet user-secrets set "Email:SmtpPort" "587" --project src/Gasoft.Api
 dotnet user-secrets set "Email:SmtpUsername" "<smtp-username>" --project src/Gasoft.Api
@@ -122,7 +123,7 @@ dotnet user-secrets set "Email:FromAddress" "<verified-sender-address>" --projec
 
 Guest checkout remains available when email is not configured.
 
-For POS or storefront online payments, configure SSLCOMMERZ sandbox values as API user secrets. `Payments:SSLCOMMERZ:CallbackBaseUrl` must be a publicly reachable HTTPS API origin; `App:PosUrl` and `App:MainUrl` are where POS and storefront customers return after checkout:
+For POS or storefront online payments, configure SSLCOMMERZ sandbox values as API user secrets. `Payments:SSLCOMMERZ:CallbackBaseUrl` must be a publicly reachable HTTPS API origin; `App:PosUrl` and `App:CommerceUrl` are where POS and storefront customers return after checkout:
 
 ```sh
 dotnet user-secrets set "Payments:SSLCOMMERZ:StoreId" "<sandbox-store-id>" --project src/Gasoft.Api
@@ -130,7 +131,7 @@ dotnet user-secrets set "Payments:SSLCOMMERZ:StorePassword" "<sandbox-store-pass
 dotnet user-secrets set "Payments:SSLCOMMERZ:Sandbox" "true" --project src/Gasoft.Api
 dotnet user-secrets set "Payments:SSLCOMMERZ:CallbackBaseUrl" "https://<public-api-host>" --project src/Gasoft.Api
 dotnet user-secrets set "App:PosUrl" "https://<public-pos-host>" --project src/Gasoft.Api
-dotnet user-secrets set "App:MainUrl" "https://<public-main-app-host>" --project src/Gasoft.Api
+dotnet user-secrets set "App:CommerceUrl" "https://<public-storefront-host>" --project src/Gasoft.Api
 ```
 
 The credentials stay server-side. The POS redirects to the hosted SSLCOMMERZ checkout and the API verifies the transaction before posting its invoice and payment. For storefront orders, verification marks the order paid but does not post accounting or deduct stock; an admin does that by fulfilling the order in Gasoft Commerce. Production mode should only be enabled with production merchant credentials and a production HTTPS deployment.
