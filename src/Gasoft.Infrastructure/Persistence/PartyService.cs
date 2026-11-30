@@ -64,11 +64,19 @@ public sealed class PartyService(AppDbContext dbContext, ICurrentTenant currentT
     }
 
     public async Task<PagedResultDto<PartyDto>> GetPageAsync(
-        int page, int pageSize, CancellationToken cancellationToken)
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken,
+        bool? isCustomer = null,
+        bool? isSupplier = null)
     {
         EnsureTenant();
+        var parties = dbContext.Parties.AsNoTracking();
+        if (isCustomer is true) parties = parties.Where(party => party.IsCustomer);
+        if (isSupplier is true) parties = parties.Where(party => party.IsSupplier);
+
         return await PagedQuery.ToPageAsync(
-            dbContext.Parties.AsNoTracking()
+            parties
                 .OrderBy(party => party.DisplayName)
                 .ThenBy(party => party.Id),
             page,

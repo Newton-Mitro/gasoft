@@ -74,12 +74,7 @@
         <div class="nav-section">
           <span class="nav-heading">{{ section.label }}</span>
           @for (link of section.links; track link.path) {
-            @if (
-              (link.path !== '/settings/audit-history' &&
-                link.path !== '/settings/email' &&
-                link.path !== '/settings/backup-restore') ||
-              auth.isAdministrator()
-            ) {
+            @if (isLinkVisible(link)) {
               <a
                 class="nav-link"
                 [routerLink]="link.path"

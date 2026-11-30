@@ -69,6 +69,7 @@ public sealed class AppDbContext(
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
     public DbSet<CommerceStoreSettings> CommerceStoreSettings => Set<CommerceStoreSettings>();
     public DbSet<CommerceOrder> CommerceOrders => Set<CommerceOrder>();
+    public DbSet<CommerceCustomerAccount> CommerceCustomerAccounts => Set<CommerceCustomerAccount>();
     public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
     public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
     public DbSet<Item> Items => Set<Item>();
@@ -362,6 +363,23 @@ public sealed class AppDbContext(
                 .WithMany()
                 .HasForeignKey(x => new { x.TenantId, x.CompanyId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
+        });
+
+        builder.Entity<CommerceCustomerAccount>(entity =>
+        {
+            entity.HasKey(x => new { x.TenantId, x.CompanyId, x.UserId });
+            entity.HasIndex(x => x.UserId);
+            entity.Property(x => x.CreatedAt).IsRequired();
+            entity.HasOne<Company>()
+                .WithMany()
+                .HasForeignKey(x => new { x.TenantId, x.CompanyId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
         });

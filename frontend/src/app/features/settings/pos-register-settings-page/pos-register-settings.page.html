@@ -1,0 +1,32 @@
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">POINT OF SALE</p>
+    <h1><i class="page-heading-icon fa-solid fa-cash-register" aria-hidden="true"></i>POS register settings</h1>
+    <p class="page-description">Set defaults for counter sales. Choose an open period that includes today and active, postable accounts of the correct type.</p>
+  </div>
+</section>
+
+@if (loading) {
+  <div class="loading-card"><span class="spinner" aria-hidden="true"></span>Loading register settings…</div>
+} @else {
+  <app-record-form
+    pageKey="pos-register-settings"
+    title="POS register settings"
+    formMode="edit"
+    [fields]="setupFields"
+    [form]="settings"
+    [error]="error"
+    [saving]="saving"
+    [submitDisabled]="!setupComplete"
+    (valueChange)="setFormValue($event.key, $event.value)"
+    (cancel)="cancelSettings()"
+    (submitForm)="saveSettings()"
+  />
+  @if (periodError) {
+    <p class="page-description" role="status">{{ periodError }}</p>
+  }
+  @if (!setupComplete) {
+    <p class="page-description">Complete all required fields and choose an open period that includes today before saving.</p>
+  }
+  <p class="page-description">A tax liability account is required when a sales tax code is selected.</p>
+}

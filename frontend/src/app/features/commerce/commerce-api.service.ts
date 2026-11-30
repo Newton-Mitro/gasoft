@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -9,25 +9,11 @@ export interface Company {
   functionalCurrencyCode: string;
 }
 
-export interface Category {
-  id: number;
-  code: string;
-  name: string;
-}
-
-export interface UnitOfMeasure {
-  code: string;
-  name: string;
-  decimalPlaces: number;
-}
-
 export interface Product {
   id: number;
-  categoryId: number;
   sku: string;
   name: string;
   baseUnitCode: string;
-  costingMethod: string;
   unitSellingPrice: number | null;
   sellingPriceCurrencyCode: string | null;
 }
@@ -53,15 +39,6 @@ export interface Invoice {
   grandTotal: number;
   status: string;
   lines: Array<{ description: string; quantity: number; grossAmount: number }>;
-}
-
-export interface CreateProduct {
-  categoryId: number;
-  sku: string;
-  name: string;
-  baseUnitCode: string;
-  costingMethod: 'FIFO' | 'AVCO';
-  unitSellingPrice: number | null;
 }
 
 export interface CreateCustomer {
@@ -152,6 +129,28 @@ export interface CreateCommerceOrder {
   lines: Array<{ productId: number; quantity: number }>;
 }
 
+export interface StoreCustomerSession {
+  accessToken: string;
+  email: string;
+  displayName: string;
+}
+
+export interface StoreCustomerRegistrationResult {
+  message: string;
+  session: StoreCustomerSession | null;
+}
+
+export interface StoreCustomerOrder {
+  orderNumber: string;
+  status: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  currencyCode: string;
+  grandTotal: number;
+  createdAt: string;
+  lines: CommerceOrderLine[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class CommerceApiService {
   constructor(private readonly http: HttpClient) {}
@@ -164,24 +163,8 @@ export class CommerceApiService {
     return this.http.get<Company>(`/api/v1/companies/${companyId}`);
   }
 
-  getCategories(): Observable<Category[]> {
-    return this.http.get<Category[]>('/api/v1/item-categories');
-  }
-
-  getUnits(): Observable<UnitOfMeasure[]> {
-    return this.http.get<UnitOfMeasure[]>('/api/v1/units-of-measure');
-  }
-
   getProducts(companyId: number): Observable<Product[]> {
     return this.http.get<Product[]>(`/api/v1/companies/${companyId}/items`);
-  }
-
-  createProduct(companyId: number, product: CreateProduct): Observable<Product> {
-    return this.http.post<Product>(`/api/v1/companies/${companyId}/items`, product);
-  }
-
-  updateProduct(companyId: number, productId: number, product: CreateProduct): Observable<Product> {
-    return this.http.put<Product>(`/api/v1/companies/${companyId}/items/${productId}`, product);
   }
 
   getCustomers(): Observable<Party[]> {
@@ -230,5 +213,75 @@ export class CommerceApiService {
     return this.http.get<CommerceOrder>(
       `/api/v1/public/stores/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderNumber)}`,
     );
+  }
+
+  registerStoreCustomer(
+    slug: string,
+    request: { displayName: string; email: string; password: string },
+  ): Observable<StoreCustomerRegistrationResult> {
+    return this.http.post<StoreCustomerRegistrationResult>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/account/register`,
+      request,
+    );
+  }
+
+  loginStoreCustomer(
+    slug: string,
+    request: { email: string; password: string },
+  ): Observable<StoreCustomerSession> {
+    return this.http.post<StoreCustomerSession>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/account/login`,
+      request,
+    );
+  }
+
+  verifyStoreCustomerEmail(
+    slug: string,
+    request: { email: string; token: string },
+  ): Observable<StoreCustomerSession> {
+    return this.http.post<StoreCustomerSession>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/account/verify-email`,
+      request,
+    );
+  }
+
+  requestStoreCustomerPasswordReset(slug: string, email: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/account/password/forgot`,
+      { email },
+    );
+  }
+
+  resetStoreCustomerPassword(
+    slug: string,
+    request: { email: string; token: string; newPassword: string },
+  ): Observable<void> {
+    return this.http.post<void>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/account/password/reset`,
+      request,
+    );
+  }
+
+  getStoreCustomerOrders(slug: string, accessToken: string): Observable<StoreCustomerOrder[]> {
+    return this.http.get<StoreCustomerOrder[]>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/account/orders`,
+      { headers: this.customerAuthorization(accessToken) },
+    );
+  }
+
+  createStoreCustomerOrder(
+    slug: string,
+    order: CreateCommerceOrder,
+    accessToken: string,
+  ): Observable<CommerceOrder> {
+    return this.http.post<CommerceOrder>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/account/orders`,
+      order,
+      { headers: this.customerAuthorization(accessToken) },
+    );
+  }
+
+  private customerAuthorization(accessToken: string): HttpHeaders {
+    return new HttpHeaders({ Authorization: `Bearer ${accessToken}` });
   }
 }

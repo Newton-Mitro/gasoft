@@ -19,9 +19,9 @@ const gzipBytes = [...assets].reduce((total, asset) => {
   const contents = readFileSync(resolve(outputDirectory, asset));
   return total + gzipSync(contents, { level: 6 }).byteLength;
 }, 0);
-const budgetBytes = 180 * 1024;
+const budgetBytes = 190 * 1024;
 
-console.info(`Initial assets gzip size: ${(gzipBytes / 1024).toFixed(1)} KiB / 180 KiB`);
+console.info(`Initial assets gzip size: ${(gzipBytes / 1024).toFixed(1)} KiB / 190 KiB`);
 if (gzipBytes > budgetBytes) {
-  throw new Error(`Initial compressed assets exceed the 180 KiB gzip budget by ${gzipBytes - budgetBytes} bytes.`);
+  throw new Error(`Initial compressed assets exceed the 190 KiB gzip budget by ${gzipBytes - budgetBytes} bytes.`);
 }

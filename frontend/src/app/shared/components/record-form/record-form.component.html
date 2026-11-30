@@ -28,9 +28,10 @@
               <span class="field-label">{{ field.label }} @if (field.required) { <span class="required-marker" aria-label="required">*</span> }</span>
               @if (field.type === 'select') {
                 <select appSearchableSelect [name]="field.key" [required]="!!field.required" [disabled]="isOptionLoading(field.optionSource) || hasOptionFailed(field.optionSource)" [ngModel]="$any(form)[field.key]" (ngModelChange)="updateField(field.key, $event)">
-                  <option [ngValue]="null" disabled>
+                  <option [ngValue]="null" [disabled]="field.required || !field.emptyOptionLabel">
                     @if (isOptionLoading(field.optionSource)) { Loading {{ field.label.toLowerCase() }}… }
                     @else if (hasOptionFailed(field.optionSource)) { Could not load {{ field.label.toLowerCase() }} }
+                    @else if (field.emptyOptionLabel) { {{ field.emptyOptionLabel }} }
                     @else { Select {{ field.label.toLowerCase() }} }
                   </option>
                   @for (choice of field.options ?? options[field.optionSource ?? '']; track choice.value) {
@@ -75,7 +76,7 @@
         <p class="action-hint">{{ actionHint }}</p>
         <div class="action-buttons">
           <button class="button secondary" type="button" [disabled]="saving" (click)="cancel.emit()">Cancel</button>
-          <button class="button primary" [disabled]="saving || hasPendingOptions() || hasFailedOptions() || (pageKey === 'journal-entries' && !journalEntryBalanced)">
+          <button class="button primary" [disabled]="saving || submitDisabled || hasPendingOptions() || hasFailedOptions() || (pageKey === 'journal-entries' && !journalEntryBalanced)">
             @if (saving) { <span class="button-spinner" aria-hidden="true"></span> Saving… }
             @else { {{ submitLabel }} }
           </button>

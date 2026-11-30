@@ -1,6 +1,7 @@
 using Gasoft.Application.Abstractions;
 using Gasoft.Application.Authentication;
 using Gasoft.Application.Common;
+using Gasoft.Application.Ecommerce;
 using Gasoft.Application.Parties;
 using Gasoft.Application.TenantUsers;
 using System.Security.Claims;
@@ -57,6 +58,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             services.RemoveAll<IPartyService>();
             services.RemoveAll<ICompanyReadService>();
             services.RemoveAll<ITenantUserService>();
+            services.RemoveAll<ICommerceCustomerAccountService>();
 
             services.AddScoped<ICurrentTenant, CurrentTenant>();
             services.AddDbContext<AppDbContext>(options =>
@@ -66,8 +68,58 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             services.AddSingleton<IPartyService, FakePartyService>();
             services.AddSingleton<ICompanyReadService, FakeCompanyReadService>();
             services.AddSingleton<ITenantUserService, FakeTenantUserService>();
+            services.AddSingleton<ICommerceCustomerAccountService, FakeCommerceCustomerAccountService>();
         });
     }
+}
+
+public sealed class FakeCommerceCustomerAccountService : ICommerceCustomerAccountService
+{
+    public Task<StoreCustomerRegistrationResult> RegisterAsync(
+        string storeSlug,
+        RegisterStoreCustomerRequest request,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(new StoreCustomerRegistrationResult("Check your email.", null));
+
+    public Task<StoreCustomerSessionDto?> LoginAsync(
+        string storeSlug,
+        StoreCustomerLoginRequest request,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<StoreCustomerSessionDto?>(null);
+
+    public Task<StoreCustomerSessionDto?> ConfirmEmailAsync(
+        string storeSlug,
+        StoreCustomerEmailTokenRequest request,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<StoreCustomerSessionDto?>(null);
+
+    public Task<bool> RequestPasswordResetAsync(
+        string storeSlug,
+        string? email,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(true);
+
+    public Task<IReadOnlyDictionary<string, string[]>?> ResetPasswordAsync(
+        string storeSlug,
+        StoreCustomerPasswordResetRequest request,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, string[]>?>(null);
+
+    public Task<bool> CanAccessStoreAsync(
+        string storeSlug,
+        long userId,
+        long tenantId,
+        long companyId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(true);
+
+    public Task<IReadOnlyList<StoreCustomerOrderDto>?> GetOrdersAsync(
+        string storeSlug,
+        long userId,
+        long tenantId,
+        long companyId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<StoreCustomerOrderDto>?>([]);
 }
 
 public sealed class FakeTenantUserService : ITenantUserService
@@ -164,7 +216,12 @@ public sealed class FakePartyService(IHttpContextAccessor httpContextAccessor) :
         Task.FromResult<IReadOnlyList<PartyDto>>([]);
     public Task<PartyDto> GetOrCreateWalkInCustomerAsync(CancellationToken cancellationToken) =>
         throw new NotSupportedException();
-    public Task<PagedResultDto<PartyDto>> GetPageAsync(int page, int pageSize, CancellationToken cancellationToken) =>
+    public Task<PagedResultDto<PartyDto>> GetPageAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken,
+        bool? isCustomer = null,
+        bool? isSupplier = null) =>
         Task.FromResult(new PagedResultDto<PartyDto>([], page, pageSize, 0, 0));
 
     public Task<PartyDto?> GetAsync(long partyId, CancellationToken cancellationToken)

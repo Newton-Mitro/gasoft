@@ -7,7 +7,7 @@ import { PageChange, PaginationComponent } from '../../../../shared/components/p
 import { Choice, Field, RecordFormMode } from '../../../../shared/models/shared.models';
 import { OptionDataService } from '../../../../shared/data/option-data.service';
 import { Party, PartyPayload } from '../party.model';
-import { PartyService } from '../party.service';
+import { PartyKind, PartyService } from '../party.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
 
 @Component({
@@ -19,8 +19,22 @@ import { NotificationService } from '../../../../shared/services/notification.se
 export class PartiesPageComponent implements OnInit, OnDestroy {
   readonly notifications = inject(NotificationService);
   readonly pageKey = 'parties';
-  readonly title = 'Customers & suppliers';
-  readonly description = 'Maintain the customer and supplier directory for your tenant.';
+  partyKind: PartyKind | null = null;
+  get title(): string {
+    if (this.partyKind === 'customer') return 'Customers';
+    if (this.partyKind === 'supplier') return 'Suppliers';
+    return 'Customers & suppliers';
+  }
+  get description(): string {
+    if (this.partyKind === 'customer') return 'Maintain the customer directory for your tenant.';
+    if (this.partyKind === 'supplier') return 'Maintain the supplier directory for your tenant.';
+    return 'Maintain the customer and supplier directory for your tenant.';
+  }
+  get singularTitle(): string {
+    if (this.partyKind === 'customer') return 'customer';
+    if (this.partyKind === 'supplier') return 'supplier';
+    return 'customer or supplier';
+  }
   readonly fields: Field[] = [
     { key: 'partyNo', label: 'Party number', required: true },
     { key: 'displayName', label: 'Display name', required: true },
@@ -30,7 +44,11 @@ export class PartiesPageComponent implements OnInit, OnDestroy {
     { key: 'phone', label: 'Phone' },
     { key: 'defaultCurrencyCode', label: 'Default currency', type: 'select', optionSource: 'currencies' },
   ];
-  readonly indexPath = '/parties';
+  get indexPath(): string {
+    if (this.partyKind === 'customer') return '/customers';
+    if (this.partyKind === 'supplier') return '/suppliers';
+    return '/parties';
+  }
   rows: Party[] = [];
   totalCount = 0;
   page = 1;
@@ -56,11 +74,17 @@ export class PartiesPageComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.routeSubscription = combineLatest([this.route.data, this.route.paramMap]).subscribe(([data, params]) => {
       const view = data['view'];
+      this.partyKind = data['partyType'] === 'customer' || data['partyType'] === 'supplier'
+        ? data['partyType']
+        : null;
       this.view = view === 'create' || view === 'edit' ? view : 'index';
       this.currentRecordId = toRecordId(params);
       this.error = '';
       if (this.view === 'create') {
-        this.form = { isCustomer: false, isSupplier: false };
+        this.form = {
+          isCustomer: this.partyKind === 'customer',
+          isSupplier: this.partyKind === 'supplier',
+        };
         this.loading = false;
         this.loadCurrencyOptions();
       } else if (this.view === 'edit') {
@@ -153,7 +177,7 @@ export class PartiesPageComponent implements OnInit, OnDestroy {
 
   private loadRows(): void {
     this.loading = true;
-    this.parties.getPage(this.page, this.pageSize).subscribe({
+    this.parties.getPage(this.page, this.pageSize, this.partyKind).subscribe({
       next: result => {
         this.rows = result.items;
         this.page = result.page;
@@ -165,7 +189,7 @@ export class PartiesPageComponent implements OnInit, OnDestroy {
       },
       error: error => {
         this.error = '';
-        this.notifications.error(errorMessage(error, 'Could not load customers and suppliers.'));
+        this.notifications.error(errorMessage(error, `Could not load ${this.title.toLowerCase()}.`));
         this.loading = false;
         this.changeDetector.markForCheck();
       },

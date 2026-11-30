@@ -7,7 +7,12 @@ public interface IPartyService
 {
     Task<IReadOnlyList<PartyDto>> GetAllAsync(CancellationToken cancellationToken);
     Task<PartyDto> GetOrCreateWalkInCustomerAsync(CancellationToken cancellationToken);
-    Task<PagedResultDto<PartyDto>> GetPageAsync(int page, int pageSize, CancellationToken cancellationToken);
+    Task<PagedResultDto<PartyDto>> GetPageAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken,
+        bool? isCustomer = null,
+        bool? isSupplier = null);
     Task<PartyDto?> GetAsync(long partyId, CancellationToken cancellationToken);
     Task<PartyDto> CreateAsync(CreatePartyRequest request, CancellationToken cancellationToken);
     Task<PartyDto?> UpdateAsync(long partyId, UpdatePartyRequest request, CancellationToken cancellationToken);

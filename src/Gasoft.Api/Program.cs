@@ -72,6 +72,16 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+    options.AddPolicy("public-store-account", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
 });
 
 builder.Services
@@ -90,8 +100,33 @@ builder.Services
             NameClaimType = ClaimTypes.NameIdentifier,
             ClockSkew = TimeSpan.FromSeconds(30)
         };
+    })
+    .AddJwtBearer("StoreCustomer", options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidateAudience = true,
+            ValidAudience = $"{builder.Configuration["Jwt:Audience"]}:store-customer",
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+            NameClaimType = ClaimTypes.NameIdentifier,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("StoreCustomer", policy =>
+        policy.AddAuthenticationSchemes("StoreCustomer")
+            .RequireAuthenticatedUser()
+            .RequireClaim(ClaimTypes.NameIdentifier)
+            .RequireClaim(ClaimTypes.Email)
+            .RequireClaim("tenant_id")
+            .RequireClaim("company_id")
+            .RequireClaim("customer_scope", "store"));
+});
 
 var app = builder.Build();
 

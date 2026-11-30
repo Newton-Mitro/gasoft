@@ -35,6 +35,7 @@ export class RecordFormComponent {
   @Input() journalEntryLines: JournalEntryLineForm[] = [];
   @Input() error = '';
   @Input() saving = false;
+  @Input() submitDisabled = false;
 
   @Output() readonly valueChange = new EventEmitter<{ key: string; value: unknown }>();
   @Output() readonly documentLinesChange = new EventEmitter<DocumentLineForm[]>();
@@ -67,6 +68,7 @@ export class RecordFormComponent {
       warehouses: 'warehouse',
       'inventory-counts': 'inventory count',
       'tax-registrations': 'tax registration',
+      'pos-register-settings': 'POS register settings',
 
       companies: 'company',
     };
@@ -80,6 +82,7 @@ export class RecordFormComponent {
   }
 
   get eyebrow(): string {
+    if (this.pageKey === 'pos-register-settings') return 'REGISTER CONFIGURATION';
     if (this.formMode === 'edit') return 'EDIT RECORD';
     if (this.formMode === 'post' || this.formMode === 'countPost') return 'POST TO LEDGER';
     if (this.formMode === 'allocate') return 'PAYMENT ALLOCATION';
@@ -99,6 +102,7 @@ export class RecordFormComponent {
   }
 
   get submitLabel(): string {
+    if (this.pageKey === 'pos-register-settings') return 'Save register settings';
     if (this.formMode === 'post' || this.formMode === 'countPost') return 'Post to ledger';
     if (this.formMode === 'allocate') return 'Save allocation';
     if (this.formMode === 'receive') return 'Record receipt';
@@ -114,6 +118,7 @@ export class RecordFormComponent {
   }
 
   get actionHint(): string {
+    if (this.pageKey === 'pos-register-settings') return 'Changes apply to future counter sales.';
     if (this.formMode === 'post' || this.formMode === 'countPost') return 'Posting will create a ledger entry.';
     if (this.formMode === 'allocate') return 'Review the allocation details before saving.';
     return 'You can review this record after saving.';
@@ -156,6 +161,8 @@ export class RecordFormComponent {
   }
 
   submit(): void {
+    if (this.saving || this.submitDisabled) return;
+
     const errors = Object.fromEntries(
       this.fields.flatMap(field => {
         const value = this.form[field.key];

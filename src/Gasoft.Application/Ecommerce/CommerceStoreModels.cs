@@ -48,6 +48,30 @@ public sealed record CreateCommerceOrderRequest(
 
 public sealed record CreateCommerceOrderLineRequest(long ProductId, decimal Quantity);
 
+public sealed record RegisterStoreCustomerRequest(string? DisplayName, string? Email, string? Password);
+
+public sealed record StoreCustomerLoginRequest(string? Email, string? Password);
+
+public sealed record StoreCustomerEmailTokenRequest(string? Email, string? Token);
+
+public sealed record StoreCustomerEmailRequest(string? Email);
+
+public sealed record StoreCustomerPasswordResetRequest(string? Email, string? Token, string? NewPassword);
+
+public sealed record StoreCustomerSessionDto(string AccessToken, string Email, string DisplayName);
+
+public sealed record StoreCustomerRegistrationResult(string Message, StoreCustomerSessionDto? Session);
+
+public sealed record StoreCustomerOrderDto(
+    string OrderNumber,
+    string Status,
+    string PaymentMethod,
+    string PaymentStatus,
+    string CurrencyCode,
+    decimal GrandTotal,
+    DateTimeOffset CreatedAt,
+    IReadOnlyList<CommerceOrderLineDto> Lines);
+
 public sealed record CommerceOrderLineDto(
     long ProductId,
     string Sku,
@@ -108,6 +132,16 @@ public sealed class CommerceStoreSettingsValidationException(IReadOnlyDictionary
 public sealed class CommerceStoreNotFoundException(string message) : Exception(message);
 
 public sealed class CommerceOrderConflictException(string message) : Exception(message);
+
+public sealed class CommerceCustomerAccountValidationException(
+    IReadOnlyDictionary<string, string[]> errors)
+    : Exception("The customer account request is invalid.")
+{
+    public IReadOnlyDictionary<string, string[]> Errors { get; } = errors;
+}
+
+public sealed class CommerceCustomerEmailUnavailableException()
+    : Exception("Customer account email delivery is unavailable.");
 
 public sealed record CommerceOrderPaymentStartResult(string TransactionId, string GatewayUrl);
 

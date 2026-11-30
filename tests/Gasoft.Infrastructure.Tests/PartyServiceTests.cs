@@ -71,6 +71,24 @@ public sealed class PartyServiceTests
         Assert.Single(await db.PartyAddresses.ToListAsync());
     }
 
+    [Fact]
+    public async Task GetPageFiltersByCustomerAndSupplierRoleBeforePaging()
+    {
+        await using var db = CreateContext(CreateOptions(), 12);
+        db.Parties.AddRange(
+            new Party { TenantId = 12, PartyNo = "C-1", DisplayName = "Customer", IsCustomer = true },
+            new Party { TenantId = 12, PartyNo = "S-1", DisplayName = "Supplier", IsSupplier = true },
+            new Party { TenantId = 12, PartyNo = "B-1", DisplayName = "Both", IsCustomer = true, IsSupplier = true });
+        await db.SaveChangesAsync();
+        var service = new PartyService(db, new CurrentTenantStub(12));
+
+        var customers = await service.GetPageAsync(1, 25, CancellationToken.None, isCustomer: true);
+        var suppliers = await service.GetPageAsync(1, 25, CancellationToken.None, isSupplier: true);
+
+        Assert.Equal(new[] { "Both", "Customer" }, customers.Items.Select(party => party.DisplayName));
+        Assert.Equal(new[] { "Both", "Supplier" }, suppliers.Items.Select(party => party.DisplayName));
+    }
+
     private static DbContextOptions<AppDbContext> CreateOptions() =>
         new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())

@@ -34,11 +34,13 @@ public static class PartyEndpoints
             int page,
             int pageSize,
             IPartyService service,
-            CancellationToken cancellationToken) =>
+            CancellationToken cancellationToken,
+            bool? isCustomer = null,
+            bool? isSupplier = null) =>
         {
             if (page < 1 || pageSize is < 1 or > 100)
                 return Results.BadRequest(new { error = "Page must be positive and page size must be between 1 and 100." });
-            return Results.Ok(await service.GetPageAsync(page, pageSize, cancellationToken));
+            return Results.Ok(await service.GetPageAsync(page, pageSize, cancellationToken, isCustomer, isSupplier));
         })
         .WithName("GetPartiesPage");
 

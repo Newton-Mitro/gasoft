@@ -6,9 +6,28 @@ import { FISCAL_YEARS_ROUTES } from './general-ledger/fiscal-years/fiscal-years.
 import { INVENTORY_ROUTES } from './inventory/inventory.routes';
 import { PROFILE_ROUTES } from './profile/profile.routes';
 import { SETTINGS_ROUTES } from './settings/settings.routes';
-import { adminGuard } from '../core/auth.guard';
+import { adminGuard, authGuard } from '../core/auth.guard';
+import { routes } from '../app.routes';
 
 describe('feature routes', () => {
+  it('serves public commerce storefronts anonymously and protects commerce administration', () => {
+    const shopRoute = routes.find(route => route.path === 'shop/:storeSlug');
+    const orderRoute = routes.find(route => route.path === 'shop/:storeSlug/order/:orderNumber');
+    const shellRoute = routes.find(route => route.path === '');
+    const commerceRoute = shellRoute?.children?.find(route => route.path === 'commerce');
+
+    expect(shopRoute?.canActivate).toBeUndefined();
+    expect(orderRoute?.canActivate).toBeUndefined();
+    expect(shellRoute?.canActivate).toContain(authGuard);
+    expect(commerceRoute?.canActivate).toEqual([adminGuard]);
+    expect(commerceRoute?.children?.map(route => route.path)).toEqual(['', 'products', ':view']);
+    expect(commerceRoute?.children?.find(route => route.path === 'products')).toMatchObject({
+      path: 'products',
+      pathMatch: 'full',
+      redirectTo: '/inventory/items',
+    });
+  });
+
   it('provides a separate route for first-year starting balances', () => {
     expect(FISCAL_YEARS_ROUTES.find(route =>
       route.path === 'general-ledger/fiscal-years/:recordId/starting-balances')?.data?.['view'])
@@ -47,10 +66,13 @@ describe('feature routes', () => {
     expect(routedPages.has('budget-vs-actual')).toBe(true);
     expect(routedPages.has('fixed-assets')).toBe(true);
     expect(routedPages.has('pos')).toBe(false);
+    expect(routedPages.has('pos-register-settings')).toBe(true);
     expect(routedPages.has('notification-settings')).toBe(true);
     expect(routedPages.has('email-configuration')).toBe(true);
     expect(routedPages.has('backup-restore')).toBe(true);
     expect(SETTINGS_ROUTES.find((route) => route.path === 'settings/backup-restore')?.canActivate)
+      .toContain(adminGuard);
+    expect(SETTINGS_ROUTES.find(route => route.path === 'settings/pos-register')?.canActivate)
       .toContain(adminGuard);
   });
 

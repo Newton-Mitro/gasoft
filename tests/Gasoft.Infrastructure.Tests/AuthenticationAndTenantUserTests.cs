@@ -203,6 +203,8 @@ public sealed class AuthenticationAndTenantUserTests
     {
         public string CreateToken(long userId, string email, long tenantId, string role) =>
             "registration-token";
+        public string CreateStoreCustomerToken(long userId, string email, long tenantId, long companyId) =>
+            "store-customer-token";
     }
 
     private sealed class EmailSenderStub : IEmailSender

@@ -518,6 +518,27 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.ToTable("ChartOfAccounts");
                 });
 
+            modelBuilder.Entity("Gasoft.Domain.Entities.CommerceCustomerAccount", b =>
+                {
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TenantId", "CompanyId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CommerceCustomerAccounts");
+                });
+
             modelBuilder.Entity("Gasoft.Domain.Entities.CommerceOrder", b =>
                 {
                     b.Property<long>("Id")
@@ -5614,6 +5635,22 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "CompanyId", "ParentId")
                         .HasPrincipalKey("TenantId", "CompanyId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Gasoft.Domain.Entities.CommerceCustomerAccount", b =>
+                {
+                    b.HasOne("Gasoft.Infrastructure.Authentication.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Gasoft.Domain.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CompanyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Gasoft.Domain.Entities.CommerceOrder", b =>

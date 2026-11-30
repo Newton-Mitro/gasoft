@@ -43,6 +43,43 @@ public sealed class ApiEndpointTests : IClassFixture<ApiTestFactory>
     }
 
     [Fact]
+    public async Task StoreCustomerRegistration_IsAvailableWithoutWorkspaceAuthentication()
+    {
+        var response = await _factory.CreateClient().PostAsJsonAsync(
+            "/api/v1/public/stores/sample/account/register",
+            new
+            {
+                displayName = "Store Customer",
+                email = "customer@example.test",
+                password = "StrongPassword1!"
+            });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Check your email", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task StoreCustomerOrders_RequireCustomerAudienceAndCannotAccessWorkspaceEndpoints()
+    {
+        var client = _factory.CreateClient();
+        var anonymousResponse = await client.GetAsync("/api/v1/public/stores/sample/account/orders");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousResponse.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization =
+            new("Bearer", CreateToken(10, 100, "Owner"));
+        var workspaceTokenResponse = await client.GetAsync("/api/v1/public/stores/sample/account/orders");
+        Assert.Equal(HttpStatusCode.Unauthorized, workspaceTokenResponse.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization =
+            new("Bearer", CreateStoreCustomerToken(100, 10, 20));
+        var customerResponse = await client.GetAsync("/api/v1/public/stores/sample/account/orders");
+        Assert.Equal(HttpStatusCode.OK, customerResponse.StatusCode);
+
+        var workspaceProfileResponse = await client.GetAsync("/api/v1/account/profile");
+        Assert.Equal(HttpStatusCode.Unauthorized, workspaceProfileResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task Login_InvalidCredentials_ReturnsUnauthorized()
     {
         var client = _factory.CreateClient();
@@ -190,6 +227,28 @@ public sealed class ApiEndpointTests : IClassFixture<ApiTestFactory>
         var token = new JwtSecurityToken(
             issuer: "Gasoft.Tests",
             audience: "Gasoft.Tests.Client",
+            claims: claims,
+            expires: DateTime.UtcNow.AddMinutes(30),
+            signingCredentials: credentials);
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    private static string CreateStoreCustomerToken(long userId, long tenantId, long companyId)
+    {
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+            new Claim(ClaimTypes.Email, "customer@example.test"),
+            new Claim("tenant_id", tenantId.ToString()),
+            new Claim("company_id", companyId.ToString()),
+            new Claim("customer_scope", "store")
+        };
+        var key = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes("test-signing-key-that-is-at-least-32-bytes-long"));
+        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        var token = new JwtSecurityToken(
+            issuer: "Gasoft.Tests",
+            audience: "Gasoft.Tests.Client:store-customer",
             claims: claims,
             expires: DateTime.UtcNow.AddMinutes(30),
             signingCredentials: credentials);

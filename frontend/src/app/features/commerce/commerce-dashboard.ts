@@ -1,29 +1,39 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { HotToastService } from '@ngxpert/hot-toast';
-import { apiErrorMessage } from '../../core/api-error';
+import { apiErrorMessage } from './api-error';
 import { AuthService } from '../../core/auth.service';
+import { InputComponent } from '../../shared/components/input/input.component';
 import {
-  Category,
   CommerceApiService,
   CommerceOrder,
   CommerceStoreSettings,
   Company,
   CreateCustomer,
-  CreateProduct,
   Invoice,
   Party,
   Product,
-  UnitOfMeasure,
-} from '../../core/commerce-api.service';
+} from './commerce-api.service';
 
-type View = 'overview' | 'products' | 'orders' | 'sales' | 'customers' | 'storeSettings';
+type View = 'overview' | 'orders' | 'sales' | 'customers' | 'storeSettings';
+
+const viewByRoute: Record<string, View> = {
+  overview: 'overview',
+  orders: 'orders',
+  sales: 'sales',
+  customers: 'customers',
+  'store-settings': 'storeSettings',
+};
 
 @Component({
   selector: 'commerce-dashboard',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink, InputComponent],
+  host: { class: 'commerce-scope commerce-dashboard-scope' },
+  styleUrl: '../../shared/styles/feature-page.css',
   templateUrl: './commerce-dashboard.html',
 })
 export class CommerceDashboard implements OnInit {
@@ -31,12 +41,11 @@ export class CommerceDashboard implements OnInit {
   private readonly api = inject(CommerceApiService);
   private readonly toast = inject(HotToastService);
   private readonly changeDetector = inject(ChangeDetectorRef);
-
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   view: View = 'overview';
-  companies: Company[] = [];
   company: Company | null = null;
-  categories: Category[] = [];
-  units: UnitOfMeasure[] = [];
   products: Product[] = [];
   parties: Party[] = [];
   invoices: Invoice[] = [];
@@ -52,16 +61,25 @@ export class CommerceDashboard implements OnInit {
   loading = true;
   saving = false;
   error = '';
-  productDialog = false;
   customerDialog = false;
-  editingProductId: number | null = null;
-  productForm = this.emptyProductForm();
   customerForm = { displayName: '', email: '', phone: '' };
 
   ngOnInit(): void {
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => {
+        const routeView = params.get('view');
+        if (routeView && viewByRoute[routeView]) {
+          this.view = viewByRoute[routeView];
+          this.search = '';
+          this.changeDetector.markForCheck();
+        } else {
+          void this.router.navigate(['/commerce/overview']);
+        }
+      });
+
     this.api.getCompanies().subscribe({
       next: companies => {
-        this.companies = companies;
         const selected = companies.find(company => company.id === this.auth.companyId()) ?? companies[0];
         if (!selected) {
           this.loading = false;
@@ -69,7 +87,8 @@ export class CommerceDashboard implements OnInit {
           this.changeDetector.markForCheck();
           return;
         }
-        this.auth.setCompany(selected.id);
+
+        this.auth.updateCompanyId(selected.id);
         this.loadCompany(selected.id);
       },
       error: error => {
@@ -80,27 +99,15 @@ export class CommerceDashboard implements OnInit {
     });
   }
 
-  selectCompany(companyId: number): void {
-    if (!companyId || companyId === this.company?.id) return;
-    this.auth.setCompany(companyId);
-    this.loadCompany(companyId);
-  }
-
   setView(view: View): void {
-    this.view = view;
     this.search = '';
+    const path = view === 'storeSettings' ? 'store-settings' : view;
+    void this.router.navigate(['/commerce', path]);
   }
 
   get storefrontUrl(): string {
     const slug = this.storeSettings?.storeSlug ?? this.storeSettingsForm.storeSlug;
     return slug ? `${window.location.origin}/shop/${encodeURIComponent(slug)}` : '';
-  }
-
-  get filteredProducts(): Product[] {
-    const query = this.search.trim().toLowerCase();
-    return query
-      ? this.products.filter(product => `${product.name} ${product.sku}`.toLowerCase().includes(query))
-      : this.products;
   }
 
   get customers(): Party[] {
@@ -122,56 +129,6 @@ export class CommerceDashboard implements OnInit {
 
   get totalSales(): number {
     return this.invoices.reduce((total, invoice) => total + invoice.grandTotal, 0);
-  }
-
-  openNewProduct(): void {
-    this.editingProductId = null;
-    this.productForm = this.emptyProductForm();
-    this.productDialog = true;
-  }
-
-  editProduct(product: Product): void {
-    this.editingProductId = product.id;
-    this.productForm = {
-      categoryId: product.categoryId,
-      sku: product.sku,
-      name: product.name,
-      baseUnitCode: product.baseUnitCode,
-      costingMethod: product.costingMethod === 'FIFO' ? 'FIFO' : 'AVCO',
-      unitSellingPrice: product.unitSellingPrice,
-    };
-    this.productDialog = true;
-  }
-
-  saveProduct(): void {
-    const companyId = this.company?.id;
-    if (!companyId || !this.productForm.categoryId || !this.productForm.baseUnitCode) {
-      this.toast.error('Choose a product category and unit.');
-      return;
-    }
-    this.saving = true;
-    const payload: CreateProduct = {
-      ...this.productForm,
-      categoryId: Number(this.productForm.categoryId),
-      unitSellingPrice: this.productForm.unitSellingPrice === null ? null : Number(this.productForm.unitSellingPrice),
-    };
-    const request = this.editingProductId
-      ? this.api.updateProduct(companyId, this.editingProductId, payload)
-      : this.api.createProduct(companyId, payload);
-    request.subscribe({
-      next: () => {
-        this.saving = false;
-        this.productDialog = false;
-        this.toast.success(this.editingProductId ? 'Product updated.' : 'Product added to the catalog.');
-        this.loadCompany(companyId);
-        this.changeDetector.markForCheck();
-      },
-      error: error => {
-        this.saving = false;
-        this.toast.error(apiErrorMessage(error, 'Could not save this product.'));
-        this.changeDetector.markForCheck();
-      },
-    });
   }
 
   saveCustomer(): void {
@@ -255,12 +212,7 @@ export class CommerceDashboard implements OnInit {
 
   closeDialogs(): void {
     if (this.saving) return;
-    this.productDialog = false;
     this.customerDialog = false;
-  }
-
-  signOut(): void {
-    this.auth.logout();
   }
 
   statusClass(status: string): string {
@@ -269,10 +221,6 @@ export class CommerceDashboard implements OnInit {
 
   initials(value: string): string {
     return value.trim().split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase();
-  }
-
-  categoryName(categoryId: number): string {
-    return this.categories.find(category => category.id === categoryId)?.name ?? '—';
   }
 
   customerName(partyId: number): string {
@@ -288,8 +236,6 @@ export class CommerceDashboard implements OnInit {
       invoices: this.api.getInvoices(companyId),
       orders: this.api.getCommerceOrders(companyId),
       customers: this.api.getCustomers(),
-      categories: this.api.getCategories(),
-      units: this.api.getUnits(),
       storeSettings: this.api.getCommerceStoreSettings(companyId),
     }).subscribe({
       next: result => {
@@ -298,8 +244,6 @@ export class CommerceDashboard implements OnInit {
         this.invoices = result.invoices;
         this.orders = result.orders;
         this.parties = result.customers;
-        this.categories = result.categories;
-        this.units = result.units;
         this.storeSettings = result.storeSettings;
         this.storeSettingsForm = {
           storeSlug: result.storeSettings.storeSlug,
@@ -318,14 +262,4 @@ export class CommerceDashboard implements OnInit {
     });
   }
 
-  private emptyProductForm(): CreateProduct {
-    return {
-      categoryId: 0,
-      sku: '',
-      name: '',
-      baseUnitCode: '',
-      costingMethod: 'FIFO',
-      unitSellingPrice: null,
-    };
-  }
 }

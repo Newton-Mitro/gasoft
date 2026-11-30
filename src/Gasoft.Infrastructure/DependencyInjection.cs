@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<IBillingService, BillingService>();
         services.AddScoped<ISslCommerzPaymentService, SslCommerzPaymentService>();
         services.AddScoped<ICommerceStoreService, CommerceStoreService>();
+        services.AddScoped<ICommerceCustomerAccountService, CommerceCustomerAccountService>();
         services.AddScoped<IPosSettingsService, PosSettingsService>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IStockMovementService, StockMovementService>();
@@ -61,8 +62,8 @@ public static class DependencyInjection
                     ?? "http://pos.localhost:4300")
             .Configure(options =>
                 options.CommerceReturnUrl = configuration["Payments:SSLCOMMERZ:CommerceReturnUrl"]
-                    ?? configuration["App:CommerceUrl"]
-                    ?? "http://localhost:4400");
+                    ?? configuration["App:MainUrl"]
+                    ?? "http://localhost:4200");
         services.AddHttpClient<ISslCommerzGatewayClient, SslCommerzGatewayClient>(client =>
             client.Timeout = TimeSpan.FromSeconds(30))
             // The validation API requires store credentials in its query string.

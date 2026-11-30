@@ -79,6 +79,25 @@ describe('PartyService', () => {
     expect(calls).toEqual([['/api/v1/parties/walk-in', {}, false]]);
   });
 
+  it('filters paged parties by customer or supplier role', () => {
+    const calls: unknown[][] = [];
+    const api = {
+      get: (endpoint: string, companyScoped: boolean, params?: { get: (key: string) => string | null }) => {
+        calls.push([endpoint, companyScoped, params?.get('isCustomer'), params?.get('isSupplier')]);
+        return of({ items: [], page: 1, pageSize: 25, totalCount: 0, totalPages: 0 });
+      },
+    } as unknown as ApiService;
+    const service = new PartyService(api);
+
+    service.getPage(1, 25, 'customer').subscribe();
+    service.getPage(1, 25, 'supplier').subscribe();
+
+    expect(calls).toEqual([
+      ['/api/v1/parties/page', false, 'true', null],
+      ['/api/v1/parties/page', false, null, 'true'],
+    ]);
+  });
+
   it('rejects malformed party records', () => {
     const api = ({ get: () => of([{ id: 5, partyNo: 'C-5' }]) }) as unknown as ApiService;
     let receivedError: unknown;

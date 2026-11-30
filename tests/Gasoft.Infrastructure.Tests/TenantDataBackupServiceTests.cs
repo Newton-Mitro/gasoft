@@ -178,5 +178,7 @@ public sealed class TenantDataBackupServiceTests
     {
         public string CreateToken(long userId, string email, long tenantId, string role) =>
             $"token-for-{userId}-in-{tenantId}";
+        public string CreateStoreCustomerToken(long userId, string email, long tenantId, long companyId) =>
+            $"customer-token-for-{userId}-in-{companyId}";
     }
 }

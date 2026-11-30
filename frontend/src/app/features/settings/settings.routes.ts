@@ -9,6 +9,15 @@ import { adminGuard } from '../../core/auth.guard';
 
 export const SETTINGS_ROUTES: Routes = [
   {
+    path: 'settings/pos-register',
+    loadComponent: () =>
+      import('./pos-register-settings-page/pos-register-settings.page').then(
+        module => module.PosRegisterSettingsPageComponent,
+      ),
+    canActivate: [adminGuard],
+    data: { page: 'pos-register-settings' },
+  },
+  {
     path: 'settings/backup-restore',
     loadComponent: () =>
       import('./backup-restore-page/backup-restore.page').then(

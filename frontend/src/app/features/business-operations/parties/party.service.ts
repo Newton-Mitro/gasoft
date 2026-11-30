@@ -8,6 +8,8 @@ import { Party, PartyPayload } from './party.model';
 
 const ENDPOINT = '/api/v1/parties';
 
+export type PartyKind = 'customer' | 'supplier';
+
 @Injectable({ providedIn: 'root' })
 export class PartyService {
   constructor(private readonly api: ApiService) {}
@@ -25,10 +27,12 @@ export class PartyService {
     );
   }
 
-  getPage(page: number, pageSize: number): Observable<PagedResult<Party>> {
-    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+  getPage(page: number, pageSize: number, partyKind?: PartyKind | null): Observable<PagedResult<Party>> {
+    let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    if (partyKind === 'customer') params = params.set('isCustomer', true);
+    if (partyKind === 'supplier') params = params.set('isSupplier', true);
     return this.api.get<unknown>(`${ENDPOINT}/page`, false, params)
-      .pipe(map(result => parsePagedResult(result, isParty, 'customers and suppliers')));
+      .pipe(map(result => parsePagedResult(result, isParty, partyKind ?? 'customers and suppliers')));
   }
 
   getById(id: number): Observable<Party> {

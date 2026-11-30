@@ -3,6 +3,7 @@ using Gasoft.Application.Billing;
 using Gasoft.Application.Ecommerce;
 using Gasoft.Application.Inventory;
 using Gasoft.Infrastructure.Payments;
+using System.Security.Claims;
 
 namespace Gasoft.Api.Endpoints;
 
@@ -23,44 +24,12 @@ public static class CommerceStoreEndpoints
             return store is null ? Results.NotFound() : Results.Ok(store);
         });
 
-        publicStore.MapPost("/orders", async (
+        publicStore.MapPost("/orders", (
             string storeSlug,
             CreateCommerceOrderRequest request,
             ICommerceStoreService service,
             CancellationToken cancellationToken) =>
-        {
-            try
-            {
-                var order = await service.CreateOrderAsync(storeSlug, request, cancellationToken);
-                return Results.Created(
-                    $"/api/v1/public/stores/{storeSlug}/orders/{order.OrderNumber}",
-                    order);
-            }
-            catch (CommerceOrderValidationException exception)
-            {
-                return Results.ValidationProblem(exception.Errors);
-            }
-            catch (CommerceStoreNotFoundException)
-            {
-                return Results.NotFound();
-            }
-            catch (CommerceOrderConflictException exception)
-            {
-                return Results.Conflict(new { error = exception.Message });
-            }
-            catch (SslCommerzPaymentValidationException exception)
-            {
-                return Results.ValidationProblem(exception.Errors);
-            }
-            catch (SslCommerzGatewayUnavailableException exception)
-            {
-                return Results.Problem(exception.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
-            }
-            catch (SslCommerzGatewayException exception)
-            {
-                return Results.Problem(exception.Message, statusCode: StatusCodes.Status502BadGateway);
-            }
-        })
+                CreateOrderAsync(storeSlug, request, service, cancellationToken))
         .AddEndpointFilterFactory(RequestShapeValidationEndpointFilter.Create)
         .RequireRateLimiting("public-store-checkout");
 
@@ -73,6 +42,138 @@ public static class CommerceStoreEndpoints
             var order = await service.GetPublicOrderAsync(storeSlug, orderNumber, cancellationToken);
             return order is null ? Results.NotFound() : Results.Ok(order);
         });
+
+        var customerAccounts = app.MapGroup("/api/v1/public/stores/{storeSlug}/account")
+            .RequireRateLimiting("public-store-account")
+            .AddEndpointFilterFactory(RequestShapeValidationEndpointFilter.Create);
+
+        customerAccounts.MapPost("/register", async (
+            string storeSlug,
+            RegisterStoreCustomerRequest request,
+            ICommerceCustomerAccountService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                return Results.Ok(await service.RegisterAsync(storeSlug, request, cancellationToken));
+            }
+            catch (CommerceCustomerAccountValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors);
+            }
+            catch (CommerceStoreNotFoundException)
+            {
+                return Results.NotFound();
+            }
+            catch (CommerceCustomerEmailUnavailableException exception)
+            {
+                return Results.Problem(exception.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+        }).AllowAnonymous();
+
+        customerAccounts.MapPost("/login", async (
+            string storeSlug,
+            StoreCustomerLoginRequest request,
+            ICommerceCustomerAccountService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var session = await service.LoginAsync(storeSlug, request, cancellationToken);
+                return session is null ? Results.Unauthorized() : Results.Ok(session);
+            }
+            catch (CommerceCustomerAccountValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors);
+            }
+        }).AllowAnonymous();
+
+        customerAccounts.MapPost("/verify-email", async (
+            string storeSlug,
+            StoreCustomerEmailTokenRequest request,
+            ICommerceCustomerAccountService service,
+            CancellationToken cancellationToken) =>
+        {
+            var session = await service.ConfirmEmailAsync(storeSlug, request, cancellationToken);
+            return session is null
+                ? Results.BadRequest(new { error = "This verification link is invalid or has expired." })
+                : Results.Ok(session);
+        }).AllowAnonymous();
+
+        customerAccounts.MapPost("/password/forgot", async (
+            string storeSlug,
+            StoreCustomerEmailRequest request,
+            ICommerceCustomerAccountService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (!await service.RequestPasswordResetAsync(storeSlug, request.Email, cancellationToken))
+                return Results.Problem(
+                    "Customer account email delivery is unavailable.",
+                    statusCode: StatusCodes.Status503ServiceUnavailable);
+
+            return Results.Ok(new
+            {
+                message = "If an account exists for this store, a password reset link will be sent."
+            });
+        }).AllowAnonymous();
+
+        customerAccounts.MapPost("/password/reset", async (
+            string storeSlug,
+            StoreCustomerPasswordResetRequest request,
+            ICommerceCustomerAccountService service,
+            CancellationToken cancellationToken) =>
+        {
+            var errors = await service.ResetPasswordAsync(storeSlug, request, cancellationToken);
+            return errors is null ? Results.NoContent() : Results.ValidationProblem(errors);
+        }).AllowAnonymous();
+
+        customerAccounts.MapGet("/orders", async (
+            string storeSlug,
+            ClaimsPrincipal user,
+            ICommerceCustomerAccountService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (!long.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
+                !long.TryParse(user.FindFirstValue("tenant_id"), out var tenantId) ||
+                !long.TryParse(user.FindFirstValue("company_id"), out var companyId))
+                return Results.Unauthorized();
+            var orders = await service.GetOrdersAsync(
+                storeSlug,
+                userId,
+                tenantId,
+                companyId,
+                cancellationToken);
+            return orders is null ? Results.NotFound() : Results.Ok(orders);
+        }).RequireAuthorization("StoreCustomer");
+
+        customerAccounts.MapPost("/orders", async (
+            string storeSlug,
+            CreateCommerceOrderRequest request,
+            ClaimsPrincipal user,
+            ICommerceCustomerAccountService accountService,
+            ICommerceStoreService storeService,
+            CancellationToken cancellationToken) =>
+        {
+            if (!long.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
+                !long.TryParse(user.FindFirstValue("tenant_id"), out var tenantId) ||
+                !long.TryParse(user.FindFirstValue("company_id"), out var companyId) ||
+                user.FindFirstValue(ClaimTypes.Email) is not { Length: > 0 } email)
+                return Results.Unauthorized();
+            if (!await accountService.CanAccessStoreAsync(
+                    storeSlug,
+                    userId,
+                    tenantId,
+                    companyId,
+                    cancellationToken))
+                return Results.NotFound();
+
+            return await CreateOrderAsync(
+                storeSlug,
+                request with { Email = email },
+                storeService,
+                cancellationToken);
+        })
+        .RequireAuthorization("StoreCustomer");
 
         var companies = app.MapGroup("/api/v1/companies/{companyId:long}/commerce")
             .RequireAuthorization(policy => policy.RequireRole("Owner", "Admin"))
@@ -157,5 +258,44 @@ public static class CommerceStoreEndpoints
         });
 
         return app;
+    }
+
+    private static async Task<IResult> CreateOrderAsync(
+        string storeSlug,
+        CreateCommerceOrderRequest request,
+        ICommerceStoreService service,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var order = await service.CreateOrderAsync(storeSlug, request, cancellationToken);
+            return Results.Created(
+                $"/api/v1/public/stores/{storeSlug}/orders/{order.OrderNumber}",
+                order);
+        }
+        catch (CommerceOrderValidationException exception)
+        {
+            return Results.ValidationProblem(exception.Errors);
+        }
+        catch (CommerceStoreNotFoundException)
+        {
+            return Results.NotFound();
+        }
+        catch (CommerceOrderConflictException exception)
+        {
+            return Results.Conflict(new { error = exception.Message });
+        }
+        catch (SslCommerzPaymentValidationException exception)
+        {
+            return Results.ValidationProblem(exception.Errors);
+        }
+        catch (SslCommerzGatewayUnavailableException exception)
+        {
+            return Results.Problem(exception.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+        catch (SslCommerzGatewayException exception)
+        {
+            return Results.Problem(exception.Message, statusCode: StatusCodes.Status502BadGateway);
+        }
     }
 }

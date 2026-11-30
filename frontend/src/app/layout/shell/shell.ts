@@ -24,6 +24,7 @@ interface NavLink {
   label: string;
   path: string;
   icon: string;
+  adminOnly?: boolean;
 }
 
 interface NavSection {
@@ -57,22 +58,21 @@ export class Shell {
   readonly sections: NavSection[] = [
     { label: 'WORKSPACE', links: [{ label: 'Overview', path: '/dashboard', icon: 'fa-house' }] },
     {
-      label: 'GENERAL LEDGER',
+      label: 'SALES & RECEIVABLES',
       links: [
-        { label: 'Chart of accounts', path: '/general-ledger/accounts', icon: 'fa-book-open' },
-        { label: 'Fiscal years', path: '/general-ledger/fiscal-years', icon: 'fa-calendar-days' },
-        { label: 'Accounting periods', path: '/general-ledger/periods', icon: 'fa-calendar' },
-        { label: 'Journals', path: '/general-ledger/journals', icon: 'fa-book' },
-        {
-          label: 'Journal entries',
-          path: '/general-ledger/journal-entries',
-          icon: 'fa-right-left',
-        },
+        { label: 'Customer directory', path: '/customers', icon: 'fa-users' },
+        { label: 'Sales quotes', path: '/sales-quotes', icon: 'fa-file-signature' },
+        { label: 'Sales invoices', path: '/sales-invoices', icon: 'fa-file-invoice-dollar' },
+        { label: 'Credit notes', path: '/sales-credit-notes', icon: 'fa-file-circle-minus' },
       ],
     },
     {
-      label: 'CUSTOMERS & SUPPLIERS',
-      links: [{ label: 'Customers & suppliers', path: '/parties', icon: 'fa-address-book' }],
+      label: 'PURCHASING & PAYABLES',
+      links: [
+        { label: 'Supplier directory', path: '/suppliers', icon: 'fa-truck' },
+        { label: 'Purchase orders', path: '/purchase-orders', icon: 'fa-cart-shopping' },
+        { label: 'Purchase bills', path: '/purchase-bills', icon: 'fa-receipt' },
+      ],
     },
     {
       label: 'INVENTORY',
@@ -90,31 +90,37 @@ export class Shell {
       ],
     },
     {
-      label: 'SALES & RECEIVABLES',
+      label: 'COMMERCE',
       links: [
-        { label: 'Sales quotes', path: '/sales-quotes', icon: 'fa-file-signature' },
-        { label: 'Sales invoices', path: '/sales-invoices', icon: 'fa-file-invoice-dollar' },
-        { label: 'Credit notes', path: '/sales-credit-notes', icon: 'fa-file-circle-minus' },
+        { label: 'Commerce overview', path: '/commerce/overview', icon: 'fa-store', adminOnly: true },
+        { label: 'Orders', path: '/commerce/orders', icon: 'fa-bag-shopping', adminOnly: true },
+        {
+          label: 'Store settings',
+          path: '/commerce/store-settings',
+          icon: 'fa-gear',
+          adminOnly: true,
+        },
       ],
     },
     {
-      label: 'PURCHASING & PAYABLES',
+      label: 'GENERAL LEDGER',
       links: [
-        { label: 'Purchase orders', path: '/purchase-orders', icon: 'fa-cart-shopping' },
-        { label: 'Purchase bills', path: '/purchase-bills', icon: 'fa-receipt' },
+        { label: 'Chart of accounts', path: '/general-ledger/accounts', icon: 'fa-book-open' },
+        { label: 'Fiscal years', path: '/general-ledger/fiscal-years', icon: 'fa-calendar-days' },
+        { label: 'Accounting periods', path: '/general-ledger/periods', icon: 'fa-calendar' },
+        { label: 'Journals', path: '/general-ledger/journals', icon: 'fa-book' },
+        {
+          label: 'Journal entries',
+          path: '/general-ledger/journal-entries',
+          icon: 'fa-right-left',
+        },
       ],
     },
     {
-      label: 'PAYMENTS',
-      links: [{ label: 'Payments', path: '/payments', icon: 'fa-credit-card' }],
-    },
-    {
-      label: 'EXPENSES',
-      links: [{ label: 'Expense reports', path: '/expenses', icon: 'fa-file-invoice' }],
-    },
-    {
-      label: 'BANKING',
+      label: 'CASH & BANKING',
       links: [
+        { label: 'Payments', path: '/payments', icon: 'fa-credit-card' },
+        { label: 'Expense reports', path: '/expenses', icon: 'fa-file-invoice' },
         {
           label: 'Bank reconciliation',
           path: '/banking/reconciliation',
@@ -151,6 +157,12 @@ export class Shell {
       label: 'ADMINISTRATION',
       links: [
         { label: 'Company settings', path: '/settings/company', icon: 'fa-gears' },
+        {
+          label: 'POS register settings',
+          path: '/settings/pos-register',
+          icon: 'fa-cash-register',
+          adminOnly: true,
+        },
         { label: 'Backup & restore', path: '/settings/backup-restore', icon: 'fa-box-archive' },
         { label: 'Notification settings', path: '/settings/notifications', icon: 'fa-bell' },
         { label: 'Email configuration', path: '/settings/email', icon: 'fa-envelope' },
@@ -191,6 +203,16 @@ export class Shell {
 
   get profileInitial(): string {
     return this.auth.profile()?.displayName.trim().charAt(0).toUpperCase() || 'U';
+  }
+
+  isLinkVisible(link: NavLink): boolean {
+    if (this.auth.isAdministrator()) return true;
+    if (link.adminOnly) return false;
+    return ![
+      '/settings/audit-history',
+      '/settings/email',
+      '/settings/backup-restore',
+    ].includes(link.path);
   }
 
   @HostListener('document:keydown.escape')
