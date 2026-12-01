@@ -1,4 +1,5 @@
 using Gasoft.Application.Ecommerce;
+using Gasoft.Application.Common;
 
 namespace Gasoft.Application.Abstractions;
 
@@ -20,6 +21,11 @@ public interface ICommerceStoreService
         CancellationToken cancellationToken);
     Task<IReadOnlyList<CommerceOrderAdminDto>> GetOrdersAsync(
         long companyId,
+        CancellationToken cancellationToken);
+    Task<PagedResultDto<CommerceOrderAdminDto>> GetOrdersPageAsync(
+        long companyId,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken);
     Task<CommerceOrderAdminDto?> FulfillOrderAsync(
         long companyId,

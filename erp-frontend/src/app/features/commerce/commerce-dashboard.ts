@@ -9,6 +9,7 @@ import { appBrandingConfig } from '../../app-branding.config';
 import { apiErrorMessage } from './api-error';
 import { AuthService } from '../../core/auth.service';
 import { InputComponent } from '../../shared/components/input/input.component';
+import { PageChange, PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import {
   CommerceApiService,
   CommerceOrder,
@@ -48,7 +49,7 @@ const viewByRoute: Record<string, View> = {
 
 @Component({
   selector: 'commerce-dashboard',
-  imports: [CommonModule, FormsModule, RouterLink, InputComponent],
+  imports: [CommonModule, FormsModule, RouterLink, InputComponent, PaginationComponent],
   host: { class: 'commerce-scope commerce-dashboard-scope' },
   styleUrl: '../../shared/styles/feature-page.css',
   templateUrl: './commerce-dashboard.html',
@@ -67,6 +68,10 @@ export class CommerceDashboard implements OnInit {
   parties: Party[] = [];
   invoices: Invoice[] = [];
   orders: CommerceOrder[] = [];
+  totalOrderCount = 0;
+  orderPage = 1;
+  orderPageSize = 25;
+  orderTotalPages = 0;
   storeSettings: CommerceStoreSettings | null = null;
   storeSettingsForm = {
     storeSlug: '',
@@ -76,6 +81,7 @@ export class CommerceDashboard implements OnInit {
   };
   search = '';
   loading = true;
+  ordersLoading = false;
   saving = false;
   error = '';
   customerDialog = false;
@@ -87,9 +93,18 @@ export class CommerceDashboard implements OnInit {
       .subscribe(params => {
         const routeView = params.get('view');
         if (routeView && viewByRoute[routeView]) {
+          const previousView = this.view;
           this.view = viewByRoute[routeView];
           this.search = '';
           this.changeDetector.markForCheck();
+          if (this.company && previousView !== this.view) {
+            this.error = '';
+            this.orders = [];
+            this.totalOrderCount = 0;
+            this.orderTotalPages = 0;
+            if (this.view === 'orders') this.loadOrdersPage(this.company.id);
+            else if (this.view === 'overview') this.loadOverviewOrders(this.company.id);
+          }
         } else {
           void this.router.navigate(['/commerce/overview']);
         }
@@ -285,6 +300,14 @@ export class CommerceDashboard implements OnInit {
     });
   }
 
+  onOrderPageChange(change: PageChange): void {
+    const companyId = this.company?.id;
+    if (!companyId) return;
+    this.orderPage = change.page;
+    this.orderPageSize = change.pageSize;
+    this.loadOrdersPage(companyId);
+  }
+
   closeDialogs(): void {
     if (this.saving) return;
     this.customerDialog = false;
@@ -305,11 +328,11 @@ export class CommerceDashboard implements OnInit {
   loadCompany(companyId: number): void {
     this.loading = true;
     this.error = '';
+    this.ordersLoading = this.view === 'orders' || this.view === 'overview';
     forkJoin({
       company: this.api.getCompany(companyId),
       products: this.api.getProducts(companyId),
       invoices: this.api.getInvoices(companyId),
-      orders: this.api.getCommerceOrders(companyId),
       customers: this.api.getCustomers(),
       storeSettings: this.api.getCommerceStoreSettings(companyId),
     }).subscribe({
@@ -317,7 +340,6 @@ export class CommerceDashboard implements OnInit {
         this.company = result.company;
         this.products = result.products;
         this.invoices = result.invoices;
-        this.orders = result.orders;
         this.parties = result.customers;
         this.storeSettings = result.storeSettings;
         this.storeSettingsForm = {
@@ -328,10 +350,57 @@ export class CommerceDashboard implements OnInit {
         };
         this.loading = false;
         this.changeDetector.markForCheck();
+        if (this.view === 'orders') this.loadOrdersPage(companyId);
+        else if (this.view === 'overview') this.loadOverviewOrders(companyId);
+        else {
+          this.orders = [];
+          this.ordersLoading = false;
+        }
       },
       error: error => {
         this.loading = false;
+        this.ordersLoading = false;
         this.error = apiErrorMessage(error, 'Could not load commerce data for this company.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  private loadOrdersPage(companyId: number): void {
+    this.ordersLoading = true;
+    this.api.getCommerceOrdersPage(companyId, this.orderPage, this.orderPageSize).subscribe({
+      next: result => {
+        this.orders = result.items;
+        this.orderPage = result.page;
+        this.orderPageSize = result.pageSize;
+        this.totalOrderCount = result.totalCount;
+        this.orderTotalPages = result.totalPages;
+        this.ordersLoading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.orders = [];
+        this.totalOrderCount = 0;
+        this.orderTotalPages = 0;
+        this.ordersLoading = false;
+        this.error = apiErrorMessage(error, 'Could not load store orders.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  private loadOverviewOrders(companyId: number): void {
+    this.ordersLoading = true;
+    this.api.getCommerceOrders(companyId).subscribe({
+      next: orders => {
+        this.orders = orders;
+        this.ordersLoading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.orders = [];
+        this.ordersLoading = false;
+        this.error = apiErrorMessage(error, 'Could not load commerce order activity.');
         this.changeDetector.markForCheck();
       },
     });

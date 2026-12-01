@@ -123,4 +123,26 @@ describe('CommerceStorefront checkout', () => {
     page.search = 'printers';
     expect(page.filteredProducts).toEqual([]);
   });
+
+  it('uses the storefront theme class for success toasts', () => {
+    const toast = TestBed.inject(HotToastService);
+    const product = {
+      id: 12,
+      categoryId: 3,
+      categoryName: 'Consumables',
+      sku: 'ITEM-12',
+      name: 'Test product',
+      description: null,
+      unitCode: 'EA',
+      unitPrice: 25,
+      currencyCode: 'BDT',
+      imageUrl: null,
+    };
+
+    page.addToCart(product);
+
+    expect(toast.success).toHaveBeenCalledWith('Test product added to bag.', {
+      className: 'store-toast store-toast-success',
+    });
+  });
 });

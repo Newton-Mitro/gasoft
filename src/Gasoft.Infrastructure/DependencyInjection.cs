@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Gasoft.Infrastructure;
 
@@ -89,9 +90,20 @@ public static class DependencyInjection
         services.Configure<DataProtectionTokenProviderOptions>(options =>
             options.TokenLifespan = TimeSpan.FromMinutes(30));
         services.AddOptions<EmailOptions>()
-            .Bind(configuration.GetSection(EmailOptions.SectionName));
+            .Bind(configuration.GetSection(EmailOptions.SectionName))
+            .Validate(options => options.IsSupportedMailer, "Email:Mailer must be either 'smtp' or 'log'.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.LogPath), "Email:LogPath cannot be empty.")
+            .ValidateOnStart();
         services.AddTransient<IEmailSender, SmtpEmailSender>();
-        services.AddTransient<ISmtpEmailTransport, SmtpEmailTransport>();
+        services.AddTransient<SmtpEmailTransport>();
+        services.AddTransient<LogEmailTransport>();
+        services.AddTransient<ISmtpEmailTransport>(provider =>
+        {
+            var emailOptions = provider.GetRequiredService<IOptions<EmailOptions>>().Value;
+            return emailOptions.IsLogMailer
+                ? provider.GetRequiredService<LogEmailTransport>()
+                : provider.GetRequiredService<SmtpEmailTransport>();
+        });
         services.AddSingleton<IEmailPasswordProtector, EmailPasswordProtector>();
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))

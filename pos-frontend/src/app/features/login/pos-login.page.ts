@@ -11,7 +11,10 @@ import { posBranding } from '../../core/pos-branding';
     <main class="signin">
       <section class="signin-story">
         <div class="story-top">
-          <a class="wordmark" href="/" aria-label="Counter home"><span class="mark">g.</span> counter</a>
+          <a class="wordmark" href="/" aria-label="Finora Counter home">
+            <img class="brand-mark" src="finora-logo.svg" alt="" />
+            <span>{{ businessName }}</span><span class="wordmark-product">Counter</span>
+          </a>
           <span class="live"><i></i> REGISTER ACCESS</span>
         </div>
         <div class="story-middle">
@@ -28,7 +31,10 @@ import { posBranding } from '../../core/pos-branding';
       </section>
 
       <section class="signin-side">
-        <div class="mobile-mark"><span class="mark">g.</span> counter</div>
+        <a class="wordmark mobile-mark" href="/" aria-label="Finora Counter home">
+          <img class="brand-mark" src="finora-logo.svg" alt="" />
+          <span>{{ businessName }}</span><span class="wordmark-product">Counter</span>
+        </a>
         <div class="signin-card">
           <div class="step-tag"><span>{{ workspaces ? '02' : '01' }}</span> / 02</div>
           @if (!workspaces) {

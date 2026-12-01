@@ -215,6 +215,18 @@ public static class CommerceStoreEndpoints
             CancellationToken cancellationToken) =>
                 Results.Ok(await service.GetOrdersAsync(companyId, cancellationToken)));
 
+        companies.MapGet("/orders/page", async (
+            long companyId,
+            int page,
+            int pageSize,
+            ICommerceStoreService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (page < 1 || pageSize is < 1 or > 100)
+                return Results.BadRequest(new { error = "Page must be positive and page size must be between 1 and 100." });
+            return Results.Ok(await service.GetOrdersPageAsync(companyId, page, pageSize, cancellationToken));
+        });
+
         companies.MapPost("/orders/{orderId:long}/fulfill", async (
             long companyId,
             long orderId,

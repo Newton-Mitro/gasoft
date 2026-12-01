@@ -230,7 +230,9 @@ export class CommerceStorefront implements OnInit {
 
   addToCart(product: StoreProduct): void {
     this.setQuantity(product, (this.cart.get(product.id) ?? 0) + 1);
-    this.toast.success(`${product.name} added to bag.`);
+    this.toast.success(`${product.name} added to bag.`, {
+      className: 'store-toast store-toast-success',
+    });
   }
 
   beginCheckout(): void {
@@ -424,7 +426,10 @@ export class CommerceStorefront implements OnInit {
       },
       error: error => {
         this.submitting = false;
-        this.toast.error(apiErrorMessage(error, 'We could not submit your order. Please review the details and try again.'));
+        this.toast.error(
+          apiErrorMessage(error, 'We could not submit your order. Please review the details and try again.'),
+          { className: 'store-toast store-toast-error' },
+        );
         this.changeDetector.markForCheck();
       },
     });

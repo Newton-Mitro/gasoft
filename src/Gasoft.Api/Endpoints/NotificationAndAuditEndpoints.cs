@@ -82,7 +82,7 @@ public static class NotificationAndAuditEndpoints
                 !string.IsNullOrWhiteSpace(tenantEmailConfiguration.FromEmail) &&
                 (string.IsNullOrWhiteSpace(tenantEmailConfiguration.SmtpUsername) ||
                  !string.IsNullOrEmpty(tenantEmailConfiguration.ProtectedSmtpPassword));
-            var globalEmailConfigured = emailOptions.Value.IsSmtpConfigured;
+            var globalEmailConfigured = emailOptions.Value.CanDeliverEmail;
             var emailConfigurationSource = tenantEmailConfigured
                 ? "tenant"
                 : globalEmailConfigured ? "global" : "none";

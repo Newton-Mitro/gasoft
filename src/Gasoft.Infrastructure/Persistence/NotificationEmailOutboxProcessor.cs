@@ -118,7 +118,7 @@ public sealed class NotificationEmailOutboxProcessor(
             !string.IsNullOrWhiteSpace(configuration.FromEmail) &&
             (string.IsNullOrWhiteSpace(configuration.SmtpUsername) ||
              !string.IsNullOrEmpty(configuration.ProtectedSmtpPassword));
-        var useGlobalSmtp = !tenantSmtpConfigured && emailOptions.Value.IsSmtpConfigured;
+        var useGlobalSmtp = !tenantSmtpConfigured && emailOptions.Value.CanDeliverEmail;
         if (!tenantSmtpConfigured && !useGlobalSmtp)
         {
             logger.LogWarning(

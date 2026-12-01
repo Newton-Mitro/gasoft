@@ -1,6 +1,8 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
+import { PagedResult } from '../../shared/models/paged-result.model';
+import { parsePagedResult } from '../../shared/utils/paged-result';
 
 export interface Company {
   id: number;
@@ -201,6 +203,12 @@ export class CommerceApiService {
     return this.http.get<CommerceOrder[]>(`/api/v1/companies/${companyId}/commerce/orders`);
   }
 
+  getCommerceOrdersPage(companyId: number, page: number, pageSize: number): Observable<PagedResult<CommerceOrder>> {
+    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    return this.http.get<unknown>(`/api/v1/companies/${companyId}/commerce/orders/page`, { params })
+      .pipe(map(result => parsePagedResult(result, isCommerceOrder, 'commerce orders')));
+  }
+
   fulfillCommerceOrder(companyId: number, orderId: number, paymentReceived: boolean): Observable<CommerceOrder> {
     return this.http.post<CommerceOrder>(
       `/api/v1/companies/${companyId}/commerce/orders/${orderId}/fulfill`,
@@ -291,4 +299,34 @@ export class CommerceApiService {
   private customerAuthorization(accessToken: string): HttpHeaders {
     return new HttpHeaders({ Authorization: `Bearer ${accessToken}` });
   }
+}
+
+function isCommerceOrder(value: unknown): value is CommerceOrder {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const order = value as Record<string, unknown>;
+  return Number.isSafeInteger(order['id']) &&
+    typeof order['orderNumber'] === 'string' &&
+    typeof order['status'] === 'string' &&
+    typeof order['paymentMethod'] === 'string' &&
+    typeof order['paymentStatus'] === 'string' &&
+    typeof order['currencyCode'] === 'string' &&
+    isFiniteNumber(order['grandTotal']) &&
+    typeof order['createdAt'] === 'string' &&
+    Array.isArray(order['lines']) &&
+    order['lines'].every(isCommerceOrderLine);
+}
+
+function isCommerceOrderLine(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const line = value as Record<string, unknown>;
+  return Number.isSafeInteger(line['productId']) &&
+    typeof line['sku'] === 'string' &&
+    typeof line['name'] === 'string' &&
+    isFiniteNumber(line['quantity']) &&
+    isFiniteNumber(line['unitPrice']) &&
+    isFiniteNumber(line['total']);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
 }

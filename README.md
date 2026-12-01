@@ -53,7 +53,7 @@ Run `openssl rand -hex 32` a second time for a separate value, then put the gene
 
 To use the AI assistant in the Docker setup, install and start Ollama on the host and pull the configured model with `ollama pull qwen2.5:3b`. The API container connects to `OLLAMA_BASE_URL` (defaults to `http://host.docker.internal:11434`) and requests `OLLAMA_MODEL` (defaults to `qwen2.5:3b`). Ensure Ollama is reachable from Docker; on Linux, configure Ollama to listen on an address accessible to Docker and restrict access with your firewall. After changing these values, apply them with `docker compose up -d api`.
 
-Store customer accounts use email verification and password-reset links. To enable them in Docker, set `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT`, `EMAIL_SMTP_USERNAME`, `EMAIL_SMTP_PASSWORD`, and `EMAIL_FROM_ADDRESS` in `.env`, then restart the API. Guest checkout remains available without email configuration.
+Store customer accounts use email verification and password-reset links. In Development, emails are written to `src/Gasoft.Api/App_Data/logs/mail.log` (and `/app/App_Data/logs/mail.log` in Docker), so account flows can be tested without SMTP. Set `EMAIL_MAILER=smtp` and configure `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT`, `EMAIL_SMTP_USERNAME`, `EMAIL_SMTP_PASSWORD`, and `EMAIL_FROM_ADDRESS` in `.env` to send real emails. Guest checkout remains available without email configuration.
 
 To enable POS or storefront online payments, add your SSLCOMMERZ sandbox `store_id` and `store_passwd` to `.env` as `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD`. Keep `SSLCOMMERZ_SANDBOX=true` while testing and set `SSLCOMMERZ_CALLBACK_BASE_URL` to the public HTTPS origin of the API. SSLCOMMERZ must be able to reach the success, failure, cancellation, and IPN callback routes; a localhost URL is not reachable by the gateway. Customers return to the POS at `POS_URL` and to the standalone storefront at `STOREFRONT_URL`; `APP_URL` remains the main app origin. After changing gateway configuration, restart the API with `docker compose up -d api`.
 
@@ -120,11 +120,17 @@ dotnet user-secrets set "Ai:Ollama:Model" "qwen2.5:3b" --project src/Gasoft.Api
 
 Restart the API after changing these settings. Conversations and bounded report summaries are sent to the configured Ollama server; keep the URL local if data should remain on this machine.
 
-To enable storefront customer registration, verification, and password reset, configure the API's email sender, main-app URL, and storefront URL:
+Development defaults use `http://localhost:4200` for the main app and `http://localhost:4301` for the storefront. If you use different local URLs, override them:
 
 ```sh
 dotnet user-secrets set "Email:FrontendBaseUrl" "http://localhost:4200" --project src/Gasoft.Api
 dotnet user-secrets set "Email:CommerceFrontendBaseUrl" "http://localhost:4301" --project src/Gasoft.Api
+```
+
+In Development, the default mailer logs messages to `src/Gasoft.Api/App_Data/logs/mail.log`; SMTP is not required for testing customer account flows. To send real email instead, set the mailer to SMTP and provide valid SMTP settings:
+
+```sh
+dotnet user-secrets set "Email:Mailer" "smtp" --project src/Gasoft.Api
 dotnet user-secrets set "Email:SmtpHost" "<smtp-host>" --project src/Gasoft.Api
 dotnet user-secrets set "Email:SmtpPort" "587" --project src/Gasoft.Api
 dotnet user-secrets set "Email:SmtpUsername" "<smtp-username>" --project src/Gasoft.Api

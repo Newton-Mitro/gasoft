@@ -1,17 +1,29 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HotToastService } from '@ngxpert/hot-toast';
+import { of } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { CommerceApiService, CommerceOrder, Invoice } from './commerce-api.service';
 import { CommerceDashboard } from './commerce-dashboard';
 
 describe('CommerceDashboard analytics', () => {
+  let requestedOrderPage: [number, number, number] | null;
+
   beforeEach(() => {
+    requestedOrderPage = null;
     TestBed.configureTestingModule({
       imports: [CommerceDashboard],
       providers: [
         { provide: AuthService, useValue: {} },
-        { provide: CommerceApiService, useValue: {} },
+        {
+          provide: CommerceApiService,
+          useValue: {
+            getCommerceOrdersPage: (companyId: number, page: number, pageSize: number) => {
+              requestedOrderPage = [companyId, page, pageSize];
+              return of({ items: [], page, pageSize, totalCount: 51, totalPages: 2 });
+            },
+          },
+        },
         { provide: HotToastService, useValue: {} },
         { provide: ActivatedRoute, useValue: {} },
         { provide: Router, useValue: {} },
@@ -81,5 +93,23 @@ describe('CommerceDashboard analytics', () => {
       { status: 'AwaitingFulfillment', label: 'Awaiting Fulfillment', count: 2, share: (2 / 3) * 100 },
       { status: 'Fulfilled', label: 'Fulfilled', count: 1, share: (1 / 3) * 100 },
     ]);
+  });
+
+  it('requests the selected order page from the server and applies returned totals', () => {
+    const dashboard = createDashboard();
+    dashboard.company = {
+      id: 42,
+      code: 'ACME',
+      legalName: 'Acme',
+      functionalCurrencyCode: 'USD',
+    };
+
+    dashboard.onOrderPageChange({ page: 2, pageSize: 50 });
+
+    expect(requestedOrderPage).toEqual([42, 2, 50]);
+    expect(dashboard.orders).toEqual([]);
+    expect(dashboard.orderPage).toBe(2);
+    expect(dashboard.totalOrderCount).toBe(51);
+    expect(dashboard.orderTotalPages).toBe(2);
   });
 });

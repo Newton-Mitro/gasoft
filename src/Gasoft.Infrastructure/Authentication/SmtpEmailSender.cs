@@ -11,7 +11,7 @@ public sealed class SmtpEmailSender(
     private readonly EmailOptions settings = options.Value;
 
     public bool IsConfigured => settings.IsConfigured;
-    public bool CanSendEmail => settings.IsSmtpConfigured;
+    public bool CanSendEmail => settings.CanDeliverEmail;
 
     public async Task SendPasswordResetAsync(
         string email,

@@ -110,8 +110,10 @@
             </section>
             <div class="notice-banner"><span class="notice-icon">i</span><p><strong>Accounting and stock update when you fulfill.</strong> Cash-on-delivery orders require confirming payment collection. Online orders must have verified gateway payment.</p></div>
             <section class="panel table-panel data-panel">
-              <div class="list-toolbar"><div class="list-title"><h2>All store orders <span class="count-badge">{{ orders.length }}</span></h2><p>Newest orders are shown first.</p></div></div>
-              @if (orders.length) {
+              <div class="list-toolbar"><div class="list-title"><h2>All store orders <span class="count-badge">{{ totalOrderCount }}</span></h2><p>Newest orders are shown first.</p></div></div>
+              @if (ordersLoading) {
+                <div class="loading-card"><span class="spinner"></span> Loading store orders…</div>
+              } @else if (orders.length) {
                 <div class="table-scroll"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>ITEMS</th><th>PAYMENT</th><th>STATUS</th><th>TOTAL</th><th></th></tr></thead><tbody>
                   @for (order of orders; track order.id) {
                     <tr><td><strong class="row-title">{{ order.orderNumber }}</strong><small class="sub-cell">{{ order.createdAt | date:'mediumDate' }}</small></td><td><strong class="row-title">{{ order.customerName }}</strong><small class="sub-cell">{{ order.customerEmail }}</small></td><td>{{ order.lines.length }} item{{ order.lines.length === 1 ? '' : 's' }}</td><td><span class="payment-method">{{ order.paymentMethod === 'SslCommerz' ? 'Online · ' : 'COD · ' }}{{ order.paymentStatus }}</span></td><td><span [class]="'status-pill ' + statusClass(order.status)">{{ order.status }}</span></td><td><strong>{{ order.grandTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</strong></td><td class="action-cell">@if (order.status === 'AwaitingFulfillment') { <button type="button" class="button primary table-action fulfill-action" [disabled]="saving" (click)="fulfillOrder(order)">{{ order.paymentMethod === 'CashOnDelivery' ? 'Collect & fulfill' : 'Fulfill' }}</button> }</td></tr>
@@ -120,6 +122,14 @@
               } @else {
                 <div class="empty-state"><span class="empty-symbol">▤</span><h3>No store orders yet</h3><p>Once your public store is published, customer orders will show up here.</p><button class="button primary" type="button" (click)="setView('storeSettings')">Set up your store</button></div>
               }
+              <app-pagination
+                [loading]="ordersLoading"
+                [page]="orderPage"
+                [pageSize]="orderPageSize"
+                [totalCount]="totalOrderCount"
+                [totalPages]="orderTotalPages"
+                (pageChange)="onOrderPageChange($event)"
+              />
             </section>
           }
           @case ('sales') {

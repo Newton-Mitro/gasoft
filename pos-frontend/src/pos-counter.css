@@ -20,6 +20,7 @@ pos-counter-page { display: block; min-height: 100vh; }
 .icon-button:focus-visible, .payment-mode-toggle button:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 3px; }
 .theme-menu { position: relative; }
 .theme-menu > summary { display: grid; place-items: center; list-style: none; cursor: pointer; }
+.theme-menu-button svg { display: block; width: 19px; height: 19px; }
 .theme-menu > summary::-webkit-details-marker { display: none; }
 .theme-popover { position: absolute; z-index: 12; top: calc(100% + 10px); right: 0; display: grid; width: 220px; gap: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); box-shadow: var(--shadow); }
 .theme-popover > p { margin: 0; color: var(--ink); font-size: 11px; font-weight: 800; }

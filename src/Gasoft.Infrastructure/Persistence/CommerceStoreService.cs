@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Gasoft.Application.Abstractions;
 using Gasoft.Application.Billing;
+using Gasoft.Application.Common;
 using Gasoft.Application.Ecommerce;
 using Gasoft.Domain.Entities;
 using Gasoft.Infrastructure.Payments;
@@ -389,6 +390,30 @@ public sealed class CommerceStoreService(
             .Take(500)
             .ToListAsync(cancellationToken);
         return orders.Select(ToAdminDto).ToArray();
+    }
+
+    public async Task<PagedResultDto<CommerceOrderAdminDto>> GetOrdersPageAsync(
+        long companyId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        await EnsureCompanyAsync(companyId, cancellationToken);
+        var result = await PagedQuery.ToPageAsync(
+            db.CommerceOrders.AsNoTracking()
+                .Where(item => item.CompanyId == companyId)
+                .OrderByDescending(item => item.CreatedAt)
+                .ThenByDescending(item => item.Id),
+            page,
+            pageSize,
+            order => order,
+            cancellationToken);
+        return new PagedResultDto<CommerceOrderAdminDto>(
+            result.Items.Select(ToAdminDto).ToArray(),
+            result.Page,
+            result.PageSize,
+            result.TotalCount,
+            result.TotalPages);
     }
 
     public async Task<CommerceOrderAdminDto?> FulfillOrderAsync(
