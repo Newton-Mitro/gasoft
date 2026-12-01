@@ -8,15 +8,12 @@ import { PosNotificationService } from '../../core/pos-notification.service';
 import {
   PosApiService,
   PosBalance,
-  PosChoice,
   PosCustomer,
   PosItem,
-  PosPeriod,
   PosQuote,
   PosQuoteInput,
   PosSaleInput,
   PosSaleResult,
-  PosSetupOptions,
   PosSettings,
   PosTender,
   StartSslCommerzPaymentInput,
@@ -29,13 +26,6 @@ interface CartLine {
 }
 
 type SettingKey = keyof PosSettings;
-
-interface SetupField {
-  key: SettingKey;
-  label: string;
-  options: PosChoice[];
-  optional?: boolean;
-}
 
 type PaymentMethod = PosTender['method'] | 'SSLCOMMERZ';
 
@@ -95,18 +85,15 @@ export class CounterPage implements OnInit {
   private itemsLoaded = false;
   private companyLoaded = false;
   private stockLoaded = false;
-  setupOptionsLoaded = false;
+  settingsLoaded = false;
   customersLoaded = false;
   loading = true;
   companyLoading = true;
   stockLoading = true;
-  setupLoading = false;
+  settingsLoading = false;
   customersLoading = false;
   saving = false;
-  savingSettings = false;
   error = '';
-  setupError = '';
-  settingsOpen = false;
   paymentOpen = false;
   receiptOpen = false;
   search = '';
@@ -116,14 +103,6 @@ export class CounterPage implements OnInit {
   walkInCustomer: PosCustomer | null = null;
   companyName = '';
   currencyCode = '';
-  warehouseOptions: PosChoice[] = [];
-  journalOptions: PosChoice[] = [];
-  periodOptions: PosPeriod[] = [];
-  revenueAccounts: PosChoice[] = [];
-  assetAccounts: PosChoice[] = [];
-  liabilityAccounts: PosChoice[] = [];
-  expenseAccounts: PosChoice[] = [];
-  taxCodes: PosChoice[] = [];
   settings: PosSettings = { ...EMPTY_SETTINGS };
   selectedCustomerId: number | null = null;
   cart: CartLine[] = [];
@@ -155,7 +134,7 @@ export class CounterPage implements OnInit {
     this.loadItems(companyId);
     this.loadCompany(companyId);
     this.loadStock(companyId);
-    this.loadSetupOptions(companyId);
+    this.loadSettings(companyId);
     this.loadCustomers();
     this.resumeSslCommerzPayment(companyId);
   }
@@ -171,7 +150,7 @@ export class CounterPage implements OnInit {
     if (!this.itemsLoaded && !this.loading) this.loadItems(companyId);
     if (!this.companyLoaded && !this.companyLoading) this.loadCompany(companyId);
     if (!this.stockLoaded && !this.stockLoading) this.loadStock(companyId);
-    if (!this.setupOptionsLoaded && !this.setupLoading) this.loadSetupOptions(companyId);
+    if (!this.settingsLoaded && !this.settingsLoading) this.loadSettings(companyId);
     if (!this.customersLoaded && !this.customersLoading) this.loadCustomers();
   }
 
@@ -249,30 +228,25 @@ export class CounterPage implements OnInit {
     });
   }
 
-  private loadSetupOptions(companyId: number): void {
-    this.setupLoading = true;
-    this.setupError = '';
+  private loadSettings(companyId: number): void {
+    this.settingsLoading = true;
     this.error = '';
-    this.api.loadSetupOptions(companyId).pipe(
-      tap(data => this.applySetupOptions(data)),
-    ).subscribe({
-      next: () => {
-        this.setupLoading = false;
-        this.setupOptionsLoaded = true;
-        this.settingsOpen = !this.setupComplete;
+    this.api.loadSettings(companyId).subscribe({
+      next: settings => {
+        this.settings = settings;
+        this.settingsLoading = false;
+        this.settingsLoaded = true;
         this.changeDetectorRef.markForCheck();
       },
       error: error => {
-        this.setupLoading = false;
-        this.setupError = message(error, 'Could not load register setup options.');
-        this.error = this.setupError;
+        this.settingsLoading = false;
+        this.error = message(error, 'Could not load POS register settings from ERP.');
         this.changeDetectorRef.markForCheck();
       },
       complete: () => {
-        if (this.setupLoading) {
-          this.setupLoading = false;
-          this.setupError = 'Register setup options completed without a response. Please retry.';
-          this.error = this.setupError;
+        if (this.settingsLoading) {
+          this.settingsLoading = false;
+          this.error = 'POS register settings completed without a response. Please retry.';
         }
         this.changeDetectorRef.markForCheck();
       },
@@ -321,67 +295,8 @@ export class CounterPage implements OnInit {
     return this.cart.reduce((sum, line) => sum + line.quantity * Number(line.item.unitSellingPrice), 0);
   }
 
-  get setupFields(): SetupField[] {
-    return [
-      { key: 'warehouseId', label: 'Stock location', options: this.warehouseOptions },
-      { key: 'journalId', label: 'Sales journal', options: this.journalOptions },
-      { key: 'accountingPeriodId', label: 'Open accounting period', options: this.periodOptions.filter(period => period.status === 'Open') },
-      { key: 'revenueAccountId', label: 'Sales revenue', options: this.revenueAccounts },
-      { key: 'receivableAccountId', label: 'Receivables', options: this.assetAccounts },
-      { key: 'settlementAccountId', label: 'Cash settlement', options: this.assetAccounts },
-      { key: 'cardSettlementAccountId', label: 'Card settlement', options: this.assetAccounts },
-      { key: 'bankTransferSettlementAccountId', label: 'Bank transfer settlement', options: this.assetAccounts },
-      { key: 'mobileWalletSettlementAccountId', label: 'Mobile wallet settlement', options: this.assetAccounts },
-      { key: 'otherSettlementAccountId', label: 'Other settlement', options: this.assetAccounts },
-      { key: 'inventoryAccountId', label: 'Inventory asset', options: this.assetAccounts },
-      { key: 'costOfGoodsSoldAccountId', label: 'Cost of goods sold', options: this.expenseAccounts },
-      { key: 'loyaltyLiabilityAccountId', label: 'Loyalty points liability', options: this.liabilityAccounts },
-      { key: 'loyaltyExpenseAccountId', label: 'Loyalty rewards expense', options: this.expenseAccounts },
-      { key: 'taxCodeId', label: 'Sales tax code', options: this.taxCodes, optional: true },
-      ...(this.settings.taxCodeId
-        ? [{ key: 'taxAccountId' as const, label: 'Tax liability account', options: this.liabilityAccounts }]
-        : []),
-    ];
-  }
-
-  get periodError(): string {
-    const period = this.periodOptions.find(option => option.value === this.settings.accountingPeriodId);
-    if (!period || period.status !== 'Open') return 'Select an open period that includes today.';
-    const today = localDate();
-    return period.startsOn.slice(0, 10) <= today && period.endsOn.slice(0, 10) >= today
-      ? ''
-      : 'The selected accounting period does not include today.';
-  }
-
-  get setupComplete(): boolean {
-    const required: Array<[SettingKey, PosChoice[]]> = [
-      ['warehouseId', this.warehouseOptions],
-      ['journalId', this.journalOptions],
-      ['accountingPeriodId', this.periodOptions],
-      ['revenueAccountId', this.revenueAccounts],
-      ['receivableAccountId', this.assetAccounts],
-      ['settlementAccountId', this.assetAccounts],
-      ['cardSettlementAccountId', this.assetAccounts],
-      ['bankTransferSettlementAccountId', this.assetAccounts],
-      ['mobileWalletSettlementAccountId', this.assetAccounts],
-      ['otherSettlementAccountId', this.assetAccounts],
-      ['inventoryAccountId', this.assetAccounts],
-      ['costOfGoodsSoldAccountId', this.expenseAccounts],
-      ['loyaltyLiabilityAccountId', this.liabilityAccounts],
-      ['loyaltyExpenseAccountId', this.expenseAccounts],
-    ];
-    const allSelected = required.every(([key, options]) =>
-      Number.isSafeInteger(this.settings[key]) &&
-      options.some(option => option.value === this.settings[key]),
-    );
-    const taxSelected = this.settings.taxCodeId === null ||
-      this.taxCodes.some(option => option.value === this.settings.taxCodeId) &&
-      this.liabilityAccounts.some(option => option.value === this.settings.taxAccountId);
-    return allSelected && !this.periodError && taxSelected;
-  }
-
   get canCheckout(): boolean {
-    return this.setupComplete && this.cart.length > 0 &&
+    return this.settingsLoaded && this.cart.length > 0 &&
       this.selectedCustomerId !== null &&
       this.cart.every(line => line.quantity > 0 &&
         line.quantity <= this.availableQuantity(line.item.id) &&
@@ -390,14 +305,6 @@ export class CounterPage implements OnInit {
 
   isPositiveAmount(value: number | string): boolean {
     return Number(value) > 0;
-  }
-
-  get isAdministrator(): boolean {
-    return this.auth.isAdministrator();
-  }
-
-  get currentSettingsComplete(): boolean {
-    return this.setupComplete;
   }
 
   availableQuantity(itemId: number): number {
@@ -469,44 +376,9 @@ export class CounterPage implements OnInit {
     this.notifications.info('Current order cleared.');
   }
 
-  changeSetting(key: SettingKey, value: number | null): void {
-    this.settings = { ...this.settings, [key]: value };
-    if (key === 'taxCodeId' && value === null) this.settings.taxAccountId = null;
-    this.setupError = '';
-  }
-
-  saveSettings(): void {
-    const companyId = this.auth.companyId();
-    if (!companyId || !this.isAdministrator || !this.setupComplete || this.savingSettings) {
-      this.setupError = this.isAdministrator
-        ? 'Complete the required register settings before saving.'
-        : 'Only company administrators can save register settings.';
-      return;
-    }
-    this.savingSettings = true;
-    this.setupError = '';
-    this.api.saveSettings(companyId, this.settings).subscribe({
-      next: settings => {
-        this.settings = settings;
-        this.savingSettings = false;
-        this.settingsOpen = false;
-        this.notifications.success('Register settings saved.');
-        this.changeDetectorRef.markForCheck();
-      },
-      error: error => {
-        this.savingSettings = false;
-        this.setupError = message(error, 'Could not save register settings.');
-        this.changeDetectorRef.markForCheck();
-      },
-    });
-  }
-
   takePayment(): void {
     if (!this.canCheckout) {
-      this.error = this.setupComplete
-        ? 'Choose a customer and add available, correctly priced items before checkout.'
-        : 'Finish the required register setup before taking a payment.';
-      if (!this.setupComplete) this.settingsOpen = true;
+      this.error = 'Choose a customer and add available, correctly priced items before checkout.';
       return;
     }
     const companyId = this.auth.companyId();
@@ -654,18 +526,6 @@ export class CounterPage implements OnInit {
     const amount = Number(value);
     if (!Number.isFinite(amount) || !this.currencyCode) return String(value);
     return new Intl.NumberFormat(undefined, { style: 'currency', currency: this.currencyCode }).format(amount);
-  }
-
-  private applySetupOptions(data: PosSetupOptions): void {
-    this.settings = { ...data.settings };
-    this.warehouseOptions = data.warehouses;
-    this.journalOptions = data.journals;
-    this.periodOptions = data.periods;
-    this.revenueAccounts = data.revenueAccounts;
-    this.assetAccounts = data.assetAccounts;
-    this.liabilityAccounts = data.liabilityAccounts;
-    this.expenseAccounts = data.expenseAccounts;
-    this.taxCodes = data.taxCodes;
   }
 
   private applyCustomers(customers: PosCustomer[], walkInCustomer: PosCustomer): void {

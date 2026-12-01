@@ -63,9 +63,9 @@ Start the app from the repository root:
 docker compose up --build -d
 ```
 
-Compose starts PostgreSQL, applies the EF Core migrations to its persistent database volume, and then starts the API, main app, standalone storefront app, and POS app. Open Gasoft at [http://localhost:4200](http://localhost:4200), the storefront app at [http://localhost:4301](http://localhost:4301), and POS at [http://pos.localhost:4300](http://pos.localhost:4300). Commerce admin is part of Gasoft at `/commerce`. Publish a company's store in Commerce to make its storefront available at `http://localhost:4301/shop/<store-slug>`; storefront pages are served only by the standalone app. Orders are fulfilled into Gasoft invoices and inventory. POS has its own sign-in session, cashier-focused design, and uses the existing API. The API health check is at [http://localhost:5035/health](http://localhost:5035/health).
+Compose starts PostgreSQL, applies the EF Core migrations to its persistent database volume, and then starts the API, main app, standalone storefront app, and POS app. Open Gasoft at [http://localhost:4200](http://localhost:4200), the configured store at [http://localhost:4301](http://localhost:4301), and POS at [http://pos.localhost:4300](http://pos.localhost:4300). Commerce admin is part of Gasoft at `/commerce`. Set `STOREFRONT_STORE_SLUG` in `.env` to choose which published store the standalone storefront opens at its base URL; each store also remains available at `/shop/<store-slug>`. Orders are fulfilled into Gasoft invoices and inventory. POS has its own sign-in session, cashier-focused design, and uses the existing API. The API health check is at [http://localhost:5035/health](http://localhost:5035/health).
 
-Each store uses the path `/shop/<store-slug>` in the standalone storefront app. Set `STOREFRONT_URL` to its public HTTPS origin for customer email links and payment returns; set `APP_URL` to the main app origin. Configure a publicly reachable HTTPS `SSLCOMMERZ_CALLBACK_BASE_URL` as above.
+Each store is available at `/shop/<store-slug>` in the standalone storefront app. The base URL opens the store selected by `STOREFRONT_STORE_SLUG` in `.env` (defaults to `apple`). Set `STOREFRONT_URL` to the public HTTPS origin for customer email links and payment returns; set `APP_URL` to the main app origin. Configure a publicly reachable HTTPS `SSLCOMMERZ_CALLBACK_BASE_URL` as above.
 
 Stop the containers with `docker compose down`. The PostgreSQL database and uploaded files are stored in persistent volumes. To permanently delete the database and uploads, use `docker compose down --volumes`; this is destructive.
 
@@ -73,7 +73,7 @@ This Compose configuration is intended for local development, not production dep
 
 ## Run locally
 
-The native setup runs the API and frontend in separate terminals. The commands below assume a Linux development environment; use your PostgreSQL service's equivalent commands on other operating systems.
+The native setup runs the API and ERP frontend in separate terminals. The commands below assume a Linux development environment; use your PostgreSQL service's equivalent commands on other operating systems.
 
 ### 1. Create a fresh PostgreSQL database
 
@@ -168,21 +168,22 @@ The API listens at `http://localhost:5035`. Check that it is running:
 curl http://localhost:5035/health
 ```
 
-### 5. Start the frontend
+### 5. Start the ERP frontend
 
-In a second terminal, start the main frontend:
+In a second terminal, start the ERP frontend:
 
 ```sh
-cd frontend
+cd erp-frontend
 npm ci
 npm start
 ```
 
-In another terminal, start the storefront app on port 4301:
+In another terminal, start the storefront app on port 4301. The base URL opens the store configured by `STOREFRONT_STORE_SLUG` in the repository-root `.env` file (default `apple`):
 
 ```sh
-cd frontend
-npm run start:storefront
+cd storefront-frontend
+npm ci
+npm start
 ```
 
 In a fourth terminal, start the independent POS project on its own port:
@@ -193,7 +194,7 @@ npm ci
 npm start
 ```
 
-Commerce administration is available at [http://localhost:4200/commerce](http://localhost:4200/commerce) after signing in to the main app. In Store settings, choose a unique URL slug and publish the store. Customers can browse at `http://localhost:4301/shop/<store-slug>` and check out as guests or optionally register/sign in with email and password. Customer accounts require email verification, include password reset and show recent orders placed while signed in; they are store-scoped and separate from workspace staff accounts. COD orders await payment confirmation during fulfillment; SSLCOMMERZ orders await verified payment. Fulfillment posts the sale to Gasoft and updates inventory. For online payments, the API needs gateway credentials and a publicly reachable HTTPS callback URL; local gateway testing requires a public tunnel or deployed API.
+Commerce administration is available at [http://localhost:4200/commerce](http://localhost:4200/commerce) after signing in to the main app. In Store settings, choose a unique URL slug and publish the store. Set `STOREFRONT_STORE_SLUG` in the repository-root `.env` to select the shop shown at `http://localhost:4301`; customers can also browse any store at `http://localhost:4301/shop/<store-slug>` and check out as guests or optionally register/sign in with email and password. Customer accounts require email verification, include password reset and show recent orders placed while signed in; they are store-scoped and separate from workspace staff accounts. COD orders await payment confirmation during fulfillment; SSLCOMMERZ orders await verified payment. Fulfillment posts the sale to Gasoft and updates inventory. For online payments, the API needs gateway credentials and a publicly reachable HTTPS callback URL; local gateway testing requires a public tunnel or deployed API.
 
 ## Tests and production build
 
@@ -203,7 +204,7 @@ Run backend tests from the repository root:
 dotnet test Gasoft.slnx --configuration Release
 ```
 
-Run the main frontend tests and build from `frontend/`:
+Run the ERP frontend tests and build from `erp-frontend/`:
 
 ```sh
 npm test -- --watch=false
@@ -218,7 +219,7 @@ npm test
 npm run build
 ```
 
-The main frontend build includes Commerce administration; the standalone storefront app reuses the storefront experience and public commerce API. The main production build checks the compressed initial asset budget. Build the storefront separately with `npm run build:storefront`. To run the Playwright smoke test, install Chromium once and run the test script from `frontend/`:
+The ERP frontend includes Commerce administration. ERP, storefront, and POS are independent Angular projects with their own dependencies and build commands. Build the storefront from `storefront-frontend/` with `npm run build`. The ERP production build checks the compressed initial asset budget. To run the Playwright smoke test, install Chromium once and run the test script from `erp-frontend/`:
 
 ```sh
 npx playwright install chromium

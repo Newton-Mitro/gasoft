@@ -13,3 +13,4 @@ src/Gasoft.Api/App_Data/uploads/
 .env
 .env.*
 !.env.example
+storefront-frontend/public/storefront-config.json

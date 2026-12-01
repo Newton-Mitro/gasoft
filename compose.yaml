@@ -77,7 +77,7 @@ services:
 
   web:
     build:
-      context: ./frontend
+      context: ./erp-frontend
     ports:
       - "127.0.0.1:${WEB_PORT:-4200}:80"
     depends_on:
@@ -85,8 +85,9 @@ services:
 
   storefront:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile.storefront
+      context: ./storefront-frontend
+      args:
+        STOREFRONT_STORE_SLUG: ${STOREFRONT_STORE_SLUG:-apple}
     ports:
       - "127.0.0.1:${STOREFRONT_WEB_PORT:-4301}:80"
     depends_on:

@@ -29,7 +29,6 @@
           </label>
         </div>
       </details>
-      <button class="icon-button" type="button" aria-label="Register settings" title="Register settings" [disabled]="setupLoading || !setupOptionsLoaded" (click)="settingsOpen = true">⚙</button>
       <div class="cashier-profile"><span class="cashier-avatar">C</span><span>Cashier</span><button class="sign-out" type="button" (click)="signOut()">Exit</button></div>
     </div>
   </header>
@@ -174,44 +173,13 @@
               <button class="pay-button" type="button" [disabled]="!canCheckout || quoteLoading" (click)="takePayment()">
                 <span>{{ quoteLoading ? 'Calculating total…' : 'Take payment' }}</span><span class="pay-arrow">→</span>
               </button>
-              @if (setupLoading || customersLoading) { <p class="secure-note">Counter ready. Finishing checkout setup…</p> }
+              @if (settingsLoading || customersLoading) { <p class="secure-note">Counter ready. Loading register settings…</p> }
               <p class="secure-note"><span>●</span> Stock and accounting update when payment completes</p>
             </div>
           </div>
         </aside>
       </div>
   </section>
-
-  @if (settingsOpen) {
-    <div class="overlay">
-      <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-        <header class="dialog-heading">
-          <div><span class="mini-label">MANAGER AREA</span><h2 id="settings-title">Register setup</h2><p>Connect sales to your stock and books. This is a one-time setup.</p></div>
-          <button class="close-button" type="button" aria-label="Close setup" [disabled]="!setupComplete" (click)="settingsOpen = false">×</button>
-        </header>
-        @if (!isAdministrator) {
-          <div class="setup-callout">Ask a company administrator to complete or save these register settings.</div>
-        }
-        @if (setupError) { <div class="notice setup-notice" role="alert">{{ setupError }}</div> }
-        <div class="setup-grid">
-          @for (field of setupFields; track field.key) {
-            <label class="setup-field">{{ field.label }} @if (field.optional) { <small>OPTIONAL</small> }
-              <select [name]="field.key" [ngModel]="settings[field.key]" (ngModelChange)="changeSetting(field.key, $event)" [disabled]="!isAdministrator || savingSettings">
-                <option [ngValue]="null">{{ field.optional ? 'No tax' : 'Choose an option' }}</option>
-                @for (option of field.options; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }
-              </select>
-            </label>
-          }
-        </div>
-        @if (periodError) { <p class="setup-hint">{{ periodError }}</p> }
-        <footer class="dialog-footer">
-          <span>{{ setupComplete ? 'Register ready' : 'Complete all required fields to use the register' }}</span>
-          <button class="primary-button" type="button" [disabled]="!isAdministrator || !setupComplete || savingSettings" (click)="saveSettings()">{{ savingSettings ? 'Saving…' : 'Save register setup' }}</button>
-        </footer>
-        @if (!isAdministrator) { <button class="workspace-link switch-account" type="button" (click)="signOut()">Sign in with an administrator account</button> }
-      </section>
-    </div>
-  }
 
   @if (paymentOpen && quote; as totals) {
     <div class="overlay payment-overlay">
@@ -259,7 +227,7 @@
             </label>
             <p class="payment-exact">The payment amount must match the total due.</p>
             @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
-            <button class="primary-button charge-button" type="button" [disabled]="saving || !setupComplete" (click)="chargeCustomer()">{{ saving ? 'Processing sale…' : paymentMethod === 'SSLCOMMERZ' ? 'Continue to SSLCOMMERZ' : isPositiveAmount(totals.amountDue) ? 'Charge ' + formatMoney(totals.amountDue) : 'Complete sale' }} <span>→</span></button>
+            <button class="primary-button charge-button" type="button" [disabled]="saving" (click)="chargeCustomer()">{{ saving ? 'Processing sale…' : paymentMethod === 'SSLCOMMERZ' ? 'Continue to SSLCOMMERZ' : isPositiveAmount(totals.amountDue) ? 'Charge ' + formatMoney(totals.amountDue) : 'Complete sale' }} <span>→</span></button>
             <button class="back-link" type="button" [disabled]="saving" (click)="closePayment()">Back to basket</button>
           </div>
         </div>

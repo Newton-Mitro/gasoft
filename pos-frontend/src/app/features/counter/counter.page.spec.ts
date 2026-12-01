@@ -2,19 +2,21 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { NEVER, Subject } from 'rxjs';
 import { PosAuthService } from '../../core/pos-auth.service';
-import { PosApiService, PosItem } from '../../core/pos-api.service';
+import { PosApiService, PosItem, PosSettings } from '../../core/pos-api.service';
 import { PosNotificationService } from '../../core/pos-notification.service';
 import { CounterPage } from './counter.page';
 
 describe('CounterPage', () => {
   let fixture: ComponentFixture<CounterPage>;
   let itemsResult: Subject<PosItem[]>;
+  let settingsResult: Subject<PosSettings>;
   let clearConfirmation = false;
   let clearConfirmationCount = 0;
   let infoMessages: string[];
 
   beforeEach(() => {
     itemsResult = new Subject<PosItem[]>();
+    settingsResult = new Subject<PosSettings>();
     clearConfirmation = false;
     clearConfirmationCount = 0;
     infoMessages = [];
@@ -28,13 +30,13 @@ describe('CounterPage', () => {
             loadItems: () => itemsResult.asObservable(),
             loadCompany: () => NEVER,
             getBalances: () => NEVER,
-            loadSetupOptions: () => NEVER,
+            loadSettings: () => settingsResult.asObservable(),
             loadCustomers: () => NEVER,
           },
         },
         {
           provide: PosAuthService,
-          useValue: { companyId: () => 1, isAdministrator: () => true },
+          useValue: { companyId: () => 1 },
         },
         {
           provide: PosNotificationService,
@@ -58,7 +60,7 @@ describe('CounterPage', () => {
   it('keeps the current order visible while products are loading', () => {
     expect(fixture.componentInstance.loading).toBe(true);
     expect(fixture.componentInstance.companyLoading).toBe(true);
-    expect(fixture.componentInstance.setupLoading).toBe(true);
+    expect(fixture.componentInstance.settingsLoading).toBe(true);
     expect(fixture.componentInstance.customersLoading).toBe(true);
     expect(fixture.componentInstance.stockLoading).toBe(true);
     expect(fixture.nativeElement.querySelector('.loading-products')).not.toBeNull();
@@ -82,11 +84,39 @@ describe('CounterPage', () => {
 
     expect(fixture.componentInstance.loading).toBe(false);
     expect(fixture.componentInstance.companyLoading).toBe(true);
-    expect(fixture.componentInstance.setupLoading).toBe(true);
+    expect(fixture.componentInstance.settingsLoading).toBe(true);
     expect(fixture.componentInstance.customersLoading).toBe(true);
     expect(fixture.nativeElement.querySelector('.loading-products')).toBeNull();
     expect(fixture.nativeElement.querySelector('.product-card')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-label="Current order"]')).not.toBeNull();
+  });
+
+  it('loads ERP register settings without showing setup controls or warnings in POS', () => {
+    settingsResult.next({
+      warehouseId: 1,
+      journalId: 1,
+      accountingPeriodId: 1,
+      revenueAccountId: 1,
+      receivableAccountId: 1,
+      settlementAccountId: 1,
+      cardSettlementAccountId: 1,
+      bankTransferSettlementAccountId: 1,
+      mobileWalletSettlementAccountId: 1,
+      otherSettlementAccountId: 1,
+      taxCodeId: null,
+      taxAccountId: null,
+      inventoryAccountId: 1,
+      costOfGoodsSoldAccountId: 1,
+      loyaltyLiabilityAccountId: 1,
+      loyaltyExpenseAccountId: 1,
+    });
+    settingsResult.complete();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.settingsLoaded).toBe(true);
+    expect(fixture.nativeElement.querySelector('[aria-label="Register settings"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.settings-dialog')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Register setup is incomplete');
   });
 
   it('keeps the order when clearing is cancelled', async () => {

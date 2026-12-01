@@ -37,17 +37,6 @@ export interface PosCustomer {
   phone?: string | null;
 }
 
-export interface PosChoice {
-  value: number;
-  label: string;
-}
-
-export interface PosPeriod extends PosChoice {
-  startsOn: string;
-  endsOn: string;
-  status: string;
-}
-
 export interface PosCompany {
   id: number;
   legalName: string;
@@ -168,18 +157,6 @@ export interface PosSaleInput extends PosQuoteInput {
   loyaltyExpenseAccountId: number;
 }
 
-export interface PosSetupOptions {
-  settings: PosSettings;
-  warehouses: PosChoice[];
-  journals: PosChoice[];
-  periods: PosPeriod[];
-  revenueAccounts: PosChoice[];
-  assetAccounts: PosChoice[];
-  liabilityAccounts: PosChoice[];
-  expenseAccounts: PosChoice[];
-  taxCodes: PosChoice[];
-}
-
 @Injectable({ providedIn: 'root' })
 export class PosApiService {
   constructor(private readonly http: HttpClient) {}
@@ -222,70 +199,10 @@ export class PosApiService {
     })));
   }
 
-  loadSetupOptions(companyId: number): Observable<PosSetupOptions> {
-    return forkJoin({
-      settings: this.withLoadTimeout(
-        this.http.get<PosSettings>(this.companyUrl(companyId, 'pos/settings')),
-        'register settings',
-      ),
-      warehouses: this.withLoadTimeout(
-        this.companyRows(companyId, 'warehouses', 'warehouses').pipe(map(toChoices)),
-        'warehouse list',
-      ),
-      journals: this.withLoadTimeout(
-        this.companyRows(companyId, 'journals', 'journals').pipe(map(toChoices)),
-        'journal list',
-      ),
-      periods: this.withLoadTimeout(
-        this.companyRows(companyId, 'accounting-periods', 'periods').pipe(map(toPeriods)),
-        'accounting periods',
-      ),
-      accounts: this.withLoadTimeout(
-        this.companyRows(companyId, 'accounts', 'accounts'),
-        'accounts',
-      ),
-      groups: this.withLoadTimeout(
-        this.companyRows(companyId, 'account-groups', 'account groups'),
-        'account groups',
-      ),
-      taxReference: this.withLoadTimeout(
-        this.http.get<unknown>(this.companyUrl(companyId, 'tax-reference')),
-        'tax reference',
-      ),
-    }).pipe(map(result => {
-      const groupTypes = new Map(result.groups.map(group => [Number(group['id']), group['accountType']]));
-      const accounts = result.accounts.filter(isPostingAccount);
-      const choices = (type: string): PosChoice[] => accounts
-        .filter(account => groupTypes.get(Number(account['accountGroupId'])) === type)
-        .map(account => ({
-          value: Number(account['id']),
-          label: `${account['code']} · ${account['name']}`,
-        }));
-      const taxReference = asRecord(result.taxReference);
-      const taxCodes = Array.isArray(taxReference['codes'])
-        ? taxReference['codes'].filter(isRecord).map(row => ({
-            value: Number(row['id']),
-            label: `${row['code']} · ${row['taxType']}`,
-          })).filter(option => Number.isSafeInteger(option.value) && option.value > 0)
-        : [];
-      return {
-        settings: result.settings,
-        warehouses: result.warehouses,
-        journals: result.journals,
-        periods: result.periods,
-        revenueAccounts: choices('Revenue'),
-        assetAccounts: choices('Asset'),
-        liabilityAccounts: choices('Liability'),
-        expenseAccounts: choices('Expense'),
-        taxCodes,
-      };
-    }));
-  }
-
-  saveSettings(companyId: number, settings: PosSettings): Observable<PosSettings> {
-    return this.withTimeout(
-      this.http.put<PosSettings>(this.companyUrl(companyId, 'pos/settings'), settings),
-      'saving register settings',
+  loadSettings(companyId: number): Observable<PosSettings> {
+    return this.withLoadTimeout(
+      this.http.get<PosSettings>(this.companyUrl(companyId, 'pos/settings')),
+      'register settings',
     );
   }
 
@@ -324,10 +241,6 @@ export class PosApiService {
     );
   }
 
-  private companyRows(companyId: number, endpoint: string, label: string): Observable<Record<string, unknown>[]> {
-    return this.http.get<unknown>(this.companyUrl(companyId, endpoint)).pipe(map(value => rows(value, isRecord, label)));
-  }
-
   private withLoadTimeout<T>(request: Observable<T>, resource: string): Observable<T> {
     return this.withTimeout(request, `loading ${resource}`);
   }
@@ -360,31 +273,6 @@ function rows<T>(value: unknown, isValid: (row: unknown) => row is T, label: str
   return source;
 }
 
-function toPeriods(source: Record<string, unknown>[]): PosPeriod[] {
-  return source.map(row => {
-    const value = Number(row['id']);
-    const startsOn = row['startsOn'];
-    const endsOn = row['endsOn'];
-    const status = row['status'];
-    if (!Number.isSafeInteger(value) || typeof startsOn !== 'string' ||
-        typeof endsOn !== 'string' || typeof status !== 'string') {
-      throw new Error('The accounting periods response contains an invalid record.');
-    }
-    return { value, label: `${startsOn.slice(0, 10)} – ${endsOn.slice(0, 10)} · ${status}`, startsOn, endsOn, status };
-  });
-}
-
-function toChoices(source: Record<string, unknown>[]): PosChoice[] {
-  return source.map(row => {
-    const value = Number(row['id']);
-    if (!Number.isSafeInteger(value) || typeof row['code'] !== 'string' ||
-        typeof row['name'] !== 'string') {
-      throw new Error('A register option response contains an invalid record.');
-    }
-    return { value, label: `${row['code']} · ${row['name']}` };
-  });
-}
-
 function isItem(value: unknown): value is PosItem {
   if (!isRecord(value)) return false;
   return Number.isSafeInteger(value['id']) &&
@@ -412,14 +300,4 @@ function isCustomer(value: unknown): value is PosCustomer {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return isRecord(value) ? value : {};
-}
-
-function isPostingAccount(value: Record<string, unknown>): boolean {
-  return value['isActive'] === true && value['allowPosting'] === true &&
-    typeof value['code'] === 'string' && typeof value['name'] === 'string' &&
-    Number.isSafeInteger(Number(value['id']));
 }

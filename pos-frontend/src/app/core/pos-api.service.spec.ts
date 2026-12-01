@@ -36,40 +36,30 @@ describe('PosApiService', () => {
     }
   });
 
-  it('reports a timeout if saving register settings does not return', () => {
-    vi.useFakeTimers();
-    try {
-      let saveError: unknown;
-      api.saveSettings(1, emptySettings).subscribe({ error: error => saveError = error });
+  it('loads saved register settings from the company API', () => {
+    const settings: PosSettings = {
+      warehouseId: 1,
+      journalId: 2,
+      accountingPeriodId: 3,
+      revenueAccountId: 4,
+      receivableAccountId: 5,
+      settlementAccountId: 6,
+      cardSettlementAccountId: 7,
+      bankTransferSettlementAccountId: 8,
+      mobileWalletSettlementAccountId: 9,
+      otherSettlementAccountId: 10,
+      taxCodeId: null,
+      taxAccountId: null,
+      inventoryAccountId: 11,
+      costOfGoodsSoldAccountId: 12,
+      loyaltyLiabilityAccountId: 13,
+      loyaltyExpenseAccountId: 14,
+    };
+    let loaded: PosSettings | undefined;
 
-      http.expectOne({ method: 'PUT', url: '/api/v1/companies/1/pos/settings' });
-      vi.advanceTimersByTime(30_000);
+    api.loadSettings(1).subscribe(value => loaded = value);
+    http.expectOne({ method: 'GET', url: '/api/v1/companies/1/pos/settings' }).flush(settings);
 
-      expect(saveError).toBeInstanceOf(Error);
-      if (saveError instanceof Error) {
-        expect(saveError.message).toContain('Timed out saving register settings');
-      }
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(loaded).toEqual(settings);
   });
 });
-
-const emptySettings: PosSettings = {
-  warehouseId: null,
-  journalId: null,
-  accountingPeriodId: null,
-  revenueAccountId: null,
-  receivableAccountId: null,
-  settlementAccountId: null,
-  cardSettlementAccountId: null,
-  bankTransferSettlementAccountId: null,
-  mobileWalletSettlementAccountId: null,
-  otherSettlementAccountId: null,
-  taxCodeId: null,
-  taxAccountId: null,
-  inventoryAccountId: null,
-  costOfGoodsSoldAccountId: null,
-  loyaltyLiabilityAccountId: null,
-  loyaltyExpenseAccountId: null,
-};

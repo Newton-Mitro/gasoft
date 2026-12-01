@@ -35,21 +35,26 @@ jobs:
         env:
           GASOFT_TEST_POSTGRES: Host=localhost;Port=5432;Database=gasoft_test;Username=postgres;Password=postgres
 
-  frontend:
+  erp-frontend:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: frontend
+        working-directory: erp-frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22.x
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: erp-frontend/package-lock.json
       - run: npm ci
       - run: npm test -- --watch=false
       - run: npm run build
-      - run: npm run build:storefront
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npm ci
+        working-directory: storefront-frontend
+      - run: npm test
+        working-directory: storefront-frontend
+      - run: npm run build
+        working-directory: storefront-frontend

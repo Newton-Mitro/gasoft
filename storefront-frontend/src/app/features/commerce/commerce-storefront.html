@@ -1,0 +1,318 @@
+<div class="store-shell">
+  <header class="store-header">
+    <a class="store-brand" [href]="'/shop/' + storeSlug">
+      <span class="store-brand-icon" aria-hidden="true">{{ storeBrandInitial }}</span>
+      <span class="store-brand-copy">
+        <strong>{{ store?.storeName || order?.storeSlug || 'Finora Store' }}</strong>
+        <small>THE OFFICIAL STORE</small>
+      </span>
+    </a>
+    @if (store && !orderNumber) {
+      <nav class="store-nav" aria-label="Store navigation">
+        <a href="#products">Collection</a>
+        <a href="#story">Our story</a>
+      </nav>
+      <label class="store-search">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m15.4 15.4 4.1 4.1" /></svg>
+        <app-input type="search" aria-label="Search products" placeholder="Find something you love" [(ngModel)]="search" />
+      </label>
+      <div class="store-actions">
+        <button class="customer-account-button" type="button" (click)="openCustomerAccount()" [attr.aria-label]="customerSession ? 'Open account for ' + customerSession.displayName : 'Sign in or create an account'">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" /><path d="M5.2 20c.5-3.5 3.2-5.7 6.8-5.7s6.3 2.2 6.8 5.7" /></svg>
+          <span>{{ customerSession ? customerSession.displayName : 'Account' }}</span>
+        </button>
+        <button class="bag-button" type="button" (click)="beginCheckout()" [disabled]="!cartCount" aria-label="Open shopping bag">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5.5 8.5h13l1.2 11H4.3l1.2-11Z" /><path d="M9 9V6.8a3 3 0 0 1 6 0V9" /></svg>
+          <span class="bag-label">Bag</span><span class="bag-count">{{ cartCount }}</span>
+        </button>
+      </div>
+    } @else {
+      <a class="back-to-shop" [href]="'/shop/' + storeSlug">Back to shop <span>→</span></a>
+    }
+  </header>
+
+  @if (loading) {
+    <main class="store-loading"><span class="store-spinner"></span><strong>Opening the store</strong><small>Just a moment…</small></main>
+  } @else if (error) {
+    <main class="store-error"><span class="store-error-icon">!</span><h1>We can’t find that page</h1><p>{{ error }}</p><a class="store-button" href="/">Return to Finora Commerce</a></main>
+  } @else if (order) {
+    <main class="order-confirmation">
+      <div class="confirmation-card">
+        <span class="confirmation-check">{{ order.status === 'PaymentFailed' || order.status === 'PaymentCancelled' ? '!' : '✓' }}</span>
+        <span class="store-eyebrow">ORDER {{ order.orderNumber }}</span>
+        <h1>{{ order.status === 'PaymentFailed' ? 'Payment not completed' : order.status === 'PaymentCancelled' ? 'Payment cancelled' : 'Thank you for your order' }}</h1>
+        <p>{{ orderStatusText(order) }}</p>
+        <div class="order-summary">
+          <div class="summary-header"><strong>Order summary</strong><span>{{ order.lines.length }} item{{ order.lines.length === 1 ? '' : 's' }}</span></div>
+          @for (line of order.lines; track line.productId) {
+            <div class="summary-line"><span>{{ line.name }} <small>× {{ line.quantity }}</small></span><strong>{{ line.total | currency:order.currencyCode:'symbol':'1.2-2' }}</strong></div>
+          }
+          @if (order.subtotal !== undefined) {
+            <div class="summary-line summary-subtotal"><span>Subtotal</span><span>{{ order.subtotal | currency:order.currencyCode:'symbol':'1.2-2' }}</span></div>
+            <div class="summary-line summary-subtotal"><span>Tax</span><span>{{ order.taxTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</span></div>
+          }
+          <div class="summary-line summary-total"><span>Total</span><strong>{{ order.grandTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</strong></div>
+        </div>
+        <div class="payment-note"><span class="payment-note-dot"></span><span><strong>{{ paymentMethodLabel(order.paymentMethod) }}</strong><small>{{ order.paymentStatus }}</small></span></div>
+        <button class="store-button confirmation-button" type="button" (click)="returnToStore()">Continue shopping <span>→</span></button>
+        <small class="order-reference">Save your order number: {{ order.orderNumber }}</small>
+      </div>
+    </main>
+  } @else if (store) {
+    <main class="store-main">
+      <section class="store-hero" aria-labelledby="store-hero-title">
+        <div class="hero-copy">
+          <div class="hero-kicker"><span class="hero-kicker-dot"></span> A more thoughtful way to shop</div>
+          <span class="store-eyebrow">CURATED BY {{ store.storeName | uppercase }}</span>
+          <h1 id="store-hero-title">Everyday finds.<br /><em>Chosen with care.</em></h1>
+          <p>Discover considered essentials for the moments that make up your day. Easy to browse, lovely to bring home.</p>
+          <div class="hero-actions">
+            <a href="#products" class="store-button hero-cta">Explore the collection <span aria-hidden="true">→</span></a>
+            <span class="hero-assurance">
+              <span class="hero-assurance-icon" aria-hidden="true">✓</span>
+              <span><strong>Simple, secure checkout</strong><small>Thoughtfully delivered by {{ store.storeName }}</small></span>
+            </span>
+          </div>
+          <div class="hero-highlights">
+            <span><strong>{{ store.products.length }}</strong><small>thoughtful finds</small></span>
+            <span class="hero-highlight-divider" aria-hidden="true"></span>
+            <span><strong>{{ store.currencyCode }}</strong><small>clear, local pricing</small></span>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-art-stage">
+            <span class="hero-orbit hero-orbit-one"></span>
+            <div class="art-circle circle-back"></div>
+            <div class="art-circle circle-front"><span>{{ storeBrandInitial }}</span></div>
+            <span class="hero-stamp"><span>CURATED</span><strong>JUST FOR YOU</strong><span>✦</span></span>
+            <div class="hero-note-card">
+              <span class="hero-note-icon">✦</span>
+              <span><small>THE EVERYDAY EDIT</small><strong>Little things, lovely living</strong></span>
+              <span class="hero-note-arrow">↗</span>
+            </div>
+            <span class="hero-sparkle sparkle-one">✳</span>
+            <span class="hero-sparkle sparkle-two">✳</span>
+          </div>
+          <div class="hero-caption"><span>01 — THE COLLECTION</span><span>Thoughtfully selected</span></div>
+        </div>
+      </section>
+
+      <section id="products" class="catalog-section">
+        <div class="catalog-heading"><div><span class="store-eyebrow">CURATED FOR YOU</span><h2>Shop the collection</h2><p>Find a new favorite from {{ store.storeName }}.</p></div><span class="catalog-count">{{ filteredProducts.length }} ITEMS</span></div>
+        @if (filteredProducts.length) {
+          <div class="product-grid">
+            @for (product of filteredProducts; track product.id; let index = $index) {
+              <article class="store-product-card">
+                <div class="product-art" [class]="'product-art art-tone-' + (index % 5)">
+                  <span class="product-art-label">{{ product.sku }}</span>
+                  <span class="product-glyph">{{ product.name.charAt(0).toUpperCase() }}</span>
+                  <span class="product-art-number">0{{ index + 1 }}</span>
+                </div>
+                <div class="product-info"><div><span class="product-unit">{{ product.unitCode }} · {{ product.sku }}</span><h3>{{ product.name }}</h3></div><strong>{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                <button class="add-to-bag" type="button" (click)="addToCart(product)">Add to bag <span>＋</span></button>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="store-empty"><span>◇</span><h3>{{ search ? 'No matching products' : 'The collection is getting ready' }}</h3><p>{{ search ? 'Try another search.' : 'Please check back soon for new products.' }}</p></div>
+        }
+      </section>
+
+      <section id="story" class="store-promise"><div class="promise-mark">f.</div><div><span class="store-eyebrow">A BETTER WAY TO SHOP</span><h2>Made simple.<br /><em>Made for you.</em></h2></div><div class="promise-detail"><p>Every order is handled by {{ store.storeName }}. Your products and pricing are kept in sync with our business systems.</p><span>SECURE CHECKOUT <b>·</b> {{ store.currencyCode }} PRICING</span></div></section>
+    </main>
+    <footer class="store-footer"><a class="store-brand" [href]="'/shop/' + storeSlug"><span class="store-brand-icon" aria-hidden="true">{{ storeBrandInitial }}</span><span>{{ store.storeName }}</span></a><span>Storefront powered by Finora Commerce</span><span>Questions? Contact the store directly.</span></footer>
+
+    @if (checkoutOpen) {
+      <div class="checkout-backdrop" (click)="checkoutOpen = false" (keydown.escape)="checkoutOpen = false">
+        <section class="checkout-panel" role="dialog" aria-modal="true" aria-labelledby="checkout-title" (click)="$event.stopPropagation()">
+          <div class="checkout-heading">
+            <div>
+              <span class="store-eyebrow">SECURE CHECKOUT · STEP 0{{ checkoutStep }} OF 03</span>
+              <h2 id="checkout-title" aria-live="polite">{{ checkoutStep === 1 ? 'Review your bag' : checkoutStep === 2 ? 'Delivery details' : 'Payment & review' }}</h2>
+              <p>{{ checkoutStep === 1 ? 'Make sure everything looks right before continuing.' : checkoutStep === 2 ? 'Where should we deliver your order?' : 'Choose how to pay and confirm your order.' }}</p>
+            </div>
+            <button class="checkout-close" type="button" aria-label="Close checkout" (click)="checkoutOpen = false">×</button>
+          </div>
+          <nav class="checkout-stepper" aria-label="Checkout progress">
+            @for (step of checkoutSteps; track step.id) {
+              <div class="checkout-step-indicator" [class.is-current]="checkoutStep === step.id" [class.is-complete]="checkoutStep > step.id" [attr.aria-current]="checkoutStep === step.id ? 'step' : null">
+                <span class="checkout-step-number">{{ checkoutStep > step.id ? '✓' : step.id }}</span>
+                <span>{{ step.label }}</span>
+              </div>
+            }
+          </nav>
+          <form class="checkout-form" #checkoutForm="ngForm" (ngSubmit)="submitCheckout(checkoutForm)">
+            @if (checkoutStep === 1) {
+              <section class="checkout-step" aria-label="Review bag">
+                <section class="checkout-items" aria-label="Items in your bag">
+                  <div class="checkout-items-heading">
+                    <strong>Your bag</strong>
+                    <span>{{ cartCount }} item{{ cartCount === 1 ? '' : 's' }}</span>
+                    <button type="button" class="checkout-clear" (click)="clearCart()">Clear bag</button>
+                  </div>
+                  @for (line of cartLines; track line.product.id) {
+                    <div class="checkout-item">
+                      <span class="checkout-item-details">
+                        <strong>{{ line.product.name }}</strong>
+                        <small>{{ line.product.unitPrice | currency:line.product.currencyCode:'symbol':'1.2-2' }} each</small>
+                      </span>
+                      <span class="checkout-item-actions">
+                        <span class="checkout-quantity" [attr.aria-label]="'Quantity: ' + line.quantity">
+                          <button type="button" [attr.aria-label]="'Decrease ' + line.product.name + ' quantity'" (click)="decreaseQuantity(line.product)">−</button>
+                          <span>{{ line.quantity }}</span>
+                          <button type="button" [attr.aria-label]="'Increase ' + line.product.name + ' quantity'" [disabled]="line.quantity >= 1000" (click)="setQuantity(line.product, line.quantity + 1)">+</button>
+                        </span>
+                        <strong class="checkout-item-total">{{ line.product.unitPrice * line.quantity | currency:line.product.currencyCode:'symbol':'1.2-2' }}</strong>
+                        <button type="button" class="checkout-remove" [attr.aria-label]="'Remove ' + line.product.name + ' from bag'" (click)="removeFromCart(line.product)">Remove</button>
+                      </span>
+                    </div>
+                  }
+                </section>
+                <div class="checkout-total"><span>Estimated total <small>Taxes are calculated at checkout</small></span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                <div class="checkout-navigation">
+                  <button type="button" class="store-button checkout-next" (click)="goToCheckoutStep(2)">Continue to delivery <span>→</span></button>
+                </div>
+              </section>
+            }
+
+            @if (checkoutStep === 2) {
+              <section class="checkout-step" aria-label="Delivery details">
+                <div class="checkout-fields">
+                  <label class="checkout-field full">Full name<app-input name="customerName" required maxlength="250" autocomplete="name" [(ngModel)]="customer.customerName" placeholder="Your name" /></label>
+                  <label class="checkout-field">Email address<app-input name="email" required type="email" pattern="[^ @]+@[^ @]+\.[^ @]+" maxlength="320" autocomplete="email" [(ngModel)]="customer.email" placeholder="you@example.com" /></label>
+                  <label class="checkout-field">Phone number<app-input name="phone" required type="tel" maxlength="40" autocomplete="tel" [(ngModel)]="customer.phone" placeholder="+880 1..." /></label>
+                  <label class="checkout-field full">Delivery address<app-input name="address" required maxlength="200" autocomplete="address-line1" [(ngModel)]="customer.addressLine1" placeholder="House, street and area" /></label>
+                  <label class="checkout-field">City<app-input name="city" required maxlength="100" autocomplete="address-level2" [(ngModel)]="customer.city" placeholder="City" /></label>
+                  <label class="checkout-field">Postal code<app-input name="postalCode" [required]="selectedPaymentMethod === 'SslCommerz'" maxlength="20" autocomplete="postal-code" [(ngModel)]="customer.postalCode" placeholder="Postal code" /></label>
+                  <label class="checkout-field">Country code<app-input name="countryCode" required minlength="2" maxlength="2" autocomplete="country" [(ngModel)]="customer.countryCode" placeholder="BD" /></label>
+                  <label class="checkout-field">Region (optional)<app-input name="region" maxlength="100" autocomplete="address-level1" [(ngModel)]="customer.region" placeholder="District or region" /></label>
+                </div>
+                @if (checkoutMessage) {
+                  <p class="checkout-validation-message" role="alert">{{ checkoutMessage }}</p>
+                }
+                <div class="checkout-navigation">
+                  <button type="button" class="checkout-back" (click)="goToCheckoutStep(1)">← Back to bag</button>
+                  <button type="button" class="store-button checkout-next" (click)="continueToPayment(checkoutForm)">Continue to payment <span>→</span></button>
+                </div>
+              </section>
+            }
+
+            @if (checkoutStep === 3) {
+              <section class="checkout-step" aria-label="Payment and order review">
+                <div class="payment-choice">
+                  <span class="store-eyebrow">PAYMENT METHOD</span>
+                  @if (store.cashOnDeliveryEnabled) {
+                    <label class="payment-option"><app-input type="radio" name="paymentMethod" value="CashOnDelivery" [(ngModel)]="selectedPaymentMethod" /><span><strong>Cash on delivery</strong><small>Pay when your order arrives</small></span><b>COD</b></label>
+                  }
+                  @if (store.sslCommerzEnabled) {
+                    <label class="payment-option"><app-input type="radio" name="paymentMethod" value="SslCommerz" [(ngModel)]="selectedPaymentMethod" /><span><strong>Pay online securely</strong><small>Cards, mobile banking and more</small></span><b>SSL</b></label>
+                  }
+                </div>
+                <section class="checkout-review" aria-label="Order summary">
+                  <div class="checkout-review-heading">
+                    <strong>Order summary</strong>
+                    <button type="button" class="checkout-edit" (click)="goToCheckoutStep(1)">Edit bag</button>
+                  </div>
+                  @for (line of cartLines; track line.product.id) {
+                    <div class="checkout-review-line">
+                      <span>{{ line.product.name }} <small>× {{ line.quantity }}</small></span>
+                      <strong>{{ line.product.unitPrice * line.quantity | currency:line.product.currencyCode:'symbol':'1.2-2' }}</strong>
+                    </div>
+                  }
+                </section>
+                @if (checkoutMessage) {
+                  <p class="checkout-validation-message" role="alert">{{ checkoutMessage }}</p>
+                }
+                <div class="checkout-total"><span>Estimated total <small>Taxes are calculated at checkout</small></span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                <div class="checkout-navigation">
+                  <button type="button" class="checkout-back" (click)="goToCheckoutStep(2)">← Back to delivery</button>
+                  <button type="submit" class="store-button place-order" [disabled]="submitting">{{ submitting ? 'Placing your order…' : selectedPaymentMethod === 'SslCommerz' ? 'Continue to secure payment' : 'Place order' }} <span>→</span></button>
+                </div>
+                <p class="checkout-secure">Your order will be saved securely in Gasoft.</p>
+              </section>
+            }
+          </form>
+        </section>
+      </div>
+    }
+
+    @if (accountOpen) {
+      <div class="checkout-backdrop" (click)="accountOpen = false" (keydown.escape)="accountOpen = false">
+        <section class="checkout-panel account-panel" role="dialog" aria-modal="true" aria-labelledby="account-title" (click)="$event.stopPropagation()">
+          <div class="checkout-heading">
+            <div>
+              <span class="store-eyebrow">YOUR STORE ACCOUNT</span>
+              <h2 id="account-title">
+                {{ accountMode === 'orders' ? 'Your account' : accountMode === 'register' ? 'Create account' : accountMode === 'forgot' ? 'Reset password' : accountMode === 'reset' ? 'Choose a new password' : 'Welcome back' }}
+              </h2>
+              <p>Sign in for order history, or continue checking out as a guest.</p>
+            </div>
+            <button class="checkout-close" type="button" aria-label="Close account" (click)="accountOpen = false">×</button>
+          </div>
+
+          @if (accountMessage) {
+            <p class="account-message" role="status">{{ accountMessage }}</p>
+          }
+
+          @if (accountMode === 'orders' && customerSession) {
+            <div class="account-profile">
+              <span class="account-avatar">{{ customerSession.displayName.charAt(0).toUpperCase() }}</span>
+              <span><strong>{{ customerSession.displayName }}</strong><small>{{ customerSession.email }}</small></span>
+            </div>
+            <div class="account-orders">
+              <div class="account-orders-heading"><strong>Recent orders</strong><span>Last 50</span></div>
+              @if (customerOrders.length) {
+                @for (customerOrder of customerOrders; track customerOrder.orderNumber) {
+                  <article class="account-order">
+                    <div class="account-order-heading"><strong>{{ customerOrder.orderNumber }}</strong><span>{{ customerOrder.createdAt | date:'mediumDate' }}</span></div>
+                    <div class="account-order-heading"><span>{{ customerOrder.status }} · {{ customerOrder.paymentStatus }}</span><strong>{{ customerOrder.grandTotal | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                    @for (line of customerOrder.lines; track line.productId) {
+                      <p>{{ line.name }} <small>× {{ line.quantity }}</small></p>
+                    }
+                  </article>
+                }
+              } @else {
+                <p class="account-empty">Your store orders will appear here.</p>
+              }
+            </div>
+            <button class="account-switch account-signout" type="button" (click)="logoutCustomer()">Sign out</button>
+          } @else {
+            @if (accountSubmitting) {
+              <p class="account-message" role="status">{{ accountMode === 'login' ? 'Signing you in…' : accountMode === 'register' ? 'Creating your account…' : accountMode === 'reset' ? 'Updating your password…' : 'Sending your request…' }}</p>
+            }
+            <form class="checkout-form" (ngSubmit)="submitAccount()">
+              <div class="checkout-fields">
+                @if (accountMode === 'register') {
+                  <label class="checkout-field full">Full name<app-input name="displayName" required maxlength="200" autocomplete="name" [(ngModel)]="accountForm.displayName" placeholder="Your name" /></label>
+                }
+                @if (accountMode !== 'reset') {
+                  <label class="checkout-field full">Email address<app-input name="accountEmail" required type="email" maxlength="320" autocomplete="email" [(ngModel)]="accountForm.email" placeholder="you@example.com" /></label>
+                } @else {
+                  <label class="checkout-field full">Email address<app-input name="resetEmail" type="email" [ngModel]="accountForm.email" [ngModelOptions]="{standalone: true}" readonly /></label>
+                }
+                @if (accountMode === 'login' || accountMode === 'register') {
+                  <label class="checkout-field full">Password<app-input name="accountPassword" required type="password" maxlength="256" [minlength]="accountMode === 'register' ? 12 : 1" [autocomplete]="accountMode === 'register' ? 'new-password' : 'current-password'" [(ngModel)]="accountForm.password" placeholder="Your password" /></label>
+                }
+                @if (accountMode === 'reset') {
+                  <label class="checkout-field full">New password<app-input name="newPassword" required type="password" minlength="12" maxlength="256" autocomplete="new-password" [(ngModel)]="accountForm.newPassword" placeholder="At least 12 characters" /></label>
+                }
+              </div>
+              @if (accountMode === 'login') {
+                <button class="account-switch account-forgot" type="button" (click)="setAccountMode('forgot')">Forgot password?</button>
+              }
+              <button type="submit" class="store-button place-order" [disabled]="accountSubmitting">
+                {{ accountMode === 'login' ? 'Sign in' : accountMode === 'register' ? 'Create account' : accountMode === 'forgot' ? 'Send reset link' : 'Update password' }} <span>→</span>
+              </button>
+            </form>
+            @if (accountMode === 'login') {
+              <p class="account-switch-prompt">New here? <button class="account-switch" type="button" (click)="setAccountMode('register')">Create an account</button></p>
+            } @else if (accountMode === 'register' || accountMode === 'forgot' || accountMode === 'reset') {
+              <p class="account-switch-prompt">Already have an account? <button class="account-switch" type="button" (click)="setAccountMode('login')">Sign in</button></p>
+            }
+          }
+          <p class="account-guest-note">Account is optional. You can always place an order as a guest.</p>
+        </section>
+      </div>
+    }
+  }
+</div>

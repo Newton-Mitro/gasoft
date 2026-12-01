@@ -51,7 +51,7 @@ The MVP must not post journals, edit records, initiate payments, or perform othe
 
 ### 3. Add the user experience
 
-- Add an assistant entry point to the authenticated application shell in [`shell.ts`](../frontend/src/app/layout/shell/shell.ts).
+- Add an assistant entry point to the authenticated application shell in [`shell.ts`](../erp-frontend/src/app/layout/shell/shell.ts).
 - Use a responsive chat drawer or panel that fits the existing application layout.
 - Provide loading, empty, error, and cancellation states, plus follow-up questions.
 - Include report links, reporting periods, and source figures with answers so users can verify them.
