@@ -7,6 +7,7 @@ describe('AiAssistantComponent', () => {
     getStatus: ReturnType<typeof vi.fn>;
     send: ReturnType<typeof vi.fn>;
   };
+  let changeDetector: { markForCheck: ReturnType<typeof vi.fn> };
   let component: AiAssistantComponent;
 
   beforeEach(() => {
@@ -14,7 +15,8 @@ describe('AiAssistantComponent', () => {
       getStatus: vi.fn(() => of({ isAvailable: true })),
       send: vi.fn(() => of({ content: 'Cash increased.', sources: [] })),
     };
-    component = new AiAssistantComponent(assistant as never);
+    changeDetector = { markForCheck: vi.fn() };
+    component = new AiAssistantComponent(assistant as never, changeDetector as never);
   });
 
   it('sends an ephemeral question and displays the answer with its sources', () => {
@@ -32,6 +34,22 @@ describe('AiAssistantComponent', () => {
       { role: 'user', content: 'How did cash change?' },
       { role: 'assistant', content: 'Cash increased.', sources: [] },
     ]);
+  });
+
+  it('marks the view for checking when an asynchronous reply arrives', () => {
+    const pendingResponse = new Subject<{ content: string; sources: never[] }>();
+    assistant.send.mockReturnValue(pendingResponse);
+    component.ngOnInit();
+    changeDetector.markForCheck.mockClear();
+    component.hasAcknowledgedProviderData = true;
+    component.draft = 'How did cash change?';
+
+    component.send();
+    pendingResponse.next({ content: 'Cash increased.', sources: [] });
+
+    expect(changeDetector.markForCheck).toHaveBeenCalled();
+    expect(component.isSending).toBe(false);
+    expect(component.messages.at(-1)?.content).toBe('Cash increased.');
   });
 
   it('keeps the draft and reports provider errors without adding a failed turn', () => {
@@ -79,7 +97,58 @@ describe('AiAssistantComponent', () => {
     expect(assistant.send).not.toHaveBeenCalled();
   });
 
-  it('requires acknowledgement before sending company data to OpenAI', () => {
+  it('answers greetings locally without provider configuration or acknowledgement', () => {
+    assistant.getStatus.mockReturnValue(of({ isAvailable: false }));
+    component.ngOnInit();
+    component.draft = 'Hi';
+
+    expect(component.canSend).toBe(true);
+    component.send();
+
+    expect(assistant.send).not.toHaveBeenCalled();
+    expect(component.messages).toEqual([
+      { role: 'user', content: 'Hi' },
+      {
+        role: 'assistant',
+        content: "Hi! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.",
+      },
+    ]);
+  });
+
+  it('answers good evening locally without starting a provider request', () => {
+    assistant.getStatus.mockReturnValue(of({ isAvailable: false }));
+    component.ngOnInit();
+    component.draft = 'Good evening!';
+
+    expect(component.canSend).toBe(true);
+    component.send();
+
+    expect(assistant.send).not.toHaveBeenCalled();
+    expect(component.isSending).toBe(false);
+    expect(component.messages[1].content).toContain('Good evening!');
+  });
+
+  it('shows a timeout message and restores the question when the provider stalls', () => {
+    const pendingResponse = new Subject<{ content: string; sources: never[] }>();
+    assistant.send.mockReturnValue(pendingResponse);
+    component.ngOnInit();
+    component.hasAcknowledgedProviderData = true;
+    component.draft = 'Summarize my income statement.';
+
+    vi.useFakeTimers();
+    try {
+      component.send();
+      vi.advanceTimersByTime(30_000);
+
+      expect(component.isSending).toBe(false);
+      expect(component.error).toBe('The assistant took too long to respond. Please try again.');
+      expect(component.draft).toBe('Summarize my income statement.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('requires acknowledgement before sending company data to Ollama', () => {
     component.ngOnInit();
     component.draft = 'Explain the report.';
 
@@ -89,13 +158,22 @@ describe('AiAssistantComponent', () => {
   });
 
   it('cancels a pending request and restores its draft', () => {
-    assistant.send.mockReturnValue(new Subject());
+    let deliverLateResponse: ((response: { content: string; sources: never[] }) => void) | undefined;
+    assistant.send.mockReturnValue({
+      pipe: () => ({
+        subscribe: (observer: { next: typeof deliverLateResponse }) => {
+          deliverLateResponse = observer.next;
+          return { closed: false, unsubscribe: vi.fn() };
+        },
+      }),
+    } as never);
     component.ngOnInit();
     component.hasAcknowledgedProviderData = true;
     component.draft = 'Explain the report.';
 
     component.send();
     component.cancelRequest();
+    deliverLateResponse?.({ content: 'Late response', sources: [] });
 
     expect(component.isSending).toBe(false);
     expect(component.messages).toEqual([]);

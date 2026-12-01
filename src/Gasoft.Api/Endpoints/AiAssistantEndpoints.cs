@@ -10,6 +10,7 @@ public static class AiAssistantEndpoints
     private const int MaximumMessages = 11;
     private const int MaximumMessageLength = 2000;
     private const int MaximumConversationLength = 10000;
+    private static readonly TimeSpan AssistantResponseTimeout = TimeSpan.FromSeconds(45);
 
     public static IEndpointRouteBuilder MapAiAssistantEndpoints(this IEndpointRouteBuilder app)
     {
@@ -40,20 +41,29 @@ public static class AiAssistantEndpoints
         {
             var validationErrors = ValidateMessages(request?.Messages);
             if (request?.AcknowledgeProviderData != true)
-                validationErrors["acknowledgeProviderData"] = ["Acknowledge that your question and limited report summaries will be sent to OpenAI."];
+                validationErrors["acknowledgeProviderData"] = ["Acknowledge that your report question and limited report summaries will be sent to the configured Ollama server."];
             if (validationErrors.Count > 0)
                 return Results.ValidationProblem(validationErrors);
             if (!currentTenant.TenantId.HasValue)
                 return Results.Unauthorized();
 
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(AssistantResponseTimeout);
             try
             {
                 var response = await assistant.ReplyAsync(
                     currentTenant.TenantId.Value,
                     companyId,
                     request!.Messages!,
-                    cancellationToken);
+                    timeout.Token);
                 return Results.Ok(response);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return Results.Problem(
+                    title: "AI response timed out",
+                    detail: "The assistant took too long to respond. Please try again.",
+                    statusCode: StatusCodes.Status504GatewayTimeout);
             }
             catch (AssistantConfigurationException)
             {
@@ -64,11 +74,17 @@ public static class AiAssistantEndpoints
             }
             catch (AssistantProviderException exception)
             {
-                var detail = exception.ProviderStatusCode is { } statusCode
-                    ? $"OpenAI returned HTTP {statusCode}" +
-                        (exception.ProviderErrorCode is { } errorCode ? $" ({errorCode})" : string.Empty) +
-                        ". Please try again shortly."
-                    : "Please try again shortly.";
+                var detail = exception.ProviderErrorCode switch
+                {
+                    "CONNECTION_FAILED" => "Could not connect to Ollama. Confirm it is running and accessible at the configured URL.",
+                    "TIMEOUT" => "Ollama took too long to respond. Please try again after the model finishes loading.",
+                    "MODEL_NOT_FOUND" => "The configured Ollama model is not installed. Pull that model into Ollama, then try again.",
+                    _ => exception.ProviderStatusCode is { } statusCode
+                        ? $"Ollama returned HTTP {statusCode}" +
+                            (exception.ProviderErrorCode is { } errorCode ? $" ({errorCode})" : string.Empty) +
+                            ". Please try again shortly."
+                        : "Ollama could not complete the request. Please try again."
+                };
                 return Results.Problem(
                     title: "AI assistance is temporarily unavailable",
                     detail: detail,

@@ -39,7 +39,7 @@
         } @else if (isAvailable === false) {
           <div class="assistant-notice" role="status">
             <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-            AI assistance is not configured. Ask your administrator to configure the OpenAI API key.
+            AI assistance is not configured. Ask your administrator to configure the Ollama URL and model.
           </div>
         } @else if (isAvailable === null) {
           <div class="assistant-notice" role="status">
@@ -49,8 +49,8 @@
         } @else if (!messages.length) {
           <div class="assistant-welcome">
             <span class="assistant-welcome-icon" aria-hidden="true"><i class="fa-solid fa-chart-line"></i></span>
-            <strong>Ask about your reports</strong>
-            <p>I can explain figures from your financial reports. I only read report summaries; I cannot change records.</p>
+            <strong>Hi! I can help with your reports.</strong>
+            <p>Ask about cash flow, income statements, trial balances, balance sheets, or receivables aging—or ask “What can you do?” I only read report summaries; I cannot change records.</p>
           </div>
         }
 
@@ -72,7 +72,7 @@
         }
         @if (isSending) {
           <p class="assistant-thinking" role="status">
-            <span></span> Reviewing report data…
+            <span></span> Preparing your response…
             <button class="text-button" type="button" (click)="cancelRequest()">Cancel</button>
           </p>
         }
@@ -90,7 +90,7 @@
               name="providerDataAcknowledged"
               [(ngModel)]="hasAcknowledgedProviderData"
             />
-            My question and limited report summaries will be sent to OpenAI.
+            Report questions and limited report summaries will be sent to the configured Ollama server.
           </label>
         }
         <label for="assistant-question">Your question</label>
@@ -101,11 +101,11 @@
           maxlength="2000"
           rows="3"
           placeholder="e.g. What changed in cash flow this quarter?"
-          [disabled]="isLoadingStatus || !isAvailable || isSending"
+          [disabled]="isSending"
         ></textarea>
         <div class="composer-footer">
           <small>Read-only · Verify important figures in the linked report.</small>
-          <button class="button primary" type="submit" [disabled]="!draft.trim() || isSending || !isAvailable || !hasAcknowledgedProviderData">
+          <button class="button primary" type="submit" [disabled]="!canSend">
             @if (isSending) { Thinking… } @else { Send }
             <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
           </button>

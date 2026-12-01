@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, TimeoutError, timeout } from 'rxjs';
 import { errorMessage } from '../../utils/page-utils';
 import {
   AiAssistantMessage,
@@ -31,10 +31,20 @@ export class AiAssistantComponent implements OnInit {
   error = '';
   messages: ChatMessage[] = [];
   private requestSubscription: Subscription | null = null;
+  private requestVersion = 0;
   private pendingQuestion = '';
   private priorMessages: ChatMessage[] = [];
 
-  constructor(private readonly assistant: AiAssistantService) {}
+  constructor(
+    private readonly assistant: AiAssistantService,
+    private readonly changeDetector: ChangeDetectorRef,
+  ) {}
+
+  get canSend(): boolean {
+    const content = this.draft.trim();
+    return !!content && content.length <= 2000 && !this.isSending &&
+      (getLocalReply(content) !== null || (this.isAvailable === true && this.hasAcknowledgedProviderData));
+  }
 
   ngOnInit(): void {
     this.checkAvailability();
@@ -47,11 +57,13 @@ export class AiAssistantComponent implements OnInit {
       next: (status) => {
         this.isAvailable = status.isAvailable;
         this.isLoadingStatus = false;
+        this.changeDetector.markForCheck();
       },
       error: (error) => {
         this.isAvailable = null;
         this.isLoadingStatus = false;
         this.error = this.getErrorMessage(error, 'Could not check AI assistant availability.');
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -87,7 +99,20 @@ export class AiAssistantComponent implements OnInit {
 
   send(): void {
     const content = this.draft.trim();
-    if (!content || content.length > 2000 || this.isSending || !this.isAvailable || !this.hasAcknowledgedProviderData) return;
+    if (!content || content.length > 2000 || this.isSending) return;
+
+    const localReply = getLocalReply(content);
+    if (localReply !== null) {
+      this.messages = [...this.messages,
+        { role: 'user', content },
+        { role: 'assistant', content: localReply },
+      ];
+      this.draft = '';
+      this.error = '';
+      return;
+    }
+
+    if (!this.isAvailable || !this.hasAcknowledgedProviderData) return;
 
     const priorMessages = this.messages;
     this.priorMessages = priorMessages;
@@ -101,9 +126,13 @@ export class AiAssistantComponent implements OnInit {
     this.draft = '';
     this.error = '';
     this.isSending = true;
+    const requestVersion = ++this.requestVersion;
 
-    const subscription = this.assistant.send(history, this.hasAcknowledgedProviderData).subscribe({
+    const subscription = this.assistant.send(history, this.hasAcknowledgedProviderData)
+      .pipe(timeout({ first: 30_000 }))
+      .subscribe({
       next: (reply) => {
+        if (requestVersion !== this.requestVersion) return;
         this.messages = [...this.messages, {
           role: 'assistant',
           content: reply.content,
@@ -112,21 +141,27 @@ export class AiAssistantComponent implements OnInit {
         this.isSending = false;
         this.requestSubscription = null;
         this.pendingQuestion = '';
+        this.changeDetector.markForCheck();
       },
       error: (error) => {
+        if (requestVersion !== this.requestVersion) return;
         this.messages = priorMessages;
         this.draft = content;
-        this.error = this.getErrorMessage(error, 'The assistant could not complete that request.');
+        this.error = error instanceof TimeoutError
+          ? 'The assistant took too long to respond. Please try again.'
+          : this.getErrorMessage(error, 'The assistant could not complete that request.');
         this.isSending = false;
         this.requestSubscription = null;
         this.pendingQuestion = '';
+        this.changeDetector.markForCheck();
       },
-    });
+      });
     this.requestSubscription = subscription.closed ? null : subscription;
   }
 
   cancelRequest(): void {
     if (!this.isSending) return;
+    this.requestVersion++;
     this.requestSubscription?.unsubscribe();
     this.requestSubscription = null;
     this.messages = this.priorMessages;
@@ -150,6 +185,38 @@ export class AiAssistantComponent implements OnInit {
     }
 
     return errorMessage(error, fallback) || fallback;
+  }
+}
+
+function getLocalReply(content: string): string | null {
+  const message = content.trim().replace(/[.!?,]+$/, '').trim().toLowerCase();
+  switch (message) {
+    case 'hi':
+    case 'hello':
+    case 'hey':
+    case 'hi there':
+    case 'hello there':
+    case 'hey there':
+      return "Hi! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.";
+    case 'good morning':
+      return "Good morning! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.";
+    case 'good afternoon':
+      return "Good afternoon! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.";
+    case 'good evening':
+      return "Good evening! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.";
+    case 'what can you do':
+    case 'what can you do for me':
+    case 'what can you help me with':
+    case 'what are your capabilities':
+    case 'list your capabilities':
+    case 'list what you can do':
+    case 'give me a list of what you can do':
+      return "I can summarize cash flow, trial balances, and income statements for a date range; explain balance sheets and receivables-aging totals as of a date; and link you to source reports. I can't access customer-level receivables documents or change records.";
+    case 'thanks':
+    case 'thank you':
+      return "You're welcome! Ask me about a financial report whenever you're ready.";
+    default:
+      return null;
   }
 }
 

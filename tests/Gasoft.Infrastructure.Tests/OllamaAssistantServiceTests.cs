@@ -14,18 +14,14 @@ using Microsoft.Extensions.Options;
 
 namespace Gasoft.Infrastructure.Tests;
 
-public sealed class OpenAiAssistantServiceTests
+public sealed class OllamaAssistantServiceTests
 {
     [Fact]
     public async Task ReplyAsync_uses_read_only_report_tool_and_returns_source()
     {
         var handler = new QueueHandler(
-            """
-            {"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call-1","type":"function","function":{"name":"get_cash_flow","arguments":"{\"fromDate\":\"2026-01-01\",\"toDate\":\"2026-01-31\"}"}}]},"finish_reason":"tool_calls"}]}
-            """,
-            """
-            {"choices":[{"message":{"role":"assistant","content":"Cash increased by 42 USD during the period."},"finish_reason":"stop"}]}
-            """);
+            """{"message":{"role":"assistant","tool_calls":[{"function":{"name":"get_cash_flow","arguments":{"fromDate":"2026-01-01","toDate":"2026-01-31"}}}]}}""",
+            """{"message":{"role":"assistant","content":"Cash increased by 42 USD during the period."}}""");
         await using var db = CreateDbContext();
         await SeedCompanyAsync(db, tenantId: 12, companyId: 77);
         var reports = new ReportingServiceStub();
@@ -46,14 +42,84 @@ public sealed class OpenAiAssistantServiceTests
         Assert.Equal("2026-01-31", source.QueryParams["toDate"]);
         Assert.Equal((77L, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31)), reports.CashFlowRequest);
         Assert.Equal(2, handler.RequestBodies.Count);
+        Assert.Equal("http://localhost:11434/api/chat", handler.RequestUris[0]);
+        Assert.Null(handler.ApiKeys[0]);
         using var request = JsonDocument.Parse(handler.RequestBodies[0]);
+        Assert.Equal("qwen2.5:3b", request.RootElement.GetProperty("model").GetString());
+        var messages = request.RootElement.GetProperty("messages");
+        var systemInstruction = messages[0].GetProperty("content").GetString();
+        Assert.Contains("Respond warmly and briefly to greetings", systemInstruction, StringComparison.Ordinal);
+        Assert.Contains("answer directly without a report lookup", systemInstruction, StringComparison.Ordinal);
         var toolNames = request.RootElement.GetProperty("tools").EnumerateArray()
             .Select(tool => tool.GetProperty("function").GetProperty("name").GetString() ?? string.Empty)
             .ToArray();
         Assert.Equal(
             ["get_cash_flow", "get_trial_balance", "get_income_statement", "get_balance_sheet", "get_receivables_aging"],
             toolNames);
+        Assert.Contains("\"role\":\"tool\"", handler.RequestBodies[1], StringComparison.Ordinal);
         Assert.DoesNotContain("private-bank-account", handler.RequestBodies[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReplyAsync_responds_to_greetings_without_a_report_lookup()
+    {
+        var handler = new QueueHandler();
+        await using var db = CreateDbContext();
+        await SeedCompanyAsync(db, tenantId: 12, companyId: 77);
+        var service = CreateService(handler, db, new ReportingServiceStub());
+
+        var result = await service.ReplyAsync(
+            12,
+            77,
+            [new AssistantMessage("user", "Hi")],
+            CancellationToken.None);
+
+        Assert.Contains("Hi!", result.Content, StringComparison.Ordinal);
+        Assert.Empty(result.Sources);
+        Assert.Empty(handler.RequestBodies);
+    }
+
+    [Theory]
+    [InlineData("Good morning", "Good morning!")]
+    [InlineData("Good afternoon", "Good afternoon!")]
+    [InlineData("Good evening!", "Good evening!")]
+    public async Task ReplyAsync_responds_to_time_of_day_greetings_without_a_provider_call(
+        string greeting,
+        string expectedReply)
+    {
+        var handler = new QueueHandler();
+        await using var db = CreateDbContext();
+        await SeedCompanyAsync(db, tenantId: 12, companyId: 77);
+        var service = CreateService(handler, db, new ReportingServiceStub());
+
+        var result = await service.ReplyAsync(
+            12,
+            77,
+            [new AssistantMessage("user", greeting)],
+            CancellationToken.None);
+
+        Assert.StartsWith(expectedReply, result.Content, StringComparison.Ordinal);
+        Assert.Empty(handler.RequestBodies);
+    }
+
+    [Fact]
+    public async Task ReplyAsync_lists_supported_capabilities_without_a_report_lookup()
+    {
+        var handler = new QueueHandler();
+        await using var db = CreateDbContext();
+        await SeedCompanyAsync(db, tenantId: 12, companyId: 77);
+        var service = CreateService(handler, db, new ReportingServiceStub());
+
+        var result = await service.ReplyAsync(
+            12,
+            77,
+            [new AssistantMessage("user", "What can you do?")],
+            CancellationToken.None);
+
+        Assert.Contains("cash flow", result.Content, StringComparison.Ordinal);
+        Assert.Contains("balance sheets", result.Content, StringComparison.Ordinal);
+        Assert.Empty(result.Sources);
+        Assert.Empty(handler.RequestBodies);
     }
 
     [Fact]
@@ -76,10 +142,15 @@ public sealed class OpenAiAssistantServiceTests
     [Fact]
     public async Task ReplyAsync_returns_a_provider_error_without_exposing_provider_response_body()
     {
-        var responseBody = """{"error":{"code":"upstream_unavailable","message":"private provider diagnostic"}}""";
-        var handler = new QueueHandler(responseBody, responseBody)
+        var responseBody = """{"error":{"code":503,"message":"private provider diagnostic","status":"UNAVAILABLE"}}""";
+        var handler = new QueueHandler(responseBody, responseBody, responseBody)
         {
-            ResponseStatuses = [HttpStatusCode.ServiceUnavailable, HttpStatusCode.ServiceUnavailable]
+            ResponseStatuses =
+            [
+                HttpStatusCode.ServiceUnavailable,
+                HttpStatusCode.ServiceUnavailable,
+                HttpStatusCode.ServiceUnavailable
+            ]
         };
         await using var db = CreateDbContext();
         await SeedCompanyAsync(db, tenantId: 12, companyId: 77);
@@ -93,18 +164,24 @@ public sealed class OpenAiAssistantServiceTests
 
         Assert.DoesNotContain("private provider diagnostic", exception.Message, StringComparison.Ordinal);
         Assert.Equal((int)HttpStatusCode.ServiceUnavailable, exception.ProviderStatusCode);
-        Assert.Equal("upstream_unavailable", exception.ProviderErrorCode);
-        Assert.Equal(2, handler.RequestBodies.Count);
+        Assert.Equal("UNAVAILABLE", exception.ProviderErrorCode);
+        Assert.Equal(3, handler.RequestBodies.Count);
     }
 
     [Fact]
-    public async Task ReplyAsync_retries_one_transient_provider_error()
+    public async Task ReplyAsync_retries_transient_provider_errors_until_success()
     {
         var handler = new QueueHandler(
-            """{"error":{"code":"server_overloaded"}}""",
-            """{"choices":[{"message":{"role":"assistant","content":"Try again succeeded."},"finish_reason":"stop"}]}""")
+            """{"error":{"code":503,"message":"temporarily unavailable","status":"UNAVAILABLE"}}""",
+            """{"error":{"code":503,"message":"temporarily unavailable","status":"UNAVAILABLE"}}""",
+            """{"message":{"role":"assistant","content":"Try again succeeded."}}""")
         {
-            ResponseStatuses = [HttpStatusCode.ServiceUnavailable, HttpStatusCode.OK]
+            ResponseStatuses =
+            [
+                HttpStatusCode.ServiceUnavailable,
+                HttpStatusCode.ServiceUnavailable,
+                HttpStatusCode.OK
+            ]
         };
         await using var db = CreateDbContext();
         await SeedCompanyAsync(db, tenantId: 12, companyId: 77);
@@ -117,19 +194,23 @@ public sealed class OpenAiAssistantServiceTests
             CancellationToken.None);
 
         Assert.Equal("Try again succeeded.", result.Content);
-        Assert.Equal(2, handler.RequestBodies.Count);
+        Assert.Equal(3, handler.RequestBodies.Count);
     }
 
-    private static OpenAiAssistantService CreateService(
+    private static OllamaAssistantService CreateService(
         QueueHandler handler,
         AppDbContext db,
         IReportingService reports) =>
         new(
             new HttpClient(handler),
-            Options.Create(new OpenAiAssistantOptions { ApiKey = "test-key" }),
+            Options.Create(new OllamaAssistantOptions
+            {
+                BaseUrl = "http://localhost:11434",
+                Model = "qwen2.5:3b"
+            }),
             db,
             reports,
-            NullLogger<OpenAiAssistantService>.Instance);
+            NullLogger<OllamaAssistantService>.Instance);
 
     private static AppDbContext CreateDbContext()
     {
@@ -157,6 +238,8 @@ public sealed class OpenAiAssistantServiceTests
     {
         private readonly Queue<string> _responses = new(responses);
         public List<string> RequestBodies { get; } = [];
+        public List<string?> RequestUris { get; } = [];
+        public List<string?> ApiKeys { get; } = [];
         public HttpStatusCode ResponseStatus { get; init; } = HttpStatusCode.OK;
         public IReadOnlyList<HttpStatusCode> ResponseStatuses { get; init; } = [];
 
@@ -165,6 +248,10 @@ public sealed class OpenAiAssistantServiceTests
             CancellationToken cancellationToken)
         {
             RequestBodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+            RequestUris.Add(request.RequestUri?.AbsoluteUri);
+            ApiKeys.Add(request.Headers.TryGetValues("x-goog-api-key", out var values)
+                ? values.SingleOrDefault()
+                : null);
             var responseIndex = RequestBodies.Count - 1;
             var statusCode = responseIndex < ResponseStatuses.Count
                 ? ResponseStatuses[responseIndex]

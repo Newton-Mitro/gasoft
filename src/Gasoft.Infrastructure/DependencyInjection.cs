@@ -50,9 +50,9 @@ public static class DependencyInjection
         services.AddScoped<ITaxService, TaxService>();
         services.AddScoped<IFixedAssetService, FixedAssetService>();
         services.AddScoped<IReportingService, ReportingService>();
-        services.AddOptions<OpenAiAssistantOptions>()
-            .Bind(configuration.GetSection(OpenAiAssistantOptions.SectionName));
-        services.AddHttpClient<IAiAssistantService, OpenAiAssistantService>(client =>
+        services.AddOptions<OllamaAssistantOptions>()
+            .Bind(configuration.GetSection(OllamaAssistantOptions.SectionName));
+        services.AddHttpClient<IAiAssistantService, OllamaAssistantService>(client =>
             client.Timeout = TimeSpan.FromSeconds(30));
         services.AddOptions<SslCommerzOptions>()
             .Bind(configuration.GetSection(SslCommerzOptions.SectionName))

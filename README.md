@@ -51,7 +51,7 @@ openssl rand -hex 32
 
 Run `openssl rand -hex 32` a second time for a separate value, then put the generated values in `.env` as `POSTGRES_PASSWORD` and `JWT_SIGNING_KEY`. Keep `.env` private; it is excluded from Git.
 
-To enable the AI assistant in the Docker setup, add your OpenAI API key to `.env` as `OPENAI_API_KEY`. The key is passed only to the API container; without it, the assistant remains unavailable. `OPENAI_MODEL` is optional and defaults to `gpt-4o-mini`. After changing these values, apply them with `docker compose up -d api`.
+To use the AI assistant in the Docker setup, install and start Ollama on the host and pull the configured model with `ollama pull qwen2.5:3b`. The API container connects to `OLLAMA_BASE_URL` (defaults to `http://host.docker.internal:11434`) and requests `OLLAMA_MODEL` (defaults to `qwen2.5:3b`). Ensure Ollama is reachable from Docker; on Linux, configure Ollama to listen on an address accessible to Docker and restrict access with your firewall. After changing these values, apply them with `docker compose up -d api`.
 
 Store customer accounts use email verification and password-reset links. To enable them in Docker, set `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT`, `EMAIL_SMTP_USERNAME`, `EMAIL_SMTP_PASSWORD`, and `EMAIL_FROM_ADDRESS` in `.env`, then restart the API. Guest checkout remains available without email configuration.
 
@@ -105,13 +105,20 @@ dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project 
 
 Replace `<your-local-database-password>` with the password you chose. The signing-key command requires `openssl`; alternatively, set a randomly generated key of at least 32 bytes. Never commit real credentials.
 
-To enable the AI assistant in the native setup, configure the OpenAI API key as a user secret:
+To use the AI assistant in the native setup, install and start [Ollama](https://ollama.com/download), then pull the default model:
 
 ```sh
-dotnet user-secrets set "Ai:OpenAI:ApiKey" "<your-openai-api-key>" --project src/Gasoft.Api
+ollama pull qwen2.5:3b
 ```
 
-Optionally set `"Ai:OpenAI:Model"` to override the default `gpt-4o-mini` model. Restart the API after changing user secrets.
+The API defaults to `http://localhost:11434` and `qwen2.5:3b`. Override them with user secrets if needed:
+
+```sh
+dotnet user-secrets set "Ai:Ollama:BaseUrl" "http://localhost:11434" --project src/Gasoft.Api
+dotnet user-secrets set "Ai:Ollama:Model" "qwen2.5:3b" --project src/Gasoft.Api
+```
+
+Restart the API after changing these settings. Conversations and bounded report summaries are sent to the configured Ollama server; keep the URL local if data should remain on this machine.
 
 To enable storefront customer registration, verification, and password reset, configure the API's email sender, main-app URL, and storefront URL:
 
@@ -140,7 +147,7 @@ dotnet user-secrets set "App:CommerceUrl" "https://<public-storefront-host>" --p
 
 The credentials stay server-side. The POS redirects to the hosted SSLCOMMERZ checkout and the API verifies the transaction before posting its invoice and payment. For storefront orders, verification marks the order paid but does not post accounting or deduct stock; an admin does that by fulfilling the order in Gasoft Commerce. Production mode should only be enabled with production merchant credentials and a production HTTPS deployment.
 
-The AI assistant retries transient provider 502/503/504 responses once; persistent errors display the provider HTTP status and safe error code, if supplied.
+The AI assistant retries transient Ollama 502/503/504 responses up to twice with a short backoff. If the local Ollama server is unreachable or the configured model is missing, the assistant displays an actionable error.
 
 ### 3. Initialize the database
 

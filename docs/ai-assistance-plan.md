@@ -6,20 +6,23 @@ Add an authenticated AI assistant to Finora that helps users understand financia
 
 ## Initial implementation
 
-- Provider: OpenAI API, using `gpt-4o-mini` by default; the model can be overridden with server configuration.
+- Provider: local Ollama server, using `qwen2.5:3b` by default; the server URL and model can be overridden with server configuration.
 - Conversation history: ephemeral in the authenticated browser session; it is not stored in the application database.
 - Report access: read-only tools for cash flow, trial balance, income statement, balance sheet, and receivables aging. No write-capable tools are exposed.
+- The assistant responds naturally to greetings and help requests, and redirects unsupported questions toward its reporting capabilities.
 - Company access is checked against the authenticated tenant before report data is read.
-- The assistant appears in the authenticated shell. If the provider key is missing, the UI explains that an administrator must configure it.
-- Before sending a question, users acknowledge in the UI and API request that their question and limited report summaries will be sent to OpenAI.
+- The assistant appears in the authenticated shell. If Ollama is not configured, the UI explains that an administrator must configure it.
+- Before sending a question, users acknowledge in the UI and API request that their question and limited report summaries will be sent to the configured Ollama server.
 
-Configure the key locally without committing it:
+Install Ollama, pull the model, and optionally configure the local server URL or model:
 
 ```sh
-dotnet user-secrets set "Ai:OpenAI:ApiKey" "<your-openai-api-key>" --project src/Gasoft.Api
+ollama pull qwen2.5:3b
+dotnet user-secrets set "Ai:Ollama:BaseUrl" "http://localhost:11434" --project src/Gasoft.Api
+dotnet user-secrets set "Ai:Ollama:Model" "qwen2.5:3b" --project src/Gasoft.Api
 ```
 
-For hosted environments, configure `Ai__OpenAI__ApiKey` as a secret environment variable. The selected model can be set with `Ai__OpenAI__Model`. A configured assistant sends the current question, recent in-memory conversation, and bounded report summaries to OpenAI; review provider data-retention and processing terms before enabling it with real company data.
+For hosted environments, configure `Ai__Ollama__BaseUrl` and `Ai__Ollama__Model`. The assistant sends the current question, recent in-memory conversation, and bounded report summaries to the configured Ollama server; keep the server local if company data should not leave the machine.
 
 ## Recommended MVP
 
@@ -89,6 +92,6 @@ The MVP must not post journals, edit records, initiate payments, or perform othe
 
 ## Decisions for production rollout
 
-- Permitted OpenAI data-processing region and provider retention terms.
+- Ollama server location, access controls, and retention terms.
 - Whether a later phase should persist conversations; the first release does not.
 - Usage limits and cost budget per user or company.
