@@ -1,14 +1,18 @@
 <main class="terminal">
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Counter home"><img class="brand-logo" src="finora-logo.svg" alt="" /><span>counter</span></a>
+    <a class="brand" href="/" aria-label="Counter home">
+      <img class="brand-logo" src="finora-logo.svg" alt="" />
+      <span class="brand-copy"><small>FINORA</small><strong>counter</strong></span>
+    </a>
     <div class="topbar-center">
-      <span class="register-dot"></span>
-      <span>REGISTER OPEN</span>
-      <b>{{ companyName || businessName }}</b>
+      <span class="register-status" role="status" aria-label="Register open"><span class="register-dot"></span><span>REGISTER OPEN</span></span>
+      <span class="company-divider" aria-hidden="true"></span>
+      <span class="company-mark" aria-hidden="true">{{ (companyName || businessName).slice(0, 1).toUpperCase() }}</span>
+      <strong class="register-company">{{ companyName || businessName }}</strong>
     </div>
     <div class="topbar-actions">
       <details class="theme-menu">
-        <summary class="icon-button theme-menu-button" aria-label="Appearance settings" title="Appearance settings">◐</summary>
+        <summary class="icon-button theme-menu-button" aria-label="Appearance settings" title="Appearance settings"><span aria-hidden="true">◐</span></summary>
         <div class="theme-popover">
           <p>Appearance</p>
           <label>
@@ -29,7 +33,12 @@
           </label>
         </div>
       </details>
-      <div class="cashier-profile"><span class="cashier-avatar">C</span><span>Cashier</span><button class="sign-out" type="button" (click)="signOut()">Exit</button></div>
+      <div class="cashier-profile">
+        <span class="cashier-avatar" aria-hidden="true">C</span>
+        <span class="cashier-details"><small>CASHIER SESSION</small><strong>Cashier</strong></span>
+        <span class="profile-divider" aria-hidden="true"></span>
+        <button class="sign-out" type="button" (click)="signOut()">Exit <span aria-hidden="true">↗</span></button>
+      </div>
     </div>
   </header>
 
@@ -202,32 +211,64 @@
             <p class="customer-chip"><span class="customer-avatar">{{ selectedCustomer?.displayName?.slice(0, 1) }}</span>{{ selectedCustomer?.displayName }}</p>
           </div>
           <div class="payment-controls">
-            <span class="mini-label">PAYMENT METHOD</span>
-            <div class="method-grid">
-              @for (method of paymentMethods; track method) {
-                <button type="button" [class.method-selected]="paymentMethod === method" (click)="paymentMethod = method"><span>{{ method === 'Cash' ? '¤' : method === 'Card' ? '▤' : method === 'Bank transfer' ? '⇄' : method === 'Mobile wallet' ? '▣' : method === 'SSLCOMMERZ' ? '↗' : '•••' }}</span>{{ method }}</button>
-              }
+            <div class="payment-mode-toggle" role="group" aria-label="Payment mode">
+              <button type="button" [class.mode-selected]="paymentMode === 'single'" (click)="useSinglePayment()">Single payment</button>
+              <button type="button" [class.mode-selected]="paymentMode === 'split'" (click)="startSplitPayment()">Split payment</button>
             </div>
-            @if (paymentMethod === 'SSLCOMMERZ') {
-              <div class="gateway-customer-details">
-                <span class="mini-label">BILLING DETAILS</span>
-                <label>Email <input type="email" name="payerEmail" [(ngModel)]="payerEmail" autocomplete="email" /></label>
-                <label>Phone <input type="tel" name="payerPhone" [(ngModel)]="payerPhone" autocomplete="tel" /></label>
-                <label>Address <input type="text" name="payerAddressLine1" [(ngModel)]="payerAddressLine1" autocomplete="street-address" /></label>
-                <div>
-                  <label>City <input type="text" name="payerCity" [(ngModel)]="payerCity" autocomplete="address-level2" /></label>
-                  <label>Postcode <input type="text" name="payerPostalCode" [(ngModel)]="payerPostalCode" autocomplete="postal-code" /></label>
-                </div>
-                <label>Country <input type="text" name="payerCountry" [(ngModel)]="payerCountry" autocomplete="country-name" /></label>
-                <p>SSLCOMMERZ requires complete customer billing details. The final amount is charged securely on its hosted page.</p>
+            @if (paymentMode === 'single') {
+              <span class="mini-label">PAYMENT METHOD</span>
+              <div class="method-grid">
+                @for (method of paymentMethods; track method) {
+                  <button type="button" [class.method-selected]="paymentMethod === method" (click)="paymentMethod = method"><span>{{ method === 'Cash' ? '¤' : method === 'Card' ? '▤' : method === 'Bank transfer' ? '⇄' : method === 'Mobile wallet' ? '▣' : method === 'SSLCOMMERZ' ? '↗' : '•••' }}</span>{{ method }}</button>
+                }
               </div>
+              @if (paymentMethod === 'SSLCOMMERZ') {
+                <div class="gateway-customer-details">
+                  <span class="mini-label">BILLING DETAILS</span>
+                  <label>Email <input type="email" name="payerEmail" [(ngModel)]="payerEmail" autocomplete="email" /></label>
+                  <label>Phone <input type="tel" name="payerPhone" [(ngModel)]="payerPhone" autocomplete="tel" /></label>
+                  <label>Address <input type="text" name="payerAddressLine1" [(ngModel)]="payerAddressLine1" autocomplete="street-address" /></label>
+                  <div>
+                    <label>City <input type="text" name="payerCity" [(ngModel)]="payerCity" autocomplete="address-level2" /></label>
+                    <label>Postcode <input type="text" name="payerPostalCode" [(ngModel)]="payerPostalCode" autocomplete="postal-code" /></label>
+                  </div>
+                  <label>Country <input type="text" name="payerCountry" [(ngModel)]="payerCountry" autocomplete="country-name" /></label>
+                  <p>SSLCOMMERZ requires complete customer billing details. The final amount is charged securely on its hosted page.</p>
+                </div>
+              }
+              <label class="amount-field">Payment amount
+                <span><small>{{ currencyCode }}</small><input type="number" min="0" step="0.01" [(ngModel)]="paymentAmount" name="paymentAmount" /></span>
+              </label>
+              <p class="payment-exact">The payment amount must match the total due.</p>
+            } @else {
+              <span class="mini-label">SPLIT ACROSS METHODS</span>
+              <div class="split-tenders">
+                @for (tender of splitTenders; track $index; let index = $index) {
+                  <div class="split-tender-row">
+                    <label class="split-method-field">Method
+                      <select [name]="'splitMethod' + index" [(ngModel)]="tender.method">
+                        @for (method of splitPaymentMethods; track method) {
+                          <option [value]="method" [disabled]="isSplitMethodInUse(method, index)">{{ method }}</option>
+                        }
+                      </select>
+                    </label>
+                    <label class="split-amount-field">Amount
+                      <span><small>{{ currencyCode }}</small><input [name]="'splitAmount' + index" type="number" min="0.01" step="0.01" [(ngModel)]="tender.amount" /></span>
+                    </label>
+                    @if (splitTenders.length > 2) {
+                      <button class="remove-tender" type="button" [attr.aria-label]="'Remove ' + tender.method + ' payment'" (click)="removeSplitTender(index)">×</button>
+                    }
+                  </div>
+                }
+              </div>
+              <button class="add-tender" type="button" [disabled]="splitTenders.length >= splitPaymentMethods.length" (click)="addSplitTender()">+ Add payment method</button>
+              <div class="split-allocation" [class.split-unbalanced]="!splitPaymentBalanced">
+                <span>{{ splitBalanceMessage }}</span><strong>{{ formatMoney(splitTenderTotal) }}</strong>
+              </div>
+              <p class="payment-exact">Use each method once. The amounts must equal the total due.</p>
             }
-            <label class="amount-field">Payment amount
-              <span><small>{{ currencyCode }}</small><input type="number" min="0" step="0.01" [(ngModel)]="paymentAmount" name="paymentAmount" /></span>
-            </label>
-            <p class="payment-exact">The payment amount must match the total due.</p>
             @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
-            <button class="primary-button charge-button" type="button" [disabled]="saving" (click)="chargeCustomer()">{{ saving ? 'Processing sale…' : paymentMethod === 'SSLCOMMERZ' ? 'Continue to SSLCOMMERZ' : isPositiveAmount(totals.amountDue) ? 'Charge ' + formatMoney(totals.amountDue) : 'Complete sale' }} <span>→</span></button>
+            <button class="primary-button charge-button" type="button" [disabled]="saving" (click)="chargeCustomer()">{{ saving ? 'Processing sale…' : paymentMode === 'single' && paymentMethod === 'SSLCOMMERZ' ? 'Continue to SSLCOMMERZ' : isPositiveAmount(totals.amountDue) ? 'Charge ' + formatMoney(totals.amountDue) : 'Complete sale' }} <span>→</span></button>
             <button class="back-link" type="button" [disabled]="saving" (click)="closePayment()">Back to basket</button>
           </div>
         </div>
@@ -246,7 +287,13 @@
           @for (line of sale.invoice.lines; track $index) {
             <div><span>{{ line.quantity }} × {{ line.description }}</span><strong>{{ formatMoney(line.grossAmount) }}</strong></div>
           }
-          <div class="receipt-total"><span>Paid {{ sale.payments[0]?.paymentMethod || paymentMethod }}</span><strong>{{ formatMoney(sale.invoice.grandTotal) }}</strong></div>
+          @if (sale.payments.length) {
+            @for (payment of sale.payments; track payment.id) {
+              <div class="receipt-total"><span>Paid {{ payment.paymentMethod || 'Payment' }}</span><strong>{{ formatMoney(payment.amount) }}</strong></div>
+            }
+          } @else {
+            <div class="receipt-total"><span>Paid</span><strong>{{ formatMoney(sale.invoice.grandTotal) }}</strong></div>
+          }
         </div>
         <div class="receipt-actions">
           <button class="secondary-button" type="button" (click)="printReceipt()">Print receipt</button>

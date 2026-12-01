@@ -71,6 +71,8 @@ Stop the containers with `docker compose down`. The PostgreSQL database and uplo
 
 This Compose configuration is intended for local development, not production deployment. It exposes the main app, storefront, POS server, and API on localhost. Nginx serves each independently built Angular app and forwards API requests. For a hosted deployment, set `APP_URL`, `STOREFRONT_URL`, and `POS_URL` to their public app origins and route each app's domain to its server; terminate TLS at the public reverse proxy.
 
+Compose builds the ERP, storefront, and POS as separate static Nginx containers from `erp-frontend/`, `storefront-frontend/`, and `pos-frontend/`; each proxies `/api` requests to the API service. Use `docker compose up -d erp storefront pos` to start the frontends with their required API and database dependencies, or `docker compose logs -f erp storefront pos` to follow their logs. Their host ports are configurable with `WEB_PORT`, `STOREFRONT_WEB_PORT`, and `POS_WEB_PORT`.
+
 ## Run locally
 
 The native setup runs the API and ERP frontend in separate terminals. The commands below assume a Linux development environment; use your PostgreSQL service's equivalent commands on other operating systems.

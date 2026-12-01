@@ -75,7 +75,7 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  web:
+  erp:
     build:
       context: ./erp-frontend
     ports:

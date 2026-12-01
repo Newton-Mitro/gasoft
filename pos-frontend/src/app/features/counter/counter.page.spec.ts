@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { NEVER, Subject } from 'rxjs';
+import { vi } from 'vitest';
 import { PosAuthService } from '../../core/pos-auth.service';
-import { PosApiService, PosItem, PosSettings } from '../../core/pos-api.service';
+import { PosApiService, PosItem, PosQuote, PosSettings } from '../../core/pos-api.service';
 import { PosNotificationService } from '../../core/pos-notification.service';
 import { CounterPage } from './counter.page';
 
@@ -10,6 +11,7 @@ describe('CounterPage', () => {
   let fixture: ComponentFixture<CounterPage>;
   let itemsResult: Subject<PosItem[]>;
   let settingsResult: Subject<PosSettings>;
+  let checkoutCall: ReturnType<typeof vi.fn>;
   let clearConfirmation = false;
   let clearConfirmationCount = 0;
   let infoMessages: string[];
@@ -17,6 +19,7 @@ describe('CounterPage', () => {
   beforeEach(() => {
     itemsResult = new Subject<PosItem[]>();
     settingsResult = new Subject<PosSettings>();
+    checkoutCall = vi.fn(() => NEVER);
     clearConfirmation = false;
     clearConfirmationCount = 0;
     infoMessages = [];
@@ -32,6 +35,7 @@ describe('CounterPage', () => {
             getBalances: () => NEVER,
             loadSettings: () => settingsResult.asObservable(),
             loadCustomers: () => NEVER,
+            checkout: checkoutCall,
           },
         },
         {
@@ -119,6 +123,57 @@ describe('CounterPage', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Register setup is incomplete');
   });
 
+  it('starts split payment with in-person methods only', () => {
+    const page = fixture.componentInstance;
+    page.quote = paymentQuote(100);
+    page.paymentOpen = true;
+    page.paymentMethod = 'SSLCOMMERZ';
+
+    page.startSplitPayment();
+    fixture.detectChanges();
+
+    expect(page.splitTenders).toEqual([
+      { method: 'Cash', amount: 100 },
+      { method: 'Card', amount: 0 },
+    ]);
+    expect(fixture.nativeElement.textContent).not.toContain('SSLCOMMERZ');
+    expect(fixture.nativeElement.querySelectorAll('.split-tender-row')).toHaveLength(2);
+  });
+
+  it('submits each split tender with its settlement account', () => {
+    const page = fixture.componentInstance;
+    configurePayment(page);
+    page.paymentMode = 'split';
+    page.splitTenders = [
+      { method: 'Cash', amount: 60 },
+      { method: 'Card', amount: 40 },
+    ];
+
+    page.chargeCustomer();
+
+    expect(checkoutCall).toHaveBeenCalledWith(1, expect.objectContaining({
+      tenders: [
+        { method: 'Cash', amount: 60, settlementAccountId: 16 },
+        { method: 'Card', amount: 40, settlementAccountId: 17 },
+      ],
+    }));
+  });
+
+  it('rejects split tenders that do not exactly cover the amount due', () => {
+    const page = fixture.componentInstance;
+    configurePayment(page);
+    page.paymentMode = 'split';
+    page.splitTenders = [
+      { method: 'Cash', amount: 60 },
+      { method: 'Card', amount: 39 },
+    ];
+
+    page.chargeCustomer();
+
+    expect(checkoutCall).not.toHaveBeenCalled();
+    expect(page.error).toContain('add up to the exact amount due');
+  });
+
   it('keeps the order when clearing is cancelled', async () => {
     const page = fixture.componentInstance;
     page.cart = [{ item: {
@@ -163,3 +218,60 @@ describe('CounterPage', () => {
     expect(infoMessages).toEqual(['Current order cleared.']);
   });
 });
+
+function configurePayment(page: CounterPage): void {
+  page.settings = {
+    warehouseId: 1,
+    journalId: 2,
+    accountingPeriodId: 3,
+    revenueAccountId: 4,
+    receivableAccountId: 5,
+    settlementAccountId: 16,
+    cardSettlementAccountId: 17,
+    bankTransferSettlementAccountId: 18,
+    mobileWalletSettlementAccountId: 19,
+    otherSettlementAccountId: 20,
+    taxCodeId: null,
+    taxAccountId: null,
+    inventoryAccountId: 21,
+    costOfGoodsSoldAccountId: 22,
+    loyaltyLiabilityAccountId: 23,
+    loyaltyExpenseAccountId: 24,
+  };
+  page.settingsLoaded = true;
+  page.currencyCode = 'BDT';
+  page.walkInCustomer = {
+    id: 8,
+    partyNo: 'WALK-IN',
+    displayName: 'Walk-in customer',
+    isCustomer: true,
+  };
+  page.selectedCustomerId = 8;
+  page.cart = [{
+    item: {
+      id: 1,
+      sku: 'ITEM-1',
+      name: 'Test item',
+      baseUnitCode: 'EA',
+      unitSellingPrice: 100,
+      sellingPriceCurrencyCode: 'BDT',
+    },
+    quantity: 1,
+  }];
+  page.quote = paymentQuote(100);
+}
+
+function paymentQuote(amountDue: number): PosQuote {
+  return {
+    subtotal: amountDue,
+    discountAmount: 0,
+    netTotal: amountDue,
+    taxTotal: 0,
+    grandTotal: amountDue,
+    amountDue,
+    availablePoints: 0,
+    pointsRedeemed: 0,
+    pointsRedemptionAmount: 0,
+    pointsEarned: 0,
+  };
+}

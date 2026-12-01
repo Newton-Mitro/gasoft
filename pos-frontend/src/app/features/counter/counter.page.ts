@@ -25,9 +25,15 @@ interface CartLine {
   quantity: number;
 }
 
+interface SplitTenderLine {
+  method: PosTender['method'];
+  amount: number | null;
+}
+
 type SettingKey = keyof PosSettings;
 
 type PaymentMethod = PosTender['method'] | 'SSLCOMMERZ';
+type PaymentMode = 'single' | 'split';
 
 interface PendingPaymentOrder {
   transactionId: string;
@@ -67,6 +73,14 @@ const PAYMENT_METHODS: PaymentMethod[] = [
   'SSLCOMMERZ',
 ];
 
+const SPLIT_PAYMENT_METHODS: PosTender['method'][] = [
+  'Cash',
+  'Card',
+  'Bank transfer',
+  'Mobile wallet',
+  'Other',
+];
+
 @Component({
   selector: 'pos-counter-page',
   imports: [FormsModule],
@@ -82,6 +96,7 @@ export class CounterPage implements OnInit {
 
   readonly businessName = posBranding.businessName;
   readonly paymentMethods = PAYMENT_METHODS;
+  readonly splitPaymentMethods = SPLIT_PAYMENT_METHODS;
   private itemsLoaded = false;
   private companyLoaded = false;
   private stockLoaded = false;
@@ -111,8 +126,10 @@ export class CounterPage implements OnInit {
   pointsToRedeem = 0;
   quote: PosQuote | null = null;
   quoteLoading = false;
+  paymentMode: PaymentMode = 'single';
   paymentMethod: PaymentMethod = 'Cash';
   paymentAmount = 0;
+  splitTenders: SplitTenderLine[] = [];
   payerEmail = '';
   payerPhone = '';
   payerAddressLine1 = '';
@@ -303,8 +320,77 @@ export class CounterPage implements OnInit {
         this.hasSellingPrice(line.item));
   }
 
+  get splitTenderTotal(): number {
+    return this.splitTenders.reduce((sum, tender) => sum + Number(tender.amount ?? 0), 0);
+  }
+
+  get splitPaymentBalanced(): boolean {
+    const due = Number(this.quote?.amountDue);
+    const methods = this.splitTenders.map(tender => tender.method);
+    return this.splitTenders.length >= 2 &&
+      this.splitTenders.length <= SPLIT_PAYMENT_METHODS.length &&
+      new Set(methods).size === methods.length &&
+      this.splitTenders.every(tender => Number.isFinite(tender.amount) && Number(tender.amount) > 0) &&
+      Number.isFinite(due) &&
+      Math.abs(this.splitTenderTotal - due) < 0.000001;
+  }
+
+  get splitBalanceMessage(): string {
+    const difference = Number(this.quote?.amountDue) - this.splitTenderTotal;
+    if (this.splitTenders.some(tender => !Number.isFinite(tender.amount) || Number(tender.amount) <= 0))
+      return 'Enter a positive amount for each method.';
+    if (new Set(this.splitTenders.map(tender => tender.method)).size !== this.splitTenders.length)
+      return 'Use each payment method once.';
+    if (Math.abs(difference) < 0.000001) return 'Fully allocated';
+    return difference > 0
+      ? `Remaining ${this.formatMoney(difference)}`
+      : `Over by ${this.formatMoney(Math.abs(difference))}`;
+  }
+
   isPositiveAmount(value: number | string): boolean {
     return Number(value) > 0;
+  }
+
+  startSplitPayment(): void {
+    if (this.paymentMode === 'split') return;
+    const firstMethod = this.paymentMethod === 'SSLCOMMERZ' ? 'Cash' : this.paymentMethod;
+    const secondMethod = SPLIT_PAYMENT_METHODS.find(method => method !== firstMethod);
+    if (!secondMethod) return;
+    this.paymentMode = 'split';
+    this.splitTenders = [
+      { method: firstMethod, amount: Number(this.quote?.amountDue ?? 0) },
+      { method: secondMethod, amount: 0 },
+    ];
+    this.error = '';
+  }
+
+  useSinglePayment(): void {
+    const firstTender = this.splitTenders[0];
+    this.paymentMethod = firstTender?.method ?? 'Cash';
+    this.paymentAmount = Number(this.quote?.amountDue ?? 0);
+    this.splitTenders = [];
+    this.paymentMode = 'single';
+    this.error = '';
+  }
+
+  addSplitTender(): void {
+    if (this.splitTenders.length >= SPLIT_PAYMENT_METHODS.length) return;
+    const method = SPLIT_PAYMENT_METHODS.find(candidate =>
+      !this.splitTenders.some(tender => tender.method === candidate),
+    );
+    if (!method) return;
+    this.splitTenders = [...this.splitTenders, { method, amount: 0 }];
+    this.error = '';
+  }
+
+  removeSplitTender(index: number): void {
+    if (this.splitTenders.length <= 2) return;
+    this.splitTenders = this.splitTenders.filter((_, tenderIndex) => tenderIndex !== index);
+    this.error = '';
+  }
+
+  isSplitMethodInUse(method: PosTender['method'], currentIndex: number): boolean {
+    return this.splitTenders.some((tender, index) => index !== currentIndex && tender.method === method);
   }
 
   availableQuantity(itemId: number): number {
@@ -390,6 +476,8 @@ export class CounterPage implements OnInit {
         this.quote = quote;
         this.paymentAmount = Number(quote.amountDue);
         this.paymentMethod = 'Cash';
+        this.paymentMode = 'single';
+        this.splitTenders = [];
         this.payerEmail = this.selectedCustomer?.email ?? '';
         this.payerPhone = this.selectedCustomer?.phone ?? '';
         this.payerAddressLine1 = '';
@@ -412,23 +500,35 @@ export class CounterPage implements OnInit {
     const companyId = this.auth.companyId();
     if (!companyId || !this.quote || this.saving) return;
     const due = Number(this.quote.amountDue);
-    if (!Number.isFinite(this.paymentAmount) || Math.abs(this.paymentAmount - due) >= 0.000001) {
+    if (due > 0 && this.paymentMode === 'single' &&
+        (!Number.isFinite(this.paymentAmount) || Math.abs(this.paymentAmount - due) >= 0.000001)) {
       this.error = 'Payment must match the exact amount due.';
       return;
     }
+    if (due > 0 && this.paymentMode === 'split' && !this.splitPaymentBalanced) {
+      this.error = 'Split payment amounts must be positive and add up to the exact amount due.';
+      return;
+    }
     const reference = `${localDate().replace(/-/g, '')}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-    const method: PosTender['method'] = this.paymentMethod === 'SSLCOMMERZ'
-      ? 'Card'
-      : this.paymentMethod;
+    const method: PosTender['method'] = this.paymentMethod === 'SSLCOMMERZ' ? 'Card' : this.paymentMethod;
+    const tenders: PosTender[] = due <= 0
+      ? []
+      : this.paymentMode === 'split'
+        ? this.splitTenders.map(tender => ({
+            ...tender,
+            amount: Number(tender.amount),
+            settlementAccountId: this.accountForMethod(tender.method),
+          }))
+        : [{
+            method,
+            amount: due,
+            settlementAccountId: this.accountForMethod(method),
+          }];
     const payload: PosSaleInput = {
       ...this.quotePayload(),
       invoiceNumber: `POS-${reference}`,
       paymentNumber: `POS-PAY-${reference}`,
-      tenders: due > 0 ? [{
-        method,
-        amount: due,
-        settlementAccountId: this.accountForMethod(method),
-      }] : [],
+      tenders,
       warehouseId: this.settings.warehouseId!,
       journalId: this.settings.journalId!,
       accountingPeriodId: this.settings.accountingPeriodId!,
@@ -442,7 +542,7 @@ export class CounterPage implements OnInit {
       loyaltyLiabilityAccountId: this.settings.loyaltyLiabilityAccountId!,
       loyaltyExpenseAccountId: this.settings.loyaltyExpenseAccountId!,
     };
-    if (this.paymentMethod === 'SSLCOMMERZ') {
+    if (this.paymentMode === 'single' && this.paymentMethod === 'SSLCOMMERZ') {
       if (due < 10 || due > 500000) {
         this.error = 'SSLCOMMERZ supports payment amounts from BDT 10.00 to BDT 500,000.00.';
         return;

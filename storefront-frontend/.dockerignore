@@ -1,4 +1,10 @@
 node_modules
 .angular
 dist
-npm-debug.log
+coverage
+playwright-report
+test-results
+npm-debug.log*
+.env
+.env.*
+public/storefront-config.json
