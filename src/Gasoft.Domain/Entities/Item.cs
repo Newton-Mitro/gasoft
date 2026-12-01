@@ -7,6 +7,8 @@ public sealed class Item : TenantOwnedEntity
     public required string BaseUnitCode { get; set; }
     public required string Sku { get; set; }
     public required string Name { get; set; }
+    public string? Description { get; set; }
     public required string CostingMethod { get; set; }
+    public string? ImageUrl { get; set; }
     public bool IsActive { get; set; } = true;
 }

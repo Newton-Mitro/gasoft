@@ -8,6 +8,7 @@ import { PosNotificationService } from '../../core/pos-notification.service';
 import {
   PosApiService,
   PosBalance,
+  PosCategory,
   PosCustomer,
   PosItem,
   PosQuote,
@@ -98,6 +99,8 @@ export class CounterPage implements OnInit {
   readonly paymentMethods = PAYMENT_METHODS;
   readonly splitPaymentMethods = SPLIT_PAYMENT_METHODS;
   private itemsLoaded = false;
+  private categoriesLoaded = false;
+  private categoriesLoading = false;
   private companyLoaded = false;
   private stockLoaded = false;
   settingsLoaded = false;
@@ -109,10 +112,13 @@ export class CounterPage implements OnInit {
   customersLoading = false;
   saving = false;
   error = '';
+  selectedItem: PosItem | null = null;
   paymentOpen = false;
   receiptOpen = false;
   search = '';
   items: PosItem[] = [];
+  categories: PosCategory[] = [];
+  selectedCategoryId: number | null = null;
   balances: PosBalance[] = [];
   customers: PosCustomer[] = [];
   walkInCustomer: PosCustomer | null = null;
@@ -149,6 +155,7 @@ export class CounterPage implements OnInit {
     }
 
     this.loadItems(companyId);
+    this.loadCategories();
     this.loadCompany(companyId);
     this.loadStock(companyId);
     this.loadSettings(companyId);
@@ -165,6 +172,7 @@ export class CounterPage implements OnInit {
 
     this.error = '';
     if (!this.itemsLoaded && !this.loading) this.loadItems(companyId);
+    if (!this.categoriesLoaded && !this.categoriesLoading) this.loadCategories();
     if (!this.companyLoaded && !this.companyLoading) this.loadCompany(companyId);
     if (!this.stockLoaded && !this.stockLoading) this.loadStock(companyId);
     if (!this.settingsLoaded && !this.settingsLoading) this.loadSettings(companyId);
@@ -190,6 +198,30 @@ export class CounterPage implements OnInit {
         if (this.loading) {
           this.loading = false;
           this.error = 'Product loading completed without a response. Please try again.';
+        }
+        this.changeDetectorRef.markForCheck();
+      },
+    });
+  }
+
+  private loadCategories(): void {
+    this.categoriesLoading = true;
+    this.api.loadCategories().subscribe({
+      next: categories => {
+        this.categories = categories;
+        this.categoriesLoaded = true;
+        this.categoriesLoading = false;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: error => {
+        this.categoriesLoading = false;
+        this.error = message(error, 'Could not load item categories. Please try again.');
+        this.changeDetectorRef.markForCheck();
+      },
+      complete: () => {
+        if (this.categoriesLoading) {
+          this.categoriesLoading = false;
+          this.error = 'Item category loading completed without a response. Please try again.';
         }
         this.changeDetectorRef.markForCheck();
       },
@@ -298,9 +330,28 @@ export class CounterPage implements OnInit {
   get filteredItems(): PosItem[] {
     const query = this.search.trim().toLocaleLowerCase();
     return this.items
-      .filter(item => !query || item.sku.toLocaleLowerCase().includes(query) ||
-        item.name.toLocaleLowerCase().includes(query))
+      .filter(item => (this.selectedCategoryId === null || item.categoryId === this.selectedCategoryId) &&
+        (!query || item.sku.toLocaleLowerCase().includes(query) ||
+          item.name.toLocaleLowerCase().includes(query) ||
+          (item.description ?? '').toLocaleLowerCase().includes(query)))
       .slice(0, 60);
+  }
+
+  categoryName(categoryId: number): string {
+    return this.categories.find(category => category.id === categoryId)?.name ?? 'Uncategorized';
+  }
+
+  canAddItem(item: PosItem): boolean {
+    return !this.companyLoading && !this.stockLoading &&
+      this.availableQuantity(item.id) > 0 && this.hasSellingPrice(item);
+  }
+
+  showItemDetails(item: PosItem): void {
+    this.selectedItem = item;
+  }
+
+  closeItemDetails(): void {
+    this.selectedItem = null;
   }
 
   get selectedCustomer(): PosCustomer | null {
@@ -312,8 +363,38 @@ export class CounterPage implements OnInit {
     return this.cart.reduce((sum, line) => sum + line.quantity * Number(line.item.unitSellingPrice), 0);
   }
 
+  get registerSetupComplete(): boolean {
+    const requiredSettings = [
+      this.settings.warehouseId,
+      this.settings.journalId,
+      this.settings.accountingPeriodId,
+      this.settings.revenueAccountId,
+      this.settings.receivableAccountId,
+      this.settings.settlementAccountId,
+      this.settings.cardSettlementAccountId,
+      this.settings.bankTransferSettlementAccountId,
+      this.settings.mobileWalletSettlementAccountId,
+      this.settings.otherSettlementAccountId,
+      this.settings.inventoryAccountId,
+      this.settings.costOfGoodsSoldAccountId,
+      this.settings.loyaltyLiabilityAccountId,
+      this.settings.loyaltyExpenseAccountId,
+    ];
+    const requiredSettingsPresent = requiredSettings.every(value =>
+      typeof value === 'number' && Number.isSafeInteger(value) && value > 0,
+    );
+    const taxSettingsPresent = this.settings.taxCodeId === null
+      ? this.settings.taxAccountId === null
+      : Number.isSafeInteger(this.settings.taxCodeId) &&
+        this.settings.taxCodeId > 0 &&
+        typeof this.settings.taxAccountId === 'number' &&
+        Number.isSafeInteger(this.settings.taxAccountId) &&
+        this.settings.taxAccountId > 0;
+    return requiredSettingsPresent && taxSettingsPresent;
+  }
+
   get canCheckout(): boolean {
-    return this.settingsLoaded && this.cart.length > 0 &&
+    return this.settingsLoaded && this.registerSetupComplete && this.cart.length > 0 &&
       this.selectedCustomerId !== null &&
       this.cart.every(line => line.quantity > 0 &&
         line.quantity <= this.availableQuantity(line.item.id) &&
@@ -463,6 +544,10 @@ export class CounterPage implements OnInit {
   }
 
   takePayment(): void {
+    if (this.settingsLoaded && !this.registerSetupComplete) {
+      this.error = 'Register setup is incomplete. Ask a company administrator to finish it in ERP Settings > POS Register.';
+      return;
+    }
     if (!this.canCheckout) {
       this.error = 'Choose a customer and add available, correctly priced items before checkout.';
       return;

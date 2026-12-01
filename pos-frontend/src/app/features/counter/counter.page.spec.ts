@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { NEVER, Subject } from 'rxjs';
+import { NEVER, Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { PosAuthService } from '../../core/pos-auth.service';
 import { PosApiService, PosItem, PosQuote, PosSettings } from '../../core/pos-api.service';
@@ -12,6 +12,7 @@ describe('CounterPage', () => {
   let itemsResult: Subject<PosItem[]>;
   let settingsResult: Subject<PosSettings>;
   let checkoutCall: ReturnType<typeof vi.fn>;
+  let quoteCall: ReturnType<typeof vi.fn>;
   let clearConfirmation = false;
   let clearConfirmationCount = 0;
   let infoMessages: string[];
@@ -20,6 +21,7 @@ describe('CounterPage', () => {
     itemsResult = new Subject<PosItem[]>();
     settingsResult = new Subject<PosSettings>();
     checkoutCall = vi.fn(() => NEVER);
+    quoteCall = vi.fn(() => NEVER);
     clearConfirmation = false;
     clearConfirmationCount = 0;
     infoMessages = [];
@@ -31,10 +33,12 @@ describe('CounterPage', () => {
           provide: PosApiService,
           useValue: {
             loadItems: () => itemsResult.asObservable(),
+            loadCategories: () => of([{ id: 2, code: 'FOOD', name: 'Food' }]),
             loadCompany: () => NEVER,
             getBalances: () => NEVER,
             loadSettings: () => settingsResult.asObservable(),
             loadCustomers: () => NEVER,
+            quote: quoteCall,
             checkout: checkoutCall,
           },
         },
@@ -76,11 +80,14 @@ describe('CounterPage', () => {
     fixture.autoDetectChanges();
     const items: PosItem[] = [{
       id: 1,
+      categoryId: 2,
       sku: 'ITEM-1',
       name: 'Test item',
+      description: 'A sample product description.',
       baseUnitCode: 'EA',
       unitSellingPrice: 10,
       sellingPriceCurrencyCode: 'BDT',
+      imageUrl: '/api/v1/items/1/image/photo.jpg',
     }];
     itemsResult.next(items);
     itemsResult.complete();
@@ -92,7 +99,53 @@ describe('CounterPage', () => {
     expect(fixture.componentInstance.customersLoading).toBe(true);
     expect(fixture.nativeElement.querySelector('.loading-products')).toBeNull();
     expect(fixture.nativeElement.querySelector('.product-card')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.product-image')?.getAttribute('src'))
+      .toBe('/api/v1/items/1/image/photo.jpg');
     expect(fixture.nativeElement.querySelector('[aria-label="Current order"]')).not.toBeNull();
+
+    fixture.nativeElement.querySelector('.product-details-button')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selectedItem).toEqual(items[0]);
+    expect(fixture.nativeElement.querySelector('.product-detail-dialog')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.product-detail-dialog img')?.getAttribute('src'))
+      .toBe('/api/v1/items/1/image/photo.jpg');
+    expect(fixture.nativeElement.querySelector('.product-detail-description')?.textContent)
+      .toContain('A sample product description.');
+    expect(fixture.nativeElement.querySelector('.product-detail-meta')?.textContent).toContain('Food');
+  });
+
+  it('filters catalog items by category and searches descriptions', () => {
+    const page = fixture.componentInstance;
+    page.items = [
+      {
+        id: 1,
+        categoryId: 2,
+        sku: 'COFFEE-1',
+        name: 'Ground Coffee',
+        description: 'Roasted coffee beans for espresso.',
+        baseUnitCode: 'EA',
+        unitSellingPrice: 10,
+        sellingPriceCurrencyCode: 'BDT',
+        imageUrl: null,
+      },
+      {
+        id: 2,
+        categoryId: 3,
+        sku: 'PAPER-1',
+        name: 'Copy Paper',
+        description: 'White paper for office printers.',
+        baseUnitCode: 'EA',
+        unitSellingPrice: 5,
+        sellingPriceCurrencyCode: 'BDT',
+        imageUrl: null,
+      },
+    ];
+    page.selectedCategoryId = 2;
+    page.search = 'espresso';
+    expect(page.filteredItems.map(item => item.id)).toEqual([1]);
+
+    page.search = 'printer';
+    expect(page.filteredItems).toEqual([]);
   });
 
   it('loads ERP register settings without showing setup controls or warnings in POS', () => {
@@ -121,6 +174,23 @@ describe('CounterPage', () => {
     expect(fixture.nativeElement.querySelector('[aria-label="Register settings"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('.settings-dialog')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Register setup is incomplete');
+  });
+
+  it('blocks checkout and explains when required POS register settings are missing', () => {
+    const page = fixture.componentInstance;
+    page.settingsLoaded = true;
+    page.settings = { ...page.settings, revenueAccountId: null };
+    fixture.detectChanges();
+
+    expect(page.registerSetupComplete).toBe(false);
+    expect(page.canCheckout).toBe(false);
+    expect(fixture.nativeElement.querySelector('.register-setup-warning')?.textContent)
+      .toContain('ERP Settings > POS Register');
+
+    page.takePayment();
+
+    expect(page.error).toContain('ERP Settings > POS Register');
+    expect(quoteCall).not.toHaveBeenCalled();
   });
 
   it('starts split payment with in-person methods only', () => {
@@ -178,11 +248,14 @@ describe('CounterPage', () => {
     const page = fixture.componentInstance;
     page.cart = [{ item: {
       id: 1,
+      categoryId: 1,
       sku: 'ITEM-1',
       name: 'Test item',
+      description: null,
       baseUnitCode: 'EA',
       unitSellingPrice: 10,
       sellingPriceCurrencyCode: 'BDT',
+      imageUrl: null,
     }, quantity: 2 }];
     page.discountType = 'Percentage';
     page.discountValue = 10;
@@ -201,11 +274,14 @@ describe('CounterPage', () => {
     clearConfirmation = true;
     page.cart = [{ item: {
       id: 1,
+      categoryId: 1,
       sku: 'ITEM-1',
       name: 'Test item',
+      description: null,
       baseUnitCode: 'EA',
       unitSellingPrice: 10,
       sellingPriceCurrencyCode: 'BDT',
+      imageUrl: null,
     }, quantity: 1 }];
     page.discountType = 'Fixed';
     page.discountValue = 5;
@@ -250,11 +326,14 @@ function configurePayment(page: CounterPage): void {
   page.cart = [{
     item: {
       id: 1,
+      categoryId: 1,
       sku: 'ITEM-1',
       name: 'Test item',
+      description: null,
       baseUnitCode: 'EA',
       unitSellingPrice: 100,
       sellingPriceCurrencyCode: 'BDT',
+      imageUrl: null,
     },
     quantity: 1,
   }];

@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { HotToastService } from '@ngxpert/hot-toast';
 import {
   CommerceApiService,
@@ -26,7 +27,7 @@ type CheckoutStep = 1 | 2 | 3;
 
 @Component({
   selector: 'commerce-storefront',
-  imports: [CommonModule, FormsModule, InputComponent],
+  imports: [CommonModule, FormsModule, InputComponent, RouterLink],
   host: { class: 'commerce-scope' },
   styleUrl: './commerce-storefront.css',
   templateUrl: './commerce-storefront.html',
@@ -34,10 +35,12 @@ type CheckoutStep = 1 | 2 | 3;
 export class CommerceStorefront implements OnInit {
   @Input() storeSlug = '';
   @Input() orderNumber: string | null = null;
+  @Input() productId: string | null = null;
   store: PublicStore | null = null;
   order: CommerceOrder | null = null;
   cart = new Map<number, number>();
   search = '';
+  selectedCategoryId: number | null = null;
   loading = true;
   submitting = false;
   accountSubmitting = false;
@@ -141,8 +144,46 @@ export class CommerceStorefront implements OnInit {
   get filteredProducts(): StoreProduct[] {
     const query = this.search.trim().toLowerCase();
     return (this.store?.products ?? []).filter(product =>
-      `${product.name} ${product.sku}`.toLowerCase().includes(query),
+      (this.selectedCategoryId === null || product.categoryId === this.selectedCategoryId) &&
+      `${product.name} ${product.sku} ${product.categoryName} ${product.description ?? ''}`
+        .toLowerCase().includes(query),
     );
+  }
+
+  get productCategories(): Array<{ id: number; name: string }> {
+    const categories = new Map<number, string>();
+    for (const product of this.store?.products ?? []) {
+      categories.set(product.categoryId, product.categoryName);
+    }
+    return [...categories.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((left, right) => left.name.localeCompare(right.name));
+  }
+
+  clearCatalogFilters(): void {
+    this.search = '';
+    this.selectedCategoryId = null;
+  }
+
+  get selectedProduct(): StoreProduct | null {
+    const id = Number(this.productId);
+    if (!Number.isSafeInteger(id) || id < 1) return null;
+    return this.store?.products.find(product => product.id === id) ?? null;
+  }
+
+  get isBaseStoreRoute(): boolean {
+    const path = this.route.snapshot.routeConfig?.path;
+    return path === '' || path === 'product/:productId';
+  }
+
+  get storeRoute(): string[] {
+    return this.isBaseStoreRoute ? ['/'] : ['/shop', this.storeSlug];
+  }
+
+  productRoute(productId: number): string[] {
+    return this.isBaseStoreRoute
+      ? ['/product', String(productId)]
+      : ['/shop', this.storeSlug, 'product', String(productId)];
   }
 
   get storeBrandInitial(): string {

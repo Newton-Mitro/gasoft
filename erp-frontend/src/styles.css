@@ -4484,6 +4484,7 @@ tbody tr:hover { background: #fbfcfb; }
 .spotlight-row { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 11px 2px; border-bottom: 1px solid #f0f2f0; }
 .spotlight-row:last-child { border-bottom: 0; }
 .product-monogram, .customer-monogram { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-content: center; border-radius: 9px; background: #edf4ee; color: #3d7750; font-size: 9px; font-weight: 800; }
+.product-thumbnail { object-fit: cover; }
 .spotlight-name { display: block; min-width: 0; flex: 1; }
 .spotlight-name strong, .spotlight-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spotlight-name strong { color: #405447; font-size: 9px; }

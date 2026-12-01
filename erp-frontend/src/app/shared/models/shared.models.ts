@@ -6,7 +6,7 @@ export interface Choice {
 export interface Field {
   key: string;
   label: string;
-  type?: 'text' | 'password' | 'email' | 'tel' | 'url' | 'date' | 'number' | 'checkbox' | 'select';
+  type?: 'text' | 'password' | 'email' | 'tel' | 'url' | 'date' | 'number' | 'checkbox' | 'select' | 'textarea';
   required?: boolean;
   min?: number;
   max?: number;

@@ -22,13 +22,47 @@ public sealed class InventoryCatalogAndCountWorkflowTests
             new CreateItemCategoryRequest(" tools ", " Hand tools "), CancellationToken.None);
         var item = await service.CreateCompanyItemAsync(
             56,
-            new CreateItemRequest(category.Id, " hammer-1 ", " Hammer ", "ea", "fifo", 19.99m),
+            new CreateItemRequest(category.Id, " hammer-1 ", " Hammer ", "ea", "fifo", 19.99m, "A steel claw hammer."),
             CancellationToken.None);
         var warehouse = await service.CreateWarehouseAsync(
             56, new CreateWarehouseRequest(" main ", " Main "), CancellationToken.None);
         Assert.Equal("TOOLS", category.Code);
         Assert.Equal("HAMMER-1", item.Sku);
         Assert.Equal(19.99m, item.UnitSellingPrice);
+        Assert.Equal("A steel claw hammer.", item.Description);
+        Assert.Equal("A steel claw hammer.", await db.Items.Select(value => value.Description).SingleAsync());
+        var imageItem = await service.SetCompanyItemImageUrlAsync(
+            56, item.Id, $"/api/v1/items/{item.Id}/image/photo.png", CancellationToken.None);
+        Assert.Equal($"/api/v1/items/{item.Id}/image/photo.png", imageItem?.ImageUrl);
+
+        var otherCategory = await service.CreateCategoryAsync(
+            new CreateItemCategoryRequest(" office ", " Office "), CancellationToken.None);
+        await service.CreateCompanyItemAsync(
+            56,
+            new CreateItemRequest(otherCategory.Id, "paper-1", "Copy Paper", "ea", "fifo", 3m, "A4 sheets for printing."),
+            CancellationToken.None);
+        var filteredItems = await service.GetCompanyItemsPageAsync(
+            56, 1, 25, CancellationToken.None, category.Id, "claw");
+        Assert.Equal(item.Id, Assert.Single(filteredItems.Items).Id);
+        Assert.Empty((await service.GetCompanyItemsPageAsync(
+            56, 1, 25, CancellationToken.None, category.Id, "paper")).Items);
+        var updatedItem = await service.UpdateCompanyItemAsync(
+            56,
+            item.Id,
+            new UpdateItemRequest(
+                category.Id, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod,
+                item.UnitSellingPrice, "Updated hammer description."),
+            CancellationToken.None);
+        Assert.Equal("Updated hammer description.", updatedItem?.Description);
+        var invalidDescription = await Assert.ThrowsAsync<InventoryValidationException>(() =>
+            service.UpdateCompanyItemAsync(
+                56,
+                item.Id,
+                new UpdateItemRequest(
+                    category.Id, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod,
+                    item.UnitSellingPrice, new string('x', 2001)),
+                CancellationToken.None));
+        Assert.Contains("description", invalidDescription.Errors.Keys);
 
         var count = await service.CreateCountAsync(
             56,

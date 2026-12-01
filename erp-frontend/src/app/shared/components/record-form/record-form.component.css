@@ -159,6 +159,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.field-grid.item-fields > label:last-child {
+  grid-column: 1 / -1;
+}
+
 .field-grid label {
   display: flex;
   min-width: 0;
@@ -182,7 +186,8 @@
 }
 
 .field-grid input:not([type='checkbox']),
-.field-grid select {
+.field-grid select,
+.field-grid textarea {
   width: 100%;
   height: 44px;
   padding: 0 13px;
@@ -200,19 +205,28 @@
   color: var(--text-muted);
 }
 
+.field-grid textarea {
+  min-height: 108px;
+  padding: 12px 13px;
+  resize: vertical;
+}
+
 .field-grid input:hover,
-.field-grid select:hover {
+.field-grid select:hover,
+.field-grid textarea:hover {
   border-color: var(--focus-color);
 }
 
 .field-grid input:focus,
-.field-grid select:focus {
+.field-grid select:focus,
+.field-grid textarea:focus {
   border-color: var(--focus-color);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-color) 17%, transparent);
 }
 
 .field-grid input:disabled,
-.field-grid select:disabled {
+.field-grid select:disabled,
+.field-grid textarea:disabled {
   background: var(--surface-muted);
   color: var(--text-muted);
   cursor: not-allowed;
@@ -388,7 +402,8 @@
   }
 }
 .field-grid label.invalid-field input,
-.field-grid label.invalid-field select {
+.field-grid label.invalid-field select,
+.field-grid label.invalid-field textarea {
   border-color: var(--error-text);
 }
 .field-validation-error {

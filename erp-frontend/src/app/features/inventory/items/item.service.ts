@@ -14,8 +14,15 @@ export class ItemService {
     return this.api.get<unknown>('items', true).pipe(map(toItems));
   }
 
-  getPage(page: number, pageSize: number): Observable<PagedResult<Item>> {
-    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+  getPage(
+    page: number,
+    pageSize: number,
+    search = '',
+    categoryId: number | null = null,
+  ): Observable<PagedResult<Item>> {
+    let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    if (search.trim()) params = params.set('search', search.trim());
+    if (categoryId !== null) params = params.set('categoryId', categoryId);
     return this.api.get<unknown>('items/page', true, params)
       .pipe(map(result => parsePagedResult(result, isItem, 'inventory items')));
   }
@@ -30,6 +37,12 @@ export class ItemService {
 
   update(id: number, payload: ItemPayload): Observable<Item> {
     return this.api.put<Item>(`items/${id}`, payload);
+  }
+
+  uploadImage(id: number, image: File): Observable<Item> {
+    const formData = new FormData();
+    formData.append('image', image);
+    return this.api.post<Item>(`items/${id}/image`, formData);
   }
 }
 
@@ -46,10 +59,12 @@ function isItem(value: unknown): value is Item {
     Number.isSafeInteger(row['categoryId']) &&
     typeof row['sku'] === 'string' &&
     typeof row['name'] === 'string' &&
+    (row['description'] === null || typeof row['description'] === 'string') &&
     typeof row['baseUnitCode'] === 'string' &&
     (row['costingMethod'] === 'FIFO' || row['costingMethod'] === 'AVCO') &&
     (row['unitSellingPrice'] === null ||
       typeof row['unitSellingPrice'] === 'number' && Number.isFinite(row['unitSellingPrice'])) &&
     (row['sellingPriceCurrencyCode'] === null ||
-      typeof row['sellingPriceCurrencyCode'] === 'string');
+      typeof row['sellingPriceCurrencyCode'] === 'string') &&
+    (row['imageUrl'] === null || typeof row['imageUrl'] === 'string');
 }

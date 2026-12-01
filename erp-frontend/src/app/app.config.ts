@@ -6,7 +6,7 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { provideHotToastConfig } from '@ngxpert/hot-toast';
 import { catchError, of, tap } from 'rxjs';
 import { routes } from './app.routes';
@@ -18,7 +18,7 @@ import { ThemeService } from './shared/theme/theme.service';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes, withComponentInputBinding()),
+    provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'top' })),
     provideHttpClient(withInterceptors([authInterceptor, validationInterceptor])),
     provideHotToastConfig({ position: 'top-right', duration: 4000, dismissible: true }),
     provideAppInitializer(() => {

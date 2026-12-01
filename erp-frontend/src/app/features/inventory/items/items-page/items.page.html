@@ -1,4 +1,45 @@
-@if (view !== 'index') {
+@if (view === 'details') {
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">INVENTORY ITEM</p>
+      <h1><i class="page-heading-icon fa-solid fa-box" aria-hidden="true"></i>Product details</h1>
+      <p class="page-description">Review product information and its catalog image.</p>
+    </div>
+    <div class="item-detail-actions">
+      <a class="button secondary" [routerLink]="indexPath">Back to items</a>
+      @if (itemDetails) {
+        <a class="button primary" [routerLink]="[indexPath, itemDetails.id, 'edit']">Edit item</a>
+      }
+    </div>
+  </div>
+  @if (error && !loading) {
+    <div class="alert error">{{ error }}</div>
+  }
+  @if (loading) {
+    <div class="loading-card"><span class="spinner"></span> Loading inventory item…</div>
+  } @else if (itemDetails) {
+    <section class="item-detail-card panel">
+      <div class="item-detail-image">
+        @if (itemDetails.imageUrl) {
+          <img [src]="itemDetails.imageUrl" [alt]="itemDetails.name" />
+        } @else {
+          <span>{{ itemDetails.name.charAt(0).toUpperCase() }}</span>
+        }
+      </div>
+      <div class="item-detail-content">
+        <p class="eyebrow">{{ itemDetails.sku }}</p>
+        <h2>{{ itemDetails.name }}</h2>
+        <dl>
+          <div><dt>Category</dt><dd>{{ getCategoryName(itemDetails.categoryId) }}</dd></div>
+          <div><dt>Base unit</dt><dd>{{ itemDetails.baseUnitCode }}</dd></div>
+          <div><dt>Costing method</dt><dd>{{ itemDetails.costingMethod }}</dd></div>
+          <div><dt>Selling price</dt><dd>{{ formatSellingPrice(itemDetails) }}</dd></div>
+          <div class="item-description-detail"><dt>Description</dt><dd>{{ itemDetails.description || 'No description provided.' }}</dd></div>
+        </dl>
+      </div>
+    </section>
+  }
+} @else if (view !== 'index') {
   <div class="page-heading">
     <div>
       <p class="eyebrow">{{ view === 'create' ? 'NEW RECORD' : 'EDIT RECORD' }}</p>
@@ -13,6 +54,23 @@
     <div class="loading-card"><span class="spinner"></span> Loading inventory item…</div>
   }
   @if (!loading) {
+    <section class="item-image-editor panel" aria-label="Product image">
+      <div class="item-image-preview">
+        @if (imagePreviewUrl; as previewUrl) {
+          <img [src]="previewUrl" [alt]="draftImageAlt" />
+        } @else {
+          <span>{{ draftImageInitial }}</span>
+        }
+      </div>
+      <div class="item-image-fields">
+        <label class="field-label" for="item-image-upload">Product image</label>
+        <input id="item-image-upload" type="file" accept="image/jpeg,image/png,image/webp" (change)="onImageSelected($event)" />
+        <small>JPEG, PNG, or WebP · up to 5 MB</small>
+        @if (imageError) {
+          <p class="alert error">{{ imageError }}</p>
+        }
+      </div>
+    </section>
     <app-record-form
       [pageKey]="pageKey"
       [title]="title"
@@ -49,13 +107,36 @@
           <h2>{{ title }}</h2>
           <span>{{ totalCount }} {{ totalCount === 1 ? 'record' : 'records' }}</span>
         </div>
+        <form class="items-filters" (ngSubmit)="applyFilters()" aria-label="Filter inventory items">
+          <label class="items-search">
+            <input type="search" name="search" aria-label="Search items by name, SKU, or description" maxlength="120" [(ngModel)]="search" placeholder="Name, SKU, or description" />
+          </label>
+          <label class="items-category">
+            <select name="categoryId" aria-label="Filter by category" [(ngModel)]="selectedCategoryId">
+              <option [ngValue]="null">All categories</option>
+              @for (category of options['categories'] ?? []; track category.value) {
+                <option [ngValue]="category.value">{{ category.label }}</option>
+              }
+            </select>
+          </label>
+          <div class="items-filter-actions">
+            <button class="button primary" type="submit">Apply</button>
+            @if (hasActiveFilters) {
+              <button class="button secondary" type="button" (click)="clearFilters()">Clear</button>
+            }
+          </div>
+        </form>
       </div>
       @if (!rows.length) {
         <div class="empty-state">
           <span class="empty-icon"><i class="fa-solid fa-box" aria-hidden="true"></i></span>
-          <h3>Nothing here yet</h3>
-          <p>Create an item to start managing inventory products and services.</p>
-          <a class="button secondary" [routerLink]="[indexPath, 'create']">Create first item</a>
+          <h3>{{ hasActiveFilters ? 'No matching items' : 'Nothing here yet' }}</h3>
+          <p>{{ hasActiveFilters ? 'Try another search or category.' : 'Create an item to start managing inventory products and services.' }}</p>
+          @if (hasActiveFilters) {
+            <button class="button secondary" type="button" (click)="clearFilters()">Clear filters</button>
+          } @else {
+            <a class="button secondary" [routerLink]="[indexPath, 'create']">Create first item</a>
+          }
         </div>
       } @else {
         <div class="table-scroll">
@@ -63,7 +144,9 @@
             <thead>
               <tr>
                 <th>SKU</th>
+                <th>Image</th>
                 <th>Name</th>
+                <th>Description</th>
                 <th>Category</th>
                 <th>Base unit</th>
                 <th>Costing method</th>
@@ -75,8 +158,18 @@
               @for (item of rows; track item.id) {
                 <tr>
                   <td>{{ item.sku }}</td>
-                  <td>{{ item.name }}</td>
-                  <td>{{ item.categoryId }}</td>
+                  <td>
+                    <a class="item-table-image-link" [routerLink]="[indexPath, item.id]">
+                      @if (item.imageUrl) {
+                        <img class="item-table-image" [src]="item.imageUrl" [alt]="item.name" />
+                      } @else {
+                        <span class="item-table-image item-table-image-fallback">{{ item.name.charAt(0).toUpperCase() }}</span>
+                      }
+                    </a>
+                  </td>
+                  <td><a class="item-name-link" [routerLink]="[indexPath, item.id]">{{ item.name }}</a></td>
+                  <td class="item-description-cell">{{ item.description || '—' }}</td>
+                  <td>{{ getCategoryName(item.categoryId) }}</td>
                   <td>{{ item.baseUnitCode }}</td>
                   <td>{{ item.costingMethod }}</td>
                   <td>{{ formatSellingPrice(item) }}</td>

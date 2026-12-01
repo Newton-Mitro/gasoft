@@ -15,11 +15,20 @@ const REGISTER_DATA_TIMEOUT_MS = 30_000;
 
 export interface PosItem {
   id: number;
+  categoryId: number;
   sku: string;
   name: string;
+  description: string | null;
   baseUnitCode: string;
   unitSellingPrice: number | null;
   sellingPriceCurrencyCode: string | null;
+  imageUrl: string | null;
+}
+
+export interface PosCategory {
+  id: number;
+  code: string;
+  name: string;
 }
 
 export interface PosBalance {
@@ -169,6 +178,14 @@ export class PosApiService {
     );
   }
 
+  loadCategories(): Observable<PosCategory[]> {
+    return this.withLoadTimeout(
+      this.http.get<unknown>('/api/v1/item-categories')
+        .pipe(map(value => rows(value, isCategory, 'item categories'))),
+      'item categories',
+    );
+  }
+
   loadCompany(companyId: number): Observable<PosCompany> {
     return this.withLoadTimeout(
       this.http.get<PosCompany[]>('/api/v1/tenant/companies').pipe(
@@ -276,12 +293,20 @@ function rows<T>(value: unknown, isValid: (row: unknown) => row is T, label: str
 function isItem(value: unknown): value is PosItem {
   if (!isRecord(value)) return false;
   return Number.isSafeInteger(value['id']) &&
+    Number.isSafeInteger(value['categoryId']) &&
     typeof value['sku'] === 'string' &&
     typeof value['name'] === 'string' &&
+    (value['description'] === null || typeof value['description'] === 'string') &&
     typeof value['baseUnitCode'] === 'string' &&
     (value['unitSellingPrice'] === null ||
       typeof value['unitSellingPrice'] === 'number' && Number.isFinite(value['unitSellingPrice'])) &&
-    (value['sellingPriceCurrencyCode'] === null || typeof value['sellingPriceCurrencyCode'] === 'string');
+    (value['sellingPriceCurrencyCode'] === null || typeof value['sellingPriceCurrencyCode'] === 'string') &&
+    (value['imageUrl'] === null || typeof value['imageUrl'] === 'string');
+}
+
+function isCategory(value: unknown): value is PosCategory {
+  return isRecord(value) && Number.isSafeInteger(value['id']) &&
+    typeof value['code'] === 'string' && typeof value['name'] === 'string';
 }
 
 function isBalance(value: unknown): value is PosBalance {

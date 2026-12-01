@@ -1624,7 +1624,9 @@ public sealed class AppDbContext(
             entity.HasIndex(x => new { x.TenantId, x.Sku }).IsUnique();
             entity.Property(x => x.Sku).HasMaxLength(60).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(2000);
             entity.Property(x => x.CostingMethod).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.ImageUrl).HasMaxLength(500);
             entity.HasOne<ItemCategory>()
                 .WithMany()
                 .HasForeignKey(x => new { x.TenantId, x.CategoryId })

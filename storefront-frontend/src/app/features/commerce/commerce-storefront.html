@@ -1,6 +1,6 @@
 <div class="store-shell">
   <header class="store-header">
-    <a class="store-brand" [href]="'/shop/' + storeSlug">
+    <a class="store-brand" [routerLink]="storeRoute">
       <span class="store-brand-icon" aria-hidden="true">{{ storeBrandInitial }}</span>
       <span class="store-brand-copy">
         <strong>{{ store?.storeName || order?.storeSlug || 'Finora Store' }}</strong>
@@ -8,14 +8,16 @@
       </span>
     </a>
     @if (store && !orderNumber) {
-      <nav class="store-nav" aria-label="Store navigation">
-        <a href="#products">Collection</a>
-        <a href="#story">Our story</a>
-      </nav>
-      <label class="store-search">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m15.4 15.4 4.1 4.1" /></svg>
-        <app-input type="search" aria-label="Search products" placeholder="Find something you love" [(ngModel)]="search" />
-      </label>
+      @if (!productId) {
+        <nav class="store-nav" aria-label="Store navigation">
+          <a href="#products">Collection</a>
+          <a href="#story">Our story</a>
+        </nav>
+        <label class="store-search">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m15.4 15.4 4.1 4.1" /></svg>
+          <app-input type="search" aria-label="Search products" placeholder="Find something you love" [(ngModel)]="search" />
+        </label>
+      }
       <div class="store-actions">
         <button class="customer-account-button" type="button" (click)="openCustomerAccount()" [attr.aria-label]="customerSession ? 'Open account for ' + customerSession.displayName : 'Sign in or create an account'">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" /><path d="M5.2 20c.5-3.5 3.2-5.7 6.8-5.7s6.3 2.2 6.8 5.7" /></svg>
@@ -27,7 +29,7 @@
         </button>
       </div>
     } @else {
-      <a class="back-to-shop" [href]="'/shop/' + storeSlug">Back to shop <span>→</span></a>
+      <a class="back-to-shop" [routerLink]="storeRoute">Back to shop <span>→</span></a>
     }
   </header>
 
@@ -60,6 +62,43 @@
     </main>
   } @else if (store) {
     <main class="store-main">
+      @if (productId) {
+        @if (selectedProduct; as product) {
+          <nav class="product-detail-breadcrumb" aria-label="Breadcrumb">
+            <a [routerLink]="storeRoute">← Back to collection</a>
+            <span>{{ store.storeName }}</span>
+          </nav>
+          <section class="store-product-detail" aria-labelledby="product-detail-title">
+            <div class="store-product-detail-image">
+              @if (product.imageUrl) {
+                <img [src]="product.imageUrl" [alt]="product.name" />
+              } @else {
+                <span>{{ product.name.charAt(0).toUpperCase() }}</span>
+              }
+            </div>
+            <div class="store-product-detail-info">
+              <span class="store-eyebrow">{{ product.categoryName }} · {{ product.sku }} · {{ product.unitCode }}</span>
+              <h1 id="product-detail-title">{{ product.name }}</h1>
+              <strong class="store-product-detail-price">{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong>
+              <p>{{ product.description || 'No description is available for this product yet.' }}</p>
+              <dl>
+                <div><dt>SKU</dt><dd>{{ product.sku }}</dd></div>
+                <div><dt>Category</dt><dd>{{ product.categoryName }}</dd></div>
+                <div><dt>Unit</dt><dd>{{ product.unitCode }}</dd></div>
+                <div><dt>Currency</dt><dd>{{ product.currencyCode }}</dd></div>
+              </dl>
+              <button class="store-button product-detail-add" type="button" (click)="addToCart(product)">Add to bag <span>＋</span></button>
+            </div>
+          </section>
+        } @else {
+          <section class="product-detail-not-found">
+            <span class="store-eyebrow">PRODUCT UNAVAILABLE</span>
+            <h1>We can’t find that product</h1>
+            <p>This item may no longer be part of the collection.</p>
+            <a class="store-button" [routerLink]="storeRoute">Back to the store <span>→</span></a>
+          </section>
+        }
+      } @else {
       <section class="store-hero" aria-labelledby="store-hero-title">
         <div class="hero-copy">
           <div class="hero-kicker"><span class="hero-kicker-dot"></span> A more thoughtful way to shop</div>
@@ -99,28 +138,40 @@
 
       <section id="products" class="catalog-section">
         <div class="catalog-heading"><div><span class="store-eyebrow">CURATED FOR YOU</span><h2>Shop the collection</h2><p>Find a new favorite from {{ store.storeName }}.</p></div><span class="catalog-count">{{ filteredProducts.length }} ITEMS</span></div>
+        <nav class="catalog-filters" aria-label="Filter products by category">
+          <button type="button" [class.is-active]="selectedCategoryId === null" [attr.aria-pressed]="selectedCategoryId === null" (click)="selectedCategoryId = null">All</button>
+          @for (category of productCategories; track category.id) {
+            <button type="button" [class.is-active]="selectedCategoryId === category.id" [attr.aria-pressed]="selectedCategoryId === category.id" (click)="selectedCategoryId = category.id">{{ category.name }}</button>
+          }
+        </nav>
         @if (filteredProducts.length) {
           <div class="product-grid">
             @for (product of filteredProducts; track product.id; let index = $index) {
               <article class="store-product-card">
-                <div class="product-art" [class]="'product-art art-tone-' + (index % 5)">
+                <a class="product-art" [class]="'product-art art-tone-' + (index % 5)" [routerLink]="productRoute(product.id)" [attr.aria-label]="'View details for ' + product.name">
+                  @if (product.imageUrl) {
+                    <img class="product-art-image" [src]="product.imageUrl" [alt]="product.name" />
+                  }
                   <span class="product-art-label">{{ product.sku }}</span>
-                  <span class="product-glyph">{{ product.name.charAt(0).toUpperCase() }}</span>
+                  @if (!product.imageUrl) {
+                    <span class="product-glyph">{{ product.name.charAt(0).toUpperCase() }}</span>
+                  }
                   <span class="product-art-number">0{{ index + 1 }}</span>
-                </div>
-                <div class="product-info"><div><span class="product-unit">{{ product.unitCode }} · {{ product.sku }}</span><h3>{{ product.name }}</h3></div><strong>{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                </a>
+                <div class="product-info"><div><span class="product-unit">{{ product.categoryName }} · {{ product.unitCode }} · {{ product.sku }}</span><h3>{{ product.name }}</h3>@if (product.description) { <p class="product-description">{{ product.description }}</p> }</div><strong>{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong></div>
                 <button class="add-to-bag" type="button" (click)="addToCart(product)">Add to bag <span>＋</span></button>
               </article>
             }
           </div>
         } @else {
-          <div class="store-empty"><span>◇</span><h3>{{ search ? 'No matching products' : 'The collection is getting ready' }}</h3><p>{{ search ? 'Try another search.' : 'Please check back soon for new products.' }}</p></div>
+          <div class="store-empty"><span>◇</span><h3>{{ search || selectedCategoryId !== null ? 'No matching products' : 'The collection is getting ready' }}</h3><p>{{ search || selectedCategoryId !== null ? 'Try another search or category.' : 'Please check back soon for new products.' }}</p>@if (search || selectedCategoryId !== null) { <button type="button" class="catalog-filter-clear" (click)="clearCatalogFilters()">Clear filters</button> }</div>
         }
       </section>
 
       <section id="story" class="store-promise"><div class="promise-mark">f.</div><div><span class="store-eyebrow">A BETTER WAY TO SHOP</span><h2>Made simple.<br /><em>Made for you.</em></h2></div><div class="promise-detail"><p>Every order is handled by {{ store.storeName }}. Your products and pricing are kept in sync with our business systems.</p><span>SECURE CHECKOUT <b>·</b> {{ store.currencyCode }} PRICING</span></div></section>
+      }
     </main>
-    <footer class="store-footer"><a class="store-brand" [href]="'/shop/' + storeSlug"><span class="store-brand-icon" aria-hidden="true">{{ storeBrandInitial }}</span><span>{{ store.storeName }}</span></a><span>Storefront powered by Finora Commerce</span><span>Questions? Contact the store directly.</span></footer>
+    <footer class="store-footer"><a class="store-brand" [routerLink]="storeRoute"><span class="store-brand-icon" aria-hidden="true">{{ storeBrandInitial }}</span><span>{{ store.storeName }}</span></a><span>Storefront powered by Finora Commerce</span><span>Questions? Contact the store directly.</span></footer>
 
     @if (checkoutOpen) {
       <div class="checkout-backdrop" (click)="checkoutOpen = false" (keydown.escape)="checkoutOpen = false">
@@ -152,6 +203,13 @@
                   </div>
                   @for (line of cartLines; track line.product.id) {
                     <div class="checkout-item">
+                      <span class="checkout-item-image">
+                        @if (line.product.imageUrl) {
+                          <img [src]="line.product.imageUrl" [alt]="line.product.name" />
+                        } @else {
+                          {{ line.product.name.charAt(0).toUpperCase() }}
+                        }
+                      </span>
                       <span class="checkout-item-details">
                         <strong>{{ line.product.name }}</strong>
                         <small>{{ line.product.unitPrice | currency:line.product.currencyCode:'symbol':'1.2-2' }} each</small>

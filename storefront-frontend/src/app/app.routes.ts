@@ -17,6 +17,20 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'shop/:storeSlug/product/:productId',
+    loadComponent: () =>
+      import('./features/commerce/commerce-storefront').then(
+        module => module.CommerceStorefront,
+      ),
+  },
+  {
+    path: 'product/:productId',
+    loadComponent: () =>
+      import('./features/commerce/commerce-storefront').then(
+        module => module.CommerceStorefront,
+      ),
+  },
+  {
     path: 'shop/:storeSlug',
     loadComponent: () =>
       import('./features/commerce/commerce-storefront').then(

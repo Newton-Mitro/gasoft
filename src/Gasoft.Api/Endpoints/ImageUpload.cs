@@ -35,6 +35,7 @@ internal static class ImageUpload
         {
             "users" => $"/api/v1/account/profile/image/{ownerId}/{fileName}",
             "companies" => $"/api/v1/companies/{ownerId}/logo/{fileName}",
+            "items" => $"/api/v1/items/{ownerId}/image/{fileName}",
             _ => throw new ArgumentOutOfRangeException(nameof(category))
         };
         var directory = Path.Combine(GetStorageRoot(environment), category, ownerId);
@@ -111,6 +112,12 @@ internal static class ImageUpload
             var segments = url["/api/v1/companies/".Length..].Split('/');
             if (segments.Length != 3 || !long.TryParse(segments[0], out _) || segments[1] != "logo") return false;
             return TryResolveStoredPath(environment, "companies", segments[0], segments[2], out fullPath);
+        }
+        if (url.StartsWith("/api/v1/items/", StringComparison.Ordinal))
+        {
+            var segments = url["/api/v1/items/".Length..].Split('/');
+            if (segments.Length != 3 || !long.TryParse(segments[0], out _) || segments[1] != "image") return false;
+            return TryResolveStoredPath(environment, "items", segments[0], segments[2], out fullPath);
         }
         return false;
     }

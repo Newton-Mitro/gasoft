@@ -81,7 +81,8 @@ public sealed partial class InventoryService
         return await db.Items.AsNoTracking()
             .OrderBy(item => item.Sku)
             .Select(item => new ItemDto(
-                item.Id, item.CategoryId, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod, null, null))
+                item.Id, item.CategoryId, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod, null, null,
+                item.ImageUrl, item.Description))
             .ToListAsync(cancellationToken);
     }
 
@@ -94,7 +95,8 @@ public sealed partial class InventoryService
             page,
             pageSize,
             item => new ItemDto(
-                item.Id, item.CategoryId, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod, null, null),
+                item.Id, item.CategoryId, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod, null, null,
+                item.ImageUrl, item.Description),
             cancellationToken);
     }
 
@@ -118,11 +120,17 @@ public sealed partial class InventoryService
         long companyId,
         int page,
         int pageSize,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long? categoryId = null,
+        string? search = null)
     {
         var company = await EnsureCompanyAsync(companyId, cancellationToken);
         return await PagedQuery.ToPageAsync(
-            CompanyItemsQuery(companyId, company.FunctionalCurrencyCode),
+            CompanyItemsQuery(
+                companyId,
+                company.FunctionalCurrencyCode,
+                categoryId: categoryId,
+                search: search),
             page,
             pageSize,
             item => item,
@@ -153,6 +161,7 @@ public sealed partial class InventoryService
             request.BaseUnitCode,
             request.CostingMethod,
             request.UnitSellingPrice,
+            request.Description,
             cancellationToken);
         var item = new Item
         {
@@ -161,7 +170,8 @@ public sealed partial class InventoryService
             Sku = fields.Sku,
             Name = fields.Name,
             BaseUnitCode = fields.UnitCode,
-            CostingMethod = fields.CostingMethod
+            CostingMethod = fields.CostingMethod,
+            Description = fields.Description
         };
         var price = new CompanyItemPrice
         {
@@ -194,6 +204,7 @@ public sealed partial class InventoryService
             request.BaseUnitCode,
             request.CostingMethod,
             request.UnitSellingPrice,
+            request.Description,
             cancellationToken);
         if ((item.BaseUnitCode != fields.UnitCode || item.CostingMethod != fields.CostingMethod) &&
             await db.StockMovements.AnyAsync(movement => movement.ItemId == itemId, cancellationToken))
@@ -204,6 +215,7 @@ public sealed partial class InventoryService
         item.Name = fields.Name;
         item.BaseUnitCode = fields.UnitCode;
         item.CostingMethod = fields.CostingMethod;
+        item.Description = fields.Description;
 
         var price = await db.CompanyItemPrices.SingleOrDefaultAsync(
             value => value.CompanyId == companyId && value.ItemId == itemId,
@@ -225,6 +237,22 @@ public sealed partial class InventoryService
         return ToCompanyDto(item, price, company.FunctionalCurrencyCode);
     }
 
+    public async Task<ItemDto?> SetCompanyItemImageUrlAsync(
+        long companyId,
+        long itemId,
+        string? imageUrl,
+        CancellationToken cancellationToken)
+    {
+        var company = await EnsureCompanyAsync(companyId, cancellationToken);
+        var item = await db.Items.SingleOrDefaultAsync(value => value.Id == itemId, cancellationToken);
+        if (item is null) return null;
+
+        item.ImageUrl = imageUrl;
+        await SaveAsync(cancellationToken);
+        return await CompanyItemsQuery(companyId, company.FunctionalCurrencyCode, itemId)
+            .SingleAsync(cancellationToken);
+    }
+
     public async Task<ItemDto> CreateItemAsync(CreateItemRequest request, CancellationToken cancellationToken)
     {
         var tenantId = EnsureTenant();
@@ -232,7 +260,9 @@ public sealed partial class InventoryService
         var name = Normalize(request.Name);
         var unitCode = Normalize(request.BaseUnitCode).ToUpperInvariant();
         var costingMethod = Normalize(request.CostingMethod).ToUpperInvariant();
+        var description = NormalizeDescription(request.Description);
         ValidateCodeAndName(sku, name, 60, 200);
+        ValidateDescription(description);
         if (costingMethod is not ("FIFO" or "AVCO"))
         {
             throw Validation("costingMethod", "Costing method must be FIFO or AVCO.");
@@ -255,7 +285,8 @@ public sealed partial class InventoryService
             Sku = sku,
             Name = name,
             BaseUnitCode = unitCode,
-            CostingMethod = costingMethod
+            CostingMethod = costingMethod,
+            Description = description
         };
         db.Items.Add(item);
         await SaveAsync(cancellationToken);
@@ -275,7 +306,9 @@ public sealed partial class InventoryService
         var name = Normalize(request.Name);
         var unitCode = Normalize(request.BaseUnitCode).ToUpperInvariant();
         var costingMethod = Normalize(request.CostingMethod).ToUpperInvariant();
+        var description = NormalizeDescription(request.Description);
         ValidateCodeAndName(sku, name, 60, 200);
+        ValidateDescription(description);
         if (costingMethod is not ("FIFO" or "AVCO"))
             throw Validation("costingMethod", "Costing method must be FIFO or AVCO.");
         if (!await db.ItemCategories.AnyAsync(category => category.Id == request.CategoryId, cancellationToken))
@@ -292,6 +325,7 @@ public sealed partial class InventoryService
         item.Name = name;
         item.BaseUnitCode = unitCode;
         item.CostingMethod = costingMethod;
+        item.Description = description;
         await SaveAsync(cancellationToken);
         return ToDto(item);
     }

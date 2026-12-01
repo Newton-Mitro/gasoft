@@ -551,6 +551,56 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "CommerceCustomerAccounts",
+                columns: table => new
+                {
+                    TenantId = table.Column<long>(type: "bigint", nullable: false),
+                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                    UserId = table.Column<long>(type: "bigint", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CommerceCustomerAccounts", x => new { x.TenantId, x.CompanyId, x.UserId });
+                    table.ForeignKey(
+                        name: "FK_CommerceCustomerAccounts_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_CommerceCustomerAccounts_Companies_TenantId_CompanyId",
+                        columns: x => new { x.TenantId, x.CompanyId },
+                        principalTable: "Companies",
+                        principalColumns: new[] { "TenantId", "Id" },
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "CommerceStoreSettings",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                    StoreSlug = table.Column<string>(type: "character varying(80)", maxLength: 80, nullable: false),
+                    IsEnabled = table.Column<bool>(type: "boolean", nullable: false),
+                    CashOnDeliveryEnabled = table.Column<bool>(type: "boolean", nullable: false),
+                    SslCommerzEnabled = table.Column<bool>(type: "boolean", nullable: false),
+                    TenantId = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CommerceStoreSettings", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_CommerceStoreSettings_Companies_TenantId_CompanyId",
+                        columns: x => new { x.TenantId, x.CompanyId },
+                        principalTable: "Companies",
+                        principalColumns: new[] { "TenantId", "Id" },
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "CostCenters",
                 columns: table => new
                 {
@@ -622,36 +672,6 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         principalTable: "Companies",
                         principalColumns: new[] { "TenantId", "Id" },
                         onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "PosGatewayPayments",
-                columns: table => new
-                {
-                    Id = table.Column<long>(type: "bigint", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
-                    UserId = table.Column<long>(type: "bigint", nullable: false),
-                    TransactionId = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
-                    Amount = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
-                    CheckoutRequestJson = table.Column<string>(type: "text", nullable: false),
-                    SaleResultJson = table.Column<string>(type: "text", nullable: true),
-                    GatewayTransactionId = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    TenantId = table.Column<long>(type: "bigint", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_PosGatewayPayments", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_PosGatewayPayments_Companies_TenantId_CompanyId",
-                        columns: x => new { x.TenantId, x.CompanyId },
-                        principalTable: "Companies",
-                        principalColumns: new[] { "TenantId", "Id" },
-                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -837,7 +857,9 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     BaseUnitCode = table.Column<string>(type: "character varying(12)", nullable: false),
                     Sku = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: false),
                     Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Description = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                     CostingMethod = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    ImageUrl = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     IsActive = table.Column<bool>(type: "boolean", nullable: false),
                     TenantId = table.Column<long>(type: "bigint", nullable: false)
                 },
@@ -2125,6 +2147,65 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "CommerceOrders",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                    PartyId = table.Column<long>(type: "bigint", nullable: false),
+                    SalesInvoiceId = table.Column<long>(type: "bigint", nullable: true),
+                    StoreSlug = table.Column<string>(type: "character varying(80)", maxLength: 80, nullable: false),
+                    OrderNumber = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
+                    Status = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false),
+                    PaymentMethod = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false),
+                    PaymentStatus = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    CustomerName = table.Column<string>(type: "character varying(250)", maxLength: 250, nullable: false),
+                    CustomerEmail = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: false),
+                    CustomerPhone = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
+                    AddressLine1 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    AddressLine2 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    City = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    Region = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    PostalCode = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                    CountryCode = table.Column<string>(type: "character(2)", fixedLength: true, maxLength: 2, nullable: false),
+                    CurrencyCode = table.Column<string>(type: "character(3)", fixedLength: true, maxLength: 3, nullable: false),
+                    Subtotal = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
+                    TaxTotal = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
+                    GrandTotal = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
+                    LinesJson = table.Column<string>(type: "text", nullable: false),
+                    CheckoutRequestJson = table.Column<string>(type: "text", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    FulfilledAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    TenantId = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CommerceOrders", x => x.Id);
+                    table.UniqueConstraint("AK_CommerceOrders_TenantId_CompanyId_Id", x => new { x.TenantId, x.CompanyId, x.Id });
+                    table.CheckConstraint("CK_CommerceOrders_Amounts", "\"Subtotal\" >= 0 AND \"TaxTotal\" >= 0 AND \"GrandTotal\" >= 0");
+                    table.ForeignKey(
+                        name: "FK_CommerceOrders_Companies_TenantId_CompanyId",
+                        columns: x => new { x.TenantId, x.CompanyId },
+                        principalTable: "Companies",
+                        principalColumns: new[] { "TenantId", "Id" },
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_CommerceOrders_Parties_TenantId_PartyId",
+                        columns: x => new { x.TenantId, x.PartyId },
+                        principalTable: "Parties",
+                        principalColumns: new[] { "TenantId", "Id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_CommerceOrders_SalesInvoices_TenantId_CompanyId_SalesInvoic~",
+                        columns: x => new { x.TenantId, x.CompanyId, x.SalesInvoiceId },
+                        principalTable: "SalesInvoices",
+                        principalColumns: new[] { "TenantId", "CompanyId", "Id" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "LoyaltyPointTransactions",
                 columns: table => new
                 {
@@ -2387,6 +2468,43 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         principalTable: "Warehouses",
                         principalColumns: new[] { "TenantId", "CompanyId", "Id" },
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PosGatewayPayments",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                    EcommerceOrderId = table.Column<long>(type: "bigint", nullable: true),
+                    UserId = table.Column<long>(type: "bigint", nullable: false),
+                    TransactionId = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
+                    Amount = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
+                    CheckoutRequestJson = table.Column<string>(type: "text", nullable: false),
+                    SaleResultJson = table.Column<string>(type: "text", nullable: true),
+                    GatewayTransactionId = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    TenantId = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PosGatewayPayments", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_PosGatewayPayments_CommerceOrders_TenantId_CompanyId_Ecomme~",
+                        columns: x => new { x.TenantId, x.CompanyId, x.EcommerceOrderId },
+                        principalTable: "CommerceOrders",
+                        principalColumns: new[] { "TenantId", "CompanyId", "Id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PosGatewayPayments_Companies_TenantId_CompanyId",
+                        columns: x => new { x.TenantId, x.CompanyId },
+                        principalTable: "Companies",
+                        principalColumns: new[] { "TenantId", "Id" },
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -2940,6 +3058,44 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 columns: new[] { "TenantId", "CompanyId", "ParentId" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_CommerceCustomerAccounts_UserId",
+                table: "CommerceCustomerAccounts",
+                column: "UserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CommerceOrders_TenantId_CompanyId_OrderNumber",
+                table: "CommerceOrders",
+                columns: new[] { "TenantId", "CompanyId", "OrderNumber" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CommerceOrders_TenantId_CompanyId_SalesInvoiceId",
+                table: "CommerceOrders",
+                columns: new[] { "TenantId", "CompanyId", "SalesInvoiceId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CommerceOrders_TenantId_CompanyId_Status_CreatedAt",
+                table: "CommerceOrders",
+                columns: new[] { "TenantId", "CompanyId", "Status", "CreatedAt" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CommerceOrders_TenantId_PartyId",
+                table: "CommerceOrders",
+                columns: new[] { "TenantId", "PartyId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CommerceStoreSettings_StoreSlug",
+                table: "CommerceStoreSettings",
+                column: "StoreSlug",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CommerceStoreSettings_TenantId_CompanyId",
+                table: "CommerceStoreSettings",
+                columns: new[] { "TenantId", "CompanyId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Companies_FunctionalCurrencyCode",
                 table: "Companies",
                 column: "FunctionalCurrencyCode");
@@ -3376,6 +3532,11 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 columns: new[] { "TenantId", "CompanyId", "CreatedAt" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_PosGatewayPayments_TenantId_CompanyId_EcommerceOrderId",
+                table: "PosGatewayPayments",
+                columns: new[] { "TenantId", "CompanyId", "EcommerceOrderId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_PosGatewayPayments_TenantId_TransactionId",
                 table: "PosGatewayPayments",
                 columns: new[] { "TenantId", "TransactionId" },
@@ -3692,6 +3853,12 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 name: "BudgetLines");
 
             migrationBuilder.DropTable(
+                name: "CommerceCustomerAccounts");
+
+            migrationBuilder.DropTable(
+                name: "CommerceStoreSettings");
+
+            migrationBuilder.DropTable(
                 name: "CompanyItemPrices");
 
             migrationBuilder.DropTable(
@@ -3804,6 +3971,9 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "Payments");
+
+            migrationBuilder.DropTable(
+                name: "CommerceOrders");
 
             migrationBuilder.DropTable(
                 name: "PurchaseBills");

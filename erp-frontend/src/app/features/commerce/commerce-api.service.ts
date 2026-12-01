@@ -11,11 +11,14 @@ export interface Company {
 
 export interface Product {
   id: number;
+  categoryId: number;
   sku: string;
   name: string;
+  description: string | null;
   baseUnitCode: string;
   unitSellingPrice: number | null;
   sellingPriceCurrencyCode: string | null;
+  imageUrl: string | null;
 }
 
 export interface Party {
@@ -63,11 +66,15 @@ export interface CommerceStoreSettings {
 
 export interface StoreProduct {
   id: number;
+  categoryId: number;
+  categoryName: string;
   sku: string;
   name: string;
+  description: string | null;
   unitCode: string;
   unitPrice: number;
   currencyCode: string;
+  imageUrl: string | null;
 }
 
 export interface PublicStore {

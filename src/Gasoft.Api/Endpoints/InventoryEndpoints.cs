@@ -7,6 +7,19 @@ public static class InventoryEndpoints
 {
     public static IEndpointRouteBuilder MapInventoryEndpoints(this IEndpointRouteBuilder app)
     {
+        app.MapGet("/api/v1/items/{itemId:long}/image/{fileName}", (
+            long itemId,
+            string fileName,
+            IWebHostEnvironment environment) =>
+        {
+            var image = ImageUpload.OpenRead(environment, "items", itemId.ToString(), fileName);
+            return image.Stream is null || image.ContentType is null
+                ? Results.NotFound()
+                : Results.File(image.Stream, image.ContentType);
+        })
+        .AllowAnonymous()
+        .WithName("GetItemImage");
+
         app.MapGet("/api/v1/units-of-measure", async (
             IInventoryService service,
             CancellationToken cancellationToken) =>
@@ -152,11 +165,18 @@ public static class InventoryEndpoints
             IInventoryService service,
             CancellationToken cancellationToken,
             int page = 1,
-            int pageSize = 25) =>
+            int pageSize = 25,
+            long? categoryId = null,
+            string? search = null) =>
         {
             if (page < 1 || pageSize is < 1 or > 100)
                 return Results.BadRequest(new { error = "Page must be positive and page size must be between 1 and 100." });
-            return Results.Ok(await service.GetCompanyItemsPageAsync(companyId, page, pageSize, cancellationToken));
+            if (categoryId is <= 0)
+                return Results.BadRequest(new { error = "Category ID must be positive." });
+            if (search?.Length > 120)
+                return Results.BadRequest(new { error = "Search must be no more than 120 characters." });
+            return Results.Ok(await service.GetCompanyItemsPageAsync(
+                companyId, page, pageSize, cancellationToken, categoryId, search));
         });
         companies.MapGet("/items/{itemId:long}", async (
             long companyId,
@@ -208,6 +228,44 @@ public static class InventoryEndpoints
                 return Results.Conflict(new { error = exception.Message });
             }
         });
+        companies.MapPost("/items/{itemId:long}/image", async (
+            long companyId,
+            long itemId,
+            IFormFile image,
+            IInventoryService service,
+            IWebHostEnvironment environment,
+            CancellationToken cancellationToken) =>
+        {
+            var existingItem = await service.GetCompanyItemAsync(companyId, itemId, cancellationToken);
+            if (existingItem is null)
+                return Results.NotFound(new { error = "Item was not found." });
+
+            var savedImage = await ImageUpload.SaveAsync(
+                image, environment, "items", itemId.ToString(), cancellationToken);
+            if (savedImage.Error is not null)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["image"] = [savedImage.Error] });
+
+            ItemDto? updatedItem = null;
+            try
+            {
+                updatedItem = await service.SetCompanyItemImageUrlAsync(
+                    companyId, itemId, savedImage.Url, cancellationToken);
+            }
+            finally
+            {
+                if (updatedItem?.ImageUrl != savedImage.Url)
+                    ImageUpload.Delete(environment, savedImage.Url);
+            }
+
+            if (updatedItem is null)
+                return Results.NotFound(new { error = "Item was not found." });
+
+            ImageUpload.Delete(environment, existingItem.ImageUrl);
+            return Results.Ok(updatedItem);
+        })
+        .RequireAuthorization()
+        .DisableAntiforgery()
+        .WithName("UploadItemImage");
         companies.MapGet("/warehouses", async (
             long companyId,
             IInventoryService service,

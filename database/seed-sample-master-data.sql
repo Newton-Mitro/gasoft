@@ -1,8 +1,8 @@
 -- Sample master data for Gasoft's PostgreSQL database.
 -- Apply the EF Core migrations first, then replace these IDs with an existing
 -- tenant/company pair. Existing records are preserved except NULL company
--- prices, which are filled, and a prior stock-only draft journal, which is
--- upgraded to the full sample opening journal.
+-- prices and item descriptions, which are filled, and a prior stock-only
+-- draft journal, which is upgraded to the full sample opening journal.
 -- For a July-June fiscal year, run create-july-june-fiscal-year-periods.sql
 -- first if no open accounting period contains today's date.
 -- Selling prices are illustrative demo values in the company's functional
@@ -78,7 +78,7 @@ BEGIN
     ON CONFLICT ("TenantId", "Code") DO NOTHING;
 
     INSERT INTO "Items"
-        ("TenantId", "CategoryId", "BaseUnitCode", "Sku", "Name",
+        ("TenantId", "CategoryId", "BaseUnitCode", "Sku", "Name", "Description",
          "CostingMethod", "IsActive")
     SELECT
         target_tenant_id,
@@ -86,19 +86,30 @@ BEGIN
         seed."BaseUnitCode",
         seed."Sku",
         seed."Name",
+        seed."Description",
         seed."CostingMethod",
         TRUE
     FROM (VALUES
-        ('PAPER-A4', 'A4 Copy Paper', 'OFFICE', 'EA', 'FIFO'),
-        ('PEN-BLUE', 'Blue Ballpoint Pen', 'OFFICE', 'EA', 'AVCO'),
-        ('MOUSE-USB', 'USB Optical Mouse', 'ELECTRONICS', 'EA', 'FIFO'),
-        ('WATER-BOX', 'Bottled Water (Box)', 'CONSUMABLES', 'BOX', 'AVCO')
-    ) AS seed("Sku", "Name", "CategoryCode", "BaseUnitCode", "CostingMethod")
+        ('PAPER-A4', 'A4 Copy Paper', '500-sheet pack of smooth white A4 paper for everyday printing.', 'OFFICE', 'EA', 'FIFO'),
+        ('PEN-BLUE', 'Blue Ballpoint Pen', 'Reliable blue ballpoint pen for everyday writing.', 'OFFICE', 'EA', 'AVCO'),
+        ('MOUSE-USB', 'USB Optical Mouse', 'Wired optical mouse with a responsive scroll wheel.', 'ELECTRONICS', 'EA', 'FIFO'),
+        ('WATER-BOX', 'Bottled Water (Box)', 'Box of bottled drinking water for the office.', 'CONSUMABLES', 'BOX', 'AVCO'),
+        ('NOTEBOOK-A5', 'A5 Ruled Notebook', 'Compact ruled notebook for notes and lists.', 'OFFICE', 'EA', 'FIFO'),
+        ('STAPLER-STD', 'Standard Stapler', 'Desktop stapler for binding everyday documents.', 'OFFICE', 'EA', 'FIFO'),
+        ('TAPE-CLEAR', 'Clear Adhesive Tape', 'Transparent adhesive tape for packing and office use.', 'OFFICE', 'EA', 'AVCO'),
+        ('KEYBOARD-USB', 'USB Keyboard', 'Full-size wired keyboard with a standard USB connection.', 'ELECTRONICS', 'EA', 'FIFO'),
+        ('HEADSET-USB', 'USB Headset', 'Wired headset with microphone for calls and meetings.', 'ELECTRONICS', 'EA', 'FIFO'),
+        ('USB-CABLE-1M', 'USB Cable (1 m)', 'One-metre USB cable for charging and data transfer.', 'ELECTRONICS', 'EA', 'AVCO'),
+        ('COFFEE-250G', 'Ground Coffee (250 g)', '250 g pack of ground coffee for a rich everyday brew.', 'CONSUMABLES', 'EA', 'AVCO'),
+        ('TISSUE-BOX', 'Facial Tissue Box', 'Soft facial tissues in a convenient desktop box.', 'CONSUMABLES', 'BOX', 'AVCO')
+    ) AS seed("Sku", "Name", "Description", "CategoryCode", "BaseUnitCode", "CostingMethod")
     JOIN "ItemCategories" AS category
       ON category."TenantId" = target_tenant_id
      AND category."Code" = seed."CategoryCode"
     WHERE TRUE
-    ON CONFLICT ("TenantId", "Sku") DO NOTHING;
+    ON CONFLICT ("TenantId", "Sku") DO UPDATE
+    SET "Description" = EXCLUDED."Description"
+    WHERE "Items"."Description" IS NULL;
 
     -- Seed illustrative company-specific selling prices. Fill prior NULL
     -- placeholders, but preserve any price already configured in Inventory.
@@ -115,7 +126,15 @@ BEGIN
         ('PAPER-A4', 75.00::numeric),
         ('PEN-BLUE', 20.00::numeric),
         ('MOUSE-USB', 900.00::numeric),
-        ('WATER-BOX', 300.00::numeric)
+        ('WATER-BOX', 300.00::numeric),
+        ('NOTEBOOK-A5', 120.00::numeric),
+        ('STAPLER-STD', 350.00::numeric),
+        ('TAPE-CLEAR', 45.00::numeric),
+        ('KEYBOARD-USB', 1100.00::numeric),
+        ('HEADSET-USB', 1800.00::numeric),
+        ('USB-CABLE-1M', 180.00::numeric),
+        ('COFFEE-250G', 320.00::numeric),
+        ('TISSUE-BOX', 95.00::numeric)
     ) AS seed("Sku", "UnitSellingPrice")
       ON TRUE
     JOIN "Items" AS item
@@ -139,7 +158,15 @@ BEGIN
             ('PAPER-A4', 100::numeric, 55.00::numeric),
             ('PEN-BLUE', 500::numeric, 12.00::numeric),
             ('MOUSE-USB', 40::numeric, 650.00::numeric),
-            ('WATER-BOX', 80::numeric, 240.00::numeric)
+            ('WATER-BOX', 80::numeric, 240.00::numeric),
+            ('NOTEBOOK-A5', 80::numeric, 75.00::numeric),
+            ('STAPLER-STD', 25::numeric, 240.00::numeric),
+            ('TAPE-CLEAR', 80::numeric, 25.00::numeric),
+            ('KEYBOARD-USB', 20::numeric, 800.00::numeric),
+            ('HEADSET-USB', 15::numeric, 1300.00::numeric),
+            ('USB-CABLE-1M', 50::numeric, 100.00::numeric),
+            ('COFFEE-250G', 40::numeric, 240.00::numeric),
+            ('TISSUE-BOX', 60::numeric, 60.00::numeric)
     ),
     inserted_movements AS (
         INSERT INTO "StockMovements"
@@ -225,11 +252,19 @@ BEGIN
               'OPENING-SEED-PAPER-A4',
               'OPENING-SEED-PEN-BLUE',
               'OPENING-SEED-MOUSE-USB',
-              'OPENING-SEED-WATER-BOX'
+              'OPENING-SEED-WATER-BOX',
+              'OPENING-SEED-NOTEBOOK-A5',
+              'OPENING-SEED-STAPLER-STD',
+              'OPENING-SEED-TAPE-CLEAR',
+              'OPENING-SEED-KEYBOARD-USB',
+              'OPENING-SEED-HEADSET-USB',
+              'OPENING-SEED-USB-CABLE-1M',
+              'OPENING-SEED-COFFEE-250G',
+              'OPENING-SEED-TISSUE-BOX'
           );
 
-        IF opening_movement_count <> 4 OR opening_stock_value <= 0 THEN
-            RAISE EXCEPTION 'Expected four positive opening stock movements; found % movements worth %.',
+        IF opening_movement_count <> 12 OR opening_stock_value <= 0 THEN
+            RAISE EXCEPTION 'Expected twelve positive opening stock movements; found % movements worth %.',
                 opening_movement_count, opening_stock_value;
         END IF;
 

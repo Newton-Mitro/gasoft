@@ -8,14 +8,16 @@ public sealed record CreateItemRequest(
     string Name,
     string BaseUnitCode,
     string CostingMethod,
-    decimal? UnitSellingPrice = null);
+    decimal? UnitSellingPrice = null,
+    string? Description = null);
 public sealed record UpdateItemRequest(
     long CategoryId,
     string Sku,
     string Name,
     string BaseUnitCode,
     string CostingMethod,
-    decimal? UnitSellingPrice = null);
+    decimal? UnitSellingPrice = null,
+    string? Description = null);
 public sealed record CreateWarehouseRequest(string Code, string Name);
 public sealed record UpdateWarehouseRequest(string Code, string Name);
 public sealed record CreateWarehouseLocationRequest(string Code, string Name);
@@ -71,7 +73,9 @@ public sealed record ItemDto(
     string BaseUnitCode,
     string CostingMethod,
     decimal? UnitSellingPrice,
-    string? SellingPriceCurrencyCode);
+    string? SellingPriceCurrencyCode,
+    string? ImageUrl = null,
+    string? Description = null);
 public sealed record WarehouseDto(long Id, long CompanyId, string Code, string Name);
 public sealed record WarehouseLocationDto(long Id, long WarehouseId, string Code, string Name);
 public sealed record StockMovementDto(

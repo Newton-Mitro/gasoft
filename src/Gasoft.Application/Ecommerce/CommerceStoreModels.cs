@@ -31,7 +31,11 @@ public sealed record PublicStoreProductDto(
     string Name,
     string UnitCode,
     decimal UnitPrice,
-    string CurrencyCode);
+    string CurrencyCode,
+    string? ImageUrl = null,
+    long CategoryId = 0,
+    string CategoryName = "",
+    string? Description = null);
 
 public sealed record CreateCommerceOrderRequest(
     string? CustomerName,

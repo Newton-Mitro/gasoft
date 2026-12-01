@@ -23,11 +23,23 @@ public abstract class InventoryServiceBase
     protected IQueryable<ItemDto> CompanyItemsQuery(
         long companyId,
         string functionalCurrencyCode,
-        long? itemId = null)
+        long? itemId = null,
+        long? categoryId = null,
+        string? search = null)
     {
         var items = db.Items.AsNoTracking();
         if (itemId.HasValue)
             items = items.Where(item => item.Id == itemId.Value);
+        if (categoryId.HasValue)
+            items = items.Where(item => item.CategoryId == categoryId.Value);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var query = search.Trim().ToLower();
+            items = items.Where(item =>
+                item.Name.ToLower().Contains(query) ||
+                item.Sku.ToLower().Contains(query) ||
+                item.Description != null && item.Description.ToLower().Contains(query));
+        }
 
         return
             from item in items
@@ -46,7 +58,9 @@ public abstract class InventoryServiceBase
                 price == null || price.CurrencyCode != functionalCurrencyCode
                     ? null
                     : price.UnitSellingPrice,
-                functionalCurrencyCode);
+                functionalCurrencyCode,
+                item.ImageUrl,
+                item.Description);
     }
 
     protected async Task<ValidatedItemFields> ValidateItemFieldsAsync(
@@ -56,13 +70,16 @@ public abstract class InventoryServiceBase
         string baseUnitCodeValue,
         string costingMethodValue,
         decimal? unitSellingPrice,
+        string? descriptionValue,
         CancellationToken cancellationToken)
     {
         var sku = Normalize(skuValue).ToUpperInvariant();
         var name = Normalize(nameValue);
         var unitCode = Normalize(baseUnitCodeValue).ToUpperInvariant();
         var costingMethod = Normalize(costingMethodValue).ToUpperInvariant();
+        var description = NormalizeDescription(descriptionValue);
         ValidateCodeAndName(sku, name, 60, 200);
+        ValidateDescription(description);
         if (costingMethod is not ("FIFO" or "AVCO"))
             throw Validation("costingMethod", "Costing method must be FIFO or AVCO.");
         if (unitSellingPrice is < 0 or > MaximumAmount ||
@@ -72,7 +89,7 @@ public abstract class InventoryServiceBase
             throw Validation("categoryId", "Choose an item category in this tenant.");
         if (!await db.UnitsOfMeasure.AnyAsync(unit => unit.Code == unitCode, cancellationToken))
             throw Validation("baseUnitCode", "Choose a supported unit of measure.");
-        return new ValidatedItemFields(sku, name, unitCode, costingMethod);
+        return new ValidatedItemFields(sku, name, unitCode, costingMethod, description);
     }
 
     protected static ItemDto ToCompanyDto(Item item, CompanyItemPrice? price, string defaultCurrencyCode) =>
@@ -84,7 +101,9 @@ public abstract class InventoryServiceBase
             item.BaseUnitCode,
             item.CostingMethod,
             price is not null && price.CurrencyCode == defaultCurrencyCode ? price.UnitSellingPrice : null,
-            defaultCurrencyCode);
+            defaultCurrencyCode,
+            item.ImageUrl,
+            item.Description);
 
     protected async Task<Company> EnsureCompanyAsync(long companyId, CancellationToken cancellationToken)
     {
@@ -188,13 +207,28 @@ public abstract class InventoryServiceBase
 
     protected static string Normalize(string? value) => value?.Trim() ?? string.Empty;
 
+    protected static string? NormalizeDescription(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    protected static void ValidateDescription(string? description)
+    {
+        if (description?.Length > 2000)
+            throw Validation("description", "Description must be no more than 2000 characters.");
+    }
+
     protected static bool IsUniqueConstraintViolation(DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
     protected static ItemDto ToDto(Item item) =>
-        new(item.Id, item.CategoryId, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod, null, null);
+        new(item.Id, item.CategoryId, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod, null, null,
+            item.ImageUrl, item.Description);
 
-    protected sealed record ValidatedItemFields(string Sku, string Name, string UnitCode, string CostingMethod);
+    protected sealed record ValidatedItemFields(
+        string Sku,
+        string Name,
+        string UnitCode,
+        string CostingMethod,
+        string? Description);
 
     protected static InventoryCountDto ToCountDto(
         InventoryCount count,

@@ -40,7 +40,7 @@
                 @if (products.length) {
                   <div class="spotlight-list">
                     @for (product of products.slice(0, 5); track product.id) {
-                      <div class="spotlight-row"><span class="product-monogram">{{ initials(product.name) }}</span><span class="spotlight-name"><strong>{{ product.name }}</strong><small>{{ product.sku }} · {{ product.baseUnitCode }}</small></span><strong class="spotlight-price">{{ product.unitSellingPrice === null ? '—' : (product.unitSellingPrice | currency:(product.sellingPriceCurrencyCode || company?.functionalCurrencyCode || 'USD'):'symbol':'1.2-2') }}</strong></div>
+                      <div class="spotlight-row">@if (product.imageUrl) { <img class="product-monogram product-thumbnail" [src]="product.imageUrl" [alt]="product.name" /> } @else { <span class="product-monogram">{{ initials(product.name) }}</span> }<span class="spotlight-name"><strong>{{ product.name }}</strong><small>{{ product.sku }} · {{ product.baseUnitCode }}</small></span><strong class="spotlight-price">{{ product.unitSellingPrice === null ? '—' : (product.unitSellingPrice | currency:(product.sellingPriceCurrencyCode || company?.functionalCurrencyCode || 'USD'):'symbol':'1.2-2') }}</strong></div>
                     }
                   </div>
                 } @else {

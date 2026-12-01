@@ -28,6 +28,7 @@
   --green: #2c694f;
   --lime: #d3ef75;
   --red: #b74336;
+  --warning-text: #875617;
   --error-text: #a53d30;
   --error-surface: #fae9e4;
   --error-line: #efd6c9;
@@ -91,6 +92,7 @@
   --accent-soft: color-mix(in srgb, var(--accent) 23%, #1b2420);
   --accent-text: color-mix(in srgb, var(--accent) 58%, #e8f2eb);
   --accent-contrast: #102119;
+  --warning-text: #e2b569;
   --error-text: #ff9a8f;
   --error-surface: #3a2825;
   --error-line: #75463e;

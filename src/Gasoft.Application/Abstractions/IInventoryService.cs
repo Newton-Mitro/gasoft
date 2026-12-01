@@ -18,12 +18,19 @@ public interface IInventoryService
     Task<ItemDto?> UpdateItemAsync(long itemId, UpdateItemRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<ItemDto>> GetCompanyItemsAsync(long companyId, CancellationToken cancellationToken);
     Task<PagedResultDto<ItemDto>> GetCompanyItemsPageAsync(
-        long companyId, int page, int pageSize, CancellationToken cancellationToken);
+        long companyId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken,
+        long? categoryId = null,
+        string? search = null);
     Task<ItemDto?> GetCompanyItemAsync(long companyId, long itemId, CancellationToken cancellationToken);
     Task<ItemDto> CreateCompanyItemAsync(
         long companyId, CreateItemRequest request, CancellationToken cancellationToken);
     Task<ItemDto?> UpdateCompanyItemAsync(
         long companyId, long itemId, UpdateItemRequest request, CancellationToken cancellationToken);
+    Task<ItemDto?> SetCompanyItemImageUrlAsync(
+        long companyId, long itemId, string? imageUrl, CancellationToken cancellationToken);
     Task<IReadOnlyList<WarehouseDto>> GetWarehousesAsync(long companyId, CancellationToken cancellationToken);
     Task<PagedResultDto<WarehouseDto>> GetWarehousesPageAsync(long companyId, int page, int pageSize, CancellationToken cancellationToken);
     Task<WarehouseDto?> GetWarehouseAsync(long companyId, long warehouseId, CancellationToken cancellationToken);

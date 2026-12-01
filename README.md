@@ -8,11 +8,11 @@ Gasoft is a multi-tenant accounting and business operations application. It prov
 - **Sales and receivables:** sales quotes, invoices, credit notes, refunds, customer payments, and a separately hosted point-of-sale application.
 - **Purchasing and payables:** purchase orders, purchase bills, and supplier payments.
 - **Accounting:** chart of accounts, journals and entries, general ledger, fiscal years, accounting periods, and close workflows.
-- **Inventory:** item catalog, warehouses and locations, stock receipts/issues, valuation, inventory counts, and stock balances.
+- **Inventory:** item catalog with uploaded product images and item detail pages, warehouses and locations, stock receipts/issues, valuation, inventory counts, and stock balances.
 - **Business operations:** expense reports and reimbursements, fixed assets and depreciation, and bank reconciliation.
 - **Reporting:** financial statements, aging, cash flow, budgets, and consolidated reporting.
 - **Administration:** company settings, owner-only company deletion that retains shared workspace records and audit history, tax configuration, notification preferences, email configuration, audit history, and owner/admin workspace backups that can be restored as a separate copy.
-- **Commerce:** a separate admin workspace for publishing a public company storefront, managing orders, and fulfilling them into Gasoft invoices and inventory.
+- **Commerce:** a separate admin workspace for publishing a public company storefront with product images and shopper detail pages, managing orders, and fulfilling them into Gasoft invoices and inventory. POS includes product images and quick-view details.
 
 ## Technology
 
@@ -72,6 +72,8 @@ Stop the containers with `docker compose down`. The PostgreSQL database and uplo
 This Compose configuration is intended for local development, not production deployment. It exposes the main app, storefront, POS server, and API on localhost. Nginx serves each independently built Angular app and forwards API requests. For a hosted deployment, set `APP_URL`, `STOREFRONT_URL`, and `POS_URL` to their public app origins and route each app's domain to its server; terminate TLS at the public reverse proxy.
 
 Compose builds the ERP, storefront, and POS as separate static Nginx containers from `erp-frontend/`, `storefront-frontend/`, and `pos-frontend/`; each proxies `/api` requests to the API service. Use `docker compose up -d erp storefront pos` to start the frontends with their required API and database dependencies, or `docker compose logs -f erp storefront pos` to follow their logs. Their host ports are configurable with `WEB_PORT`, `STOREFRONT_WEB_PORT`, and `POS_WEB_PORT`.
+
+Upload an item's JPEG, PNG, or WebP image from ERP > Inventory > Items (up to 5 MB). Images are stored with the API's persistent uploads volume and are shared with the POS catalog and public storefront.
 
 ## Run locally
 
@@ -152,7 +154,7 @@ dotnet ef database update \
   --startup-project src/Gasoft.Api
 ```
 
-The `InitialCreate` migration establishes the baseline schema and reference data for a **new, empty database**. Apply all subsequent migrations with `dotnet ef database update`; the baseline does not upgrade databases created with the previous migration chain.
+The `InitialCreate` migration establishes the complete schema and reference data for a **new, empty database**. The migration chain is squashed into this baseline. Existing databases that already have the baseline schema should be preserved; do not reset them just to adopt the squashed migration history. Back up and reconcile migration history for databases created from earlier migration IDs before applying this baseline. Afterward, apply future additive migrations normally.
 
 On API startup, missing default ledger accounts and journals are seeded for existing companies as well as newly created ones. Existing account codes and custom accounts are preserved.
 

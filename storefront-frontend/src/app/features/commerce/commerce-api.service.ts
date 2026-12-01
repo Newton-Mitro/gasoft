@@ -4,11 +4,15 @@ import { Observable } from 'rxjs';
 
 export interface StoreProduct {
   id: number;
+  categoryId: number;
+  categoryName: string;
   sku: string;
   name: string;
+  description: string | null;
   unitCode: string;
   unitPrice: number;
   currencyCode: string;
+  imageUrl: string | null;
 }
 
 export interface PublicStore {

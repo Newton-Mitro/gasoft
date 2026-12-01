@@ -1,0 +1,258 @@
+.item-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.item-detail-card {
+  display: grid;
+  grid-template-columns: minmax(220px, 360px) minmax(0, 1fr);
+  gap: 28px;
+  padding: 24px;
+}
+
+.item-detail-image,
+.item-image-preview {
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid #e6ede7;
+  border-radius: 10px;
+  background: #f4f8f4;
+  color: var(--accent-text);
+}
+
+.item-detail-image {
+  min-height: 260px;
+}
+
+.item-detail-image img,
+.item-image-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.item-detail-image span,
+.item-image-preview span {
+  font-size: 64px;
+  font-weight: 700;
+}
+
+.item-detail-content {
+  align-self: center;
+}
+
+.item-detail-content h2 {
+  margin: 0 0 24px;
+  color: var(--text-strong);
+  font-size: 24px;
+}
+
+.item-detail-content dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin: 0;
+}
+
+.item-detail-content dl > div {
+  padding: 13px;
+  border: 1px solid #edf1ed;
+  border-radius: 8px;
+}
+
+.item-detail-content dt {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.item-detail-content dd {
+  margin: 6px 0 0;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.item-detail-content .item-description-detail {
+  grid-column: 1 / -1;
+}
+
+.item-detail-content .item-description-detail dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.table-panel > .table-header {
+  display: flex;
+  min-height: 78px;
+  align-items: center;
+  gap: 18px;
+}
+
+.items-filters {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.items-filters label {
+  display: block;
+  min-width: 0;
+  color: var(--text-muted);
+}
+
+.items-filters .items-search {
+  min-width: min(180px, 100%);
+  flex: 0 1 220px;
+}
+
+.items-filters .items-category {
+  min-width: min(165px, 100%);
+  flex: 0 1 185px;
+}
+
+.items-filters input,
+.items-filters select {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font: inherit;
+}
+
+.items-filter-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.item-description-cell {
+  max-width: 240px;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-image-editor {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 16px;
+  padding: 16px;
+}
+
+.item-image-preview {
+  width: 112px;
+  height: 112px;
+  flex: 0 0 112px;
+}
+
+.item-image-preview span {
+  font-size: 36px;
+}
+
+.item-image-fields {
+  display: grid;
+  gap: 7px;
+}
+
+.item-image-fields input {
+  max-width: 100%;
+  color: var(--text);
+  font: inherit;
+}
+
+.item-image-fields small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.item-image-fields .alert {
+  margin: 3px 0 0;
+}
+
+.item-table-image-link {
+  display: inline-flex;
+  text-decoration: none;
+}
+
+.item-table-image {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.item-table-image-fallback {
+  display: grid;
+  place-items: center;
+  background: #f0f6f1;
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.item-name-link {
+  color: var(--text-strong);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.item-name-link:hover {
+  color: var(--accent-text);
+}
+
+@media (max-width: 700px) {
+  .table-panel > .table-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .items-filters {
+    justify-content: flex-start;
+  }
+
+  .item-detail-card {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 16px;
+  }
+
+  .item-detail-image {
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 460px) {
+  .items-filters .items-search,
+  .items-filters .items-category {
+    min-width: 100%;
+  }
+
+  .items-filter-actions .button {
+    min-width: 90px;
+  }
+
+  .item-detail-content dl {
+    grid-template-columns: 1fr;
+  }
+
+  .item-image-editor {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

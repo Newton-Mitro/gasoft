@@ -113,6 +113,9 @@ public sealed class CommerceStoreService(
 
         var products = await (
             from item in db.Items.IgnoreQueryFilters().AsNoTracking()
+            join category in db.ItemCategories.IgnoreQueryFilters().AsNoTracking()
+                on new { item.TenantId, item.CategoryId }
+                equals new { category.TenantId, CategoryId = category.Id }
             join price in db.CompanyItemPrices.IgnoreQueryFilters().AsNoTracking()
                 on new { item.TenantId, ItemId = item.Id, CompanyId = store.Company.Id }
                 equals new { price.TenantId, price.ItemId, price.CompanyId }
@@ -126,7 +129,11 @@ public sealed class CommerceStoreService(
                 item.Name,
                 item.BaseUnitCode,
                 price.UnitSellingPrice!.Value,
-                store.Company.FunctionalCurrencyCode))
+                store.Company.FunctionalCurrencyCode,
+                item.ImageUrl,
+                item.CategoryId,
+                category.Name,
+                item.Description))
             .ToListAsync(cancellationToken);
 
         return new PublicStoreDto(
