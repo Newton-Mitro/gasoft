@@ -164,8 +164,17 @@
 
 :host .store-main {
   max-width: 1480px;
-  margin: auto;
+  width: 100%;
+  flex: 1 0 auto;
+  margin: 0 auto;
   padding: 0 clamp(20px, 5vw, 76px);
+}
+
+:host .store-loading,
+:host .store-error,
+:host .order-confirmation {
+  flex: 1 0 auto;
+  min-height: 0;
 }
 
 :host .store-hero {

@@ -1,15 +1,23 @@
 import { provideHttpClient } from '@angular/common/http';
 import { FormControl, NgForm, Validators } from '@angular/forms';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { HotToastService } from '@ngxpert/hot-toast';
 import { CommerceApiService } from './commerce-api.service';
+import { CommerceCartService } from './commerce-cart.service';
 import { CommerceStorefront } from './commerce-storefront';
 
 describe('CommerceStorefront checkout', () => {
   let page: CommerceStorefront;
+  const routeState = {
+    snapshot: {
+      queryParamMap: convertToParamMap({}),
+      routeConfig: { path: '' as string | undefined },
+    },
+  };
 
   beforeEach(() => {
+    routeState.snapshot.routeConfig.path = '';
     TestBed.configureTestingModule({
       imports: [CommerceStorefront],
       providers: [
@@ -18,8 +26,9 @@ describe('CommerceStorefront checkout', () => {
         { provide: HotToastService, useValue: { success: vi.fn(), error: vi.fn() } },
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+          useValue: routeState,
         },
+        { provide: Router, useValue: { navigate: vi.fn() } },
       ],
     });
 
@@ -144,5 +153,27 @@ describe('CommerceStorefront checkout', () => {
     expect(toast.success).toHaveBeenCalledWith('Test product added to bag.', {
       className: 'store-toast store-toast-success',
     });
+  });
+
+  it('keeps each store cart when navigating between storefront pages', () => {
+    const carts = TestBed.inject(CommerceCartService);
+    const collectionCart = carts.forStore('apple');
+    collectionCart.set(12, 2);
+
+    expect(carts.forStore('apple')).toBe(collectionCart);
+    expect(carts.forStore('apple').get(12)).toBe(2);
+    expect(carts.forStore('another-store').size).toBe(0);
+  });
+
+  it('builds standalone and store-scoped account page links', () => {
+    page.storeSlug = 'apple';
+    expect(page.accountRoute).toEqual(['/account']);
+    expect(page.profileRoute).toEqual(['/account', 'profile']);
+    expect(page.ordersRoute).toEqual(['/account', 'orders']);
+
+    routeState.snapshot.routeConfig.path = 'shop/:storeSlug/account';
+    expect(page.accountRoute).toEqual(['/shop', 'apple', 'account']);
+    expect(page.profileRoute).toEqual(['/shop', 'apple', 'account', 'profile']);
+    expect(page.ordersRoute).toEqual(['/shop', 'apple', 'account', 'orders']);
   });
 });

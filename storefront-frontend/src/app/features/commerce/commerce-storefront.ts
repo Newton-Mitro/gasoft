@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HotToastService } from '@ngxpert/hot-toast';
 import {
   CommerceApiService,
@@ -13,16 +13,17 @@ import {
   StoreCustomerSession,
   StoreProduct,
 } from './commerce-api.service';
+import { CommerceCartService } from './commerce-cart.service';
 import { apiErrorMessage } from './api-error';
 import { InputComponent } from '../../shared/components/input/input.component';
-import { ActivatedRoute } from '@angular/router';
+import { ThemeService } from '../../shared/theme/theme.service';
 
 interface CartLine {
   product: StoreProduct;
   quantity: number;
 }
 
-type CustomerAccountMode = 'login' | 'register' | 'forgot' | 'reset' | 'orders';
+type CustomerAccountMode = 'login' | 'register' | 'forgot' | 'reset';
 type CheckoutStep = 1 | 2 | 3;
 
 @Component({
@@ -33,9 +34,11 @@ type CheckoutStep = 1 | 2 | 3;
   templateUrl: './commerce-storefront.html',
 })
 export class CommerceStorefront implements OnInit {
+  readonly theme = inject(ThemeService);
   @Input() storeSlug = '';
   @Input() orderNumber: string | null = null;
   @Input() productId: string | null = null;
+  @Input() page: 'home' | 'collection' | 'about' | 'cart' | 'product' | 'account' | 'profile' | 'orders' = 'home';
   store: PublicStore | null = null;
   order: CommerceOrder | null = null;
   cart = new Map<number, number>();
@@ -44,6 +47,7 @@ export class CommerceStorefront implements OnInit {
   loading = true;
   submitting = false;
   accountSubmitting = false;
+  ordersLoading = false;
   error = '';
   accountMessage = '';
   checkoutOpen = false;
@@ -54,7 +58,6 @@ export class CommerceStorefront implements OnInit {
     { id: 2, label: 'Delivery' },
     { id: 3, label: 'Payment' },
   ];
-  accountOpen = false;
   accountMode: CustomerAccountMode = 'login';
   customerSession: StoreCustomerSession | null = null;
   customerOrders: StoreCustomerOrder[] = [];
@@ -84,6 +87,8 @@ export class CommerceStorefront implements OnInit {
     private readonly changeDetector: ChangeDetectorRef,
     private readonly route: ActivatedRoute,
     private readonly http: HttpClient,
+    private readonly cartState: CommerceCartService,
+    private readonly router: Router,
   ) {}
 
   ngOnInit(): void {
@@ -96,16 +101,28 @@ export class CommerceStorefront implements OnInit {
   }
 
   private initializeStorefront(): void {
+    this.cart = this.cartState.forStore(this.storeSlug);
     this.restoreCustomerSession();
     const params = this.route.snapshot.queryParamMap;
     const verificationToken = params.get('verifyEmail');
     const email = params.get('email') ?? '';
     const resetToken = params.get('resetPassword');
+    if ((verificationToken || resetToken) && this.page !== 'account') {
+      void this.router.navigate(this.accountRoute, {
+        queryParams: {
+          verifyEmail: verificationToken,
+          resetPassword: resetToken,
+          email: email || null,
+        },
+        replaceUrl: true,
+      });
+      return;
+    }
+
     if (verificationToken && email) {
       this.verifyEmailFromLink(email, verificationToken);
     } else if (resetToken && email) {
       this.accountMode = 'reset';
-      this.accountOpen = true;
       this.accountForm.email = email;
       this.accountForm.token = resetToken;
       this.clearAccountLinkFromAddress();
@@ -116,6 +133,7 @@ export class CommerceStorefront implements OnInit {
       return;
     }
 
+    if (this.page === 'orders' && this.customerSession) this.loadCustomerOrders();
     this.loadStore();
   }
 
@@ -171,19 +189,59 @@ export class CommerceStorefront implements OnInit {
     return this.store?.products.find(product => product.id === id) ?? null;
   }
 
-  get isBaseStoreRoute(): boolean {
-    const path = this.route.snapshot.routeConfig?.path;
-    return path === '' || path === 'product/:productId';
+  get isStoreScopedRoute(): boolean {
+    return this.route.snapshot.routeConfig?.path?.startsWith('shop/:storeSlug') ?? false;
   }
 
   get storeRoute(): string[] {
-    return this.isBaseStoreRoute ? ['/'] : ['/shop', this.storeSlug];
+    return this.isStoreScopedRoute ? ['/shop', this.storeSlug] : ['/'];
+  }
+
+  get collectionRoute(): string[] {
+    return this.isStoreScopedRoute
+      ? ['/shop', this.storeSlug, 'collection']
+      : ['/collection'];
+  }
+
+  get aboutRoute(): string[] {
+    return this.isStoreScopedRoute ? ['/shop', this.storeSlug, 'about'] : ['/about'];
+  }
+
+  get cartRoute(): string[] {
+    return this.isStoreScopedRoute ? ['/shop', this.storeSlug, 'cart'] : ['/cart'];
+  }
+
+  get accountRoute(): string[] {
+    return this.isStoreScopedRoute ? ['/shop', this.storeSlug, 'account'] : ['/account'];
+  }
+
+  get profileRoute(): string[] {
+    return [...this.accountRoute, 'profile'];
+  }
+
+  get ordersRoute(): string[] {
+    return [...this.accountRoute, 'orders'];
+  }
+
+  get featuredProducts(): StoreProduct[] {
+    return (this.store?.products ?? []).slice(0, 4);
+  }
+
+  setThemeMode(value: string): void {
+    if (value === 'light' || value === 'dark' || value === 'system') {
+      this.theme.setMode(value);
+    }
+  }
+
+  setThemeColor(value: string): void {
+    const color = this.theme.colors.find(option => option.id === value);
+    if (color) this.theme.setColor(color.id);
   }
 
   productRoute(productId: number): string[] {
-    return this.isBaseStoreRoute
-      ? ['/product', String(productId)]
-      : ['/shop', this.storeSlug, 'product', String(productId)];
+    return this.isStoreScopedRoute
+      ? ['/shop', this.storeSlug, 'product', String(productId)]
+      : ['/product', String(productId)];
   }
 
   get storeBrandInitial(): string {
@@ -290,13 +348,6 @@ export class CommerceStorefront implements OnInit {
     this.placeOrder();
   }
 
-  openCustomerAccount(): void {
-    this.accountOpen = true;
-    this.accountMessage = '';
-    this.accountMode = this.customerSession ? 'orders' : 'login';
-    if (this.customerSession) this.loadCustomerOrders();
-  }
-
   setAccountMode(mode: CustomerAccountMode): void {
     this.accountMode = mode;
     this.accountMessage = '';
@@ -314,9 +365,8 @@ export class CommerceStorefront implements OnInit {
         next: session => {
           this.accountSubmitting = false;
           this.setCustomerSession(session);
-          this.accountMode = 'orders';
-          this.accountMessage = 'You are signed in.';
-          this.loadCustomerOrders();
+          this.accountMessage = '';
+          void this.router.navigate(this.profileRoute);
           this.changeDetector.markForCheck();
         },
         error: error => this.accountRequestFailed(error, 'We could not sign you in. Check your email and password.'),
@@ -335,8 +385,7 @@ export class CommerceStorefront implements OnInit {
           this.accountMessage = result.message;
           if (result.session) {
             this.setCustomerSession(result.session);
-            this.accountMode = 'orders';
-            this.loadCustomerOrders();
+            void this.router.navigate(this.profileRoute);
           }
           this.changeDetector.markForCheck();
         },
@@ -380,7 +429,11 @@ export class CommerceStorefront implements OnInit {
     this.clearCustomerSession();
     this.customerOrders = [];
     this.accountMode = 'login';
-    this.accountMessage = 'You have signed out.';
+    this.accountMessage = '';
+    this.toast.success('You have signed out.', {
+      className: 'store-toast store-toast-success',
+    });
+    void this.router.navigate(this.accountRoute);
     this.changeDetector.markForCheck();
   }
 
@@ -494,12 +547,15 @@ export class CommerceStorefront implements OnInit {
 
   private loadCustomerOrders(): void {
     if (!this.customerSession) return;
+    this.ordersLoading = true;
     this.api.getStoreCustomerOrders(this.storeSlug, this.customerSession.accessToken).subscribe({
       next: orders => {
+        this.ordersLoading = false;
         this.customerOrders = orders;
         this.changeDetector.markForCheck();
       },
       error: error => {
+        this.ordersLoading = false;
         this.accountMessage = apiErrorMessage(error, 'We could not load your order history.');
         this.changeDetector.markForCheck();
       },
@@ -507,17 +563,17 @@ export class CommerceStorefront implements OnInit {
   }
 
   private verifyEmailFromLink(email: string, token: string): void {
-    this.accountOpen = true;
     this.accountSubmitting = true;
     this.accountMode = 'login';
     this.api.verifyStoreCustomerEmail(this.storeSlug, { email, token }).subscribe({
       next: session => {
         this.accountSubmitting = false;
         this.setCustomerSession(session);
-        this.accountMode = 'orders';
         this.accountMessage = 'Your email is verified. You are now signed in.';
-        this.clearAccountLinkFromAddress();
-        this.loadCustomerOrders();
+        this.toast.success(this.accountMessage, {
+          className: 'store-toast store-toast-success',
+        });
+        void this.router.navigate(this.profileRoute);
         this.changeDetector.markForCheck();
       },
       error: error => {
@@ -558,7 +614,7 @@ export class CommerceStorefront implements OnInit {
   }
 
   private clearAccountLinkFromAddress(): void {
-    window.history.replaceState({}, '', `/shop/${encodeURIComponent(this.storeSlug)}`);
+    void this.router.navigate(this.accountRoute, { replaceUrl: true });
   }
 
   private accountRequestFailed(error: unknown, fallback: string): void {

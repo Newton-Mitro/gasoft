@@ -8,30 +8,72 @@
       </span>
     </a>
     @if (store && !orderNumber) {
-      @if (!productId) {
-        <nav class="store-nav" aria-label="Store navigation">
-          <a href="#products">Collection</a>
-          <a href="#story">Our story</a>
-        </nav>
+      <nav class="store-nav" aria-label="Store navigation">
+        <a [routerLink]="collectionRoute" [attr.aria-current]="page === 'collection' ? 'page' : null">Shop</a>
+        <a [routerLink]="aboutRoute" [attr.aria-current]="page === 'about' ? 'page' : null">Our story</a>
+      </nav>
+      @if (page === 'collection') {
         <label class="store-search">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m15.4 15.4 4.1 4.1" /></svg>
           <app-input type="search" aria-label="Search products" placeholder="Find something you love" [(ngModel)]="search" />
         </label>
       }
       <div class="store-actions">
-        <button class="customer-account-button" type="button" (click)="openCustomerAccount()" [attr.aria-label]="customerSession ? 'Open account for ' + customerSession.displayName : 'Sign in or create an account'">
+        <a class="customer-account-button" [routerLink]="accountRoute" [attr.aria-label]="customerSession ? 'Open account for ' + customerSession.displayName : 'Sign in or create an account'" [attr.aria-current]="page === 'account' || page === 'profile' || page === 'orders' ? 'page' : null">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" /><path d="M5.2 20c.5-3.5 3.2-5.7 6.8-5.7s6.3 2.2 6.8 5.7" /></svg>
           <span>{{ customerSession ? customerSession.displayName : 'Account' }}</span>
-        </button>
-        <button class="bag-button" type="button" (click)="beginCheckout()" [disabled]="!cartCount" aria-label="Open shopping bag">
+        </a>
+        <a class="bag-button" [routerLink]="cartRoute" [attr.aria-label]="'View shopping bag, ' + cartCount + ' items'">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5.5 8.5h13l1.2 11H4.3l1.2-11Z" /><path d="M9 9V6.8a3 3 0 0 1 6 0V9" /></svg>
           <span class="bag-label">Bag</span><span class="bag-count">{{ cartCount }}</span>
-        </button>
+        </a>
       </div>
     } @else {
       <a class="back-to-shop" [routerLink]="storeRoute">Back to shop <span>→</span></a>
     }
+    <details class="storefront-appearance">
+      <summary aria-label="Appearance settings">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M4 7h5m4 0h7M4 17h9m4 0h3" />
+          <circle cx="11" cy="7" r="2" />
+          <circle cx="15" cy="17" r="2" />
+        </svg>
+        <span>Appearance</span>
+      </summary>
+      <div class="storefront-appearance-panel">
+        <label>
+          <span>Theme mode</span>
+          <select
+            aria-label="Theme mode"
+            [ngModel]="theme.mode()"
+            (ngModelChange)="setThemeMode($event)"
+          >
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="system">System</option>
+          </select>
+        </label>
+        <label>
+          <span>Theme color</span>
+          <select
+            aria-label="Theme color"
+            [ngModel]="theme.color()"
+            (ngModelChange)="setThemeColor($event)"
+          >
+            @for (color of theme.colors; track color.id) {
+              <option [value]="color.id">{{ color.label }}</option>
+            }
+          </select>
+        </label>
+      </div>
+    </details>
   </header>
+  @if (store && !orderNumber) {
+    <nav class="store-mobile-nav" aria-label="Store navigation">
+      <a [routerLink]="collectionRoute" [attr.aria-current]="page === 'collection' ? 'page' : null">Shop</a>
+      <a [routerLink]="aboutRoute" [attr.aria-current]="page === 'about' ? 'page' : null">Our story</a>
+    </nav>
+  }
 
   @if (loading) {
     <main class="store-loading"><span class="store-spinner"></span><strong>Opening the store</strong><small>Just a moment…</small></main>
@@ -62,10 +104,153 @@
     </main>
   } @else if (store) {
     <main class="store-main">
-      @if (productId) {
+      @if (page === 'account' || page === 'profile' || page === 'orders') {
+        <section class="account-page" [attr.aria-labelledby]="'account-page-title'">
+          @if (page === 'account' && customerSession) {
+            <header class="store-page-heading">
+              <span class="store-eyebrow">YOUR STORE ACCOUNT</span>
+              <h1 id="account-page-title">Welcome, {{ customerSession.displayName }}.</h1>
+              <p>Manage your profile and keep track of your orders from {{ store.storeName }}.</p>
+            </header>
+            <div class="account-page-nav" aria-label="Account pages">
+              <a [routerLink]="profileRoute">Profile <span>→</span></a>
+              <a [routerLink]="ordersRoute">Order history <span>→</span></a>
+            </div>
+            <div class="account-profile account-overview-profile">
+              <span class="account-avatar">{{ customerSession.displayName.charAt(0).toUpperCase() }}</span>
+              <span><strong>{{ customerSession.displayName }}</strong><small>{{ customerSession.email }}</small></span>
+            </div>
+            <button class="account-switch account-signout" type="button" (click)="logoutCustomer()">Sign out</button>
+          } @else if (page === 'account') {
+            <header class="store-page-heading">
+              <span class="store-eyebrow">YOUR STORE ACCOUNT</span>
+              <h1 id="account-page-title">{{ accountMode === 'register' ? 'Create your account.' : accountMode === 'forgot' ? 'Reset your password.' : accountMode === 'reset' ? 'Choose a new password.' : 'Welcome back.' }}</h1>
+              <p>Sign in for order history, or continue checking out as a guest.</p>
+            </header>
+            @if (accountMessage) {
+              <p class="account-message" role="status">{{ accountMessage }}</p>
+            }
+            @if (accountSubmitting) {
+              <p class="account-message" role="status">{{ accountMode === 'login' ? 'Signing you in…' : accountMode === 'register' ? 'Creating your account…' : accountMode === 'reset' ? 'Updating your password…' : 'Sending your request…' }}</p>
+            }
+            <form class="checkout-form account-auth-form" (ngSubmit)="submitAccount()">
+              <div class="checkout-fields">
+                @if (accountMode === 'register') {
+                  <label class="checkout-field full">Full name<app-input name="displayName" required maxlength="200" autocomplete="name" [(ngModel)]="accountForm.displayName" placeholder="Your name" /></label>
+                }
+                @if (accountMode !== 'reset') {
+                  <label class="checkout-field full">Email address<app-input name="accountEmail" required type="email" maxlength="320" autocomplete="email" [(ngModel)]="accountForm.email" placeholder="you@example.com" /></label>
+                } @else {
+                  <label class="checkout-field full">Email address<app-input name="resetEmail" type="email" [ngModel]="accountForm.email" [ngModelOptions]="{standalone: true}" readonly /></label>
+                }
+                @if (accountMode === 'login' || accountMode === 'register') {
+                  <label class="checkout-field full">Password<app-input name="accountPassword" required type="password" maxlength="256" [minlength]="accountMode === 'register' ? 12 : 1" [autocomplete]="accountMode === 'register' ? 'new-password' : 'current-password'" [(ngModel)]="accountForm.password" placeholder="Your password" /></label>
+                }
+                @if (accountMode === 'reset') {
+                  <label class="checkout-field full">New password<app-input name="newPassword" required type="password" minlength="12" maxlength="256" autocomplete="new-password" [(ngModel)]="accountForm.newPassword" placeholder="At least 12 characters" /></label>
+                }
+              </div>
+              @if (accountMode === 'login') {
+                <button class="account-switch account-forgot" type="button" (click)="setAccountMode('forgot')">Forgot password?</button>
+              }
+              <button type="submit" class="store-button place-order" [disabled]="accountSubmitting">
+                {{ accountMode === 'login' ? 'Sign in' : accountMode === 'register' ? 'Create account' : accountMode === 'forgot' ? 'Send reset link' : 'Update password' }} <span>→</span>
+              </button>
+            </form>
+            @if (accountMode === 'login') {
+              <p class="account-switch-prompt">New here? <button class="account-switch" type="button" (click)="setAccountMode('register')">Create an account</button></p>
+            } @else if (accountMode === 'register' || accountMode === 'forgot' || accountMode === 'reset') {
+              <p class="account-switch-prompt">Already have an account? <button class="account-switch" type="button" (click)="setAccountMode('login')">Sign in</button></p>
+            }
+            <p class="account-guest-note">Account is optional. You can always place an order as a guest.</p>
+          } @else if (!customerSession) {
+            <div class="account-access-required">
+              <span class="store-eyebrow">YOUR STORE ACCOUNT</span>
+              <h1 id="account-page-title">{{ page === 'profile' ? 'Your profile.' : 'Your orders.' }}</h1>
+              <p>Sign in to view your account details and order history.</p>
+              <a class="store-button" [routerLink]="accountRoute">Sign in to your account <span>→</span></a>
+            </div>
+          } @else {
+            <header class="store-page-heading">
+              <span class="store-eyebrow">YOUR STORE ACCOUNT</span>
+              <h1 id="account-page-title">{{ page === 'profile' ? 'Your profile.' : 'Order history.' }}</h1>
+              <p>Account details and purchases from {{ store.storeName }}.</p>
+            </header>
+            <nav class="account-page-nav" aria-label="Account pages">
+              <a [routerLink]="accountRoute">Overview <span>→</span></a>
+              <a [routerLink]="profileRoute" [attr.aria-current]="page === 'profile' ? 'page' : null">Profile <span>→</span></a>
+              <a [routerLink]="ordersRoute" [attr.aria-current]="page === 'orders' ? 'page' : null">Order history <span>→</span></a>
+            </nav>
+            @if (page === 'profile') {
+              <section class="account-profile-page" aria-label="Profile details">
+                <div class="account-profile">
+                  <span class="account-avatar">{{ customerSession.displayName.charAt(0).toUpperCase() }}</span>
+                  <span><strong>{{ customerSession.displayName }}</strong><small>{{ customerSession.email }}</small></span>
+                </div>
+                <dl class="account-profile-details">
+                  <div><dt>Full name</dt><dd>{{ customerSession.displayName }}</dd></div>
+                  <div><dt>Email address</dt><dd>{{ customerSession.email }}</dd></div>
+                </dl>
+                <button class="account-switch account-signout" type="button" (click)="logoutCustomer()">Sign out</button>
+              </section>
+            } @else {
+              <section class="account-orders account-orders-page" aria-label="Order history">
+                <div class="account-orders-heading"><strong>Your orders</strong><span>Latest 50 orders</span></div>
+                @if (ordersLoading) {
+                  <p class="account-empty" role="status">Loading your order history…</p>
+                } @else if (accountMessage) {
+                  <p class="account-message" role="alert">{{ accountMessage }}</p>
+                } @else if (customerOrders.length) {
+                  @for (customerOrder of customerOrders; track customerOrder.orderNumber) {
+                    <article class="account-order">
+                      <header class="account-order-header">
+                        <div class="account-order-reference">
+                          <span class="account-order-label">ORDER</span>
+                          <strong>{{ customerOrder.orderNumber }}</strong>
+                          <time [attr.datetime]="customerOrder.createdAt">{{ customerOrder.createdAt | date:'mediumDate' }}</time>
+                        </div>
+                        <div class="account-order-total">
+                          <span>Order total</span>
+                          <strong>{{ customerOrder.grandTotal | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</strong>
+                        </div>
+                      </header>
+                      <div class="account-order-statuses" aria-label="Order and payment status">
+                        <span class="account-order-status"><span>Order</span><strong>{{ customerOrder.status }}</strong></span>
+                        <span class="account-order-status"><span>Payment</span><strong>{{ customerOrder.paymentStatus }}</strong></span>
+                        <span class="account-order-method">{{ paymentMethodLabel(customerOrder.paymentMethod) }}</span>
+                      </div>
+                      <div class="account-order-items">
+                        <div class="account-order-items-heading">
+                          <strong>Items</strong><span>{{ customerOrder.lines.length }} item{{ customerOrder.lines.length === 1 ? '' : 's' }}</span>
+                        </div>
+                        @for (line of customerOrder.lines; track line.productId) {
+                          <div class="account-order-item">
+                            <div>
+                              <strong>{{ line.name }}</strong>
+                              <span>{{ line.quantity }} × {{ line.unitPrice | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</span>
+                            </div>
+                            <strong class="account-order-line-total">{{ line.total | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</strong>
+                          </div>
+                        }
+                      </div>
+                    </article>
+                  }
+                } @else {
+                  <div class="account-orders-empty">
+                    <span aria-hidden="true">◇</span>
+                    <strong>No orders yet</strong>
+                    <p>Your purchases from {{ store.storeName }} will appear here.</p>
+                    <a class="store-button" [routerLink]="collectionRoute">Browse the collection <span>→</span></a>
+                  </div>
+                }
+              </section>
+            }
+          }
+        </section>
+      } @else if (page === 'product' || productId) {
         @if (selectedProduct; as product) {
           <nav class="product-detail-breadcrumb" aria-label="Breadcrumb">
-            <a [routerLink]="storeRoute">← Back to collection</a>
+            <a [routerLink]="collectionRoute">← Back to collection</a>
             <span>{{ store.storeName }}</span>
           </nav>
           <section class="store-product-detail" aria-labelledby="product-detail-title">
@@ -98,80 +283,176 @@
             <a class="store-button" [routerLink]="storeRoute">Back to the store <span>→</span></a>
           </section>
         }
-      } @else {
-      <section class="store-hero" aria-labelledby="store-hero-title">
-        <div class="hero-copy">
-          <div class="hero-kicker"><span class="hero-kicker-dot"></span> A more thoughtful way to shop</div>
-          <span class="store-eyebrow">CURATED BY {{ store.storeName | uppercase }}</span>
-          <h1 id="store-hero-title">Everyday finds.<br /><em>Chosen with care.</em></h1>
-          <p>Discover considered essentials for the moments that make up your day. Easy to browse, lovely to bring home.</p>
-          <div class="hero-actions">
-            <a href="#products" class="store-button hero-cta">Explore the collection <span aria-hidden="true">→</span></a>
-            <span class="hero-assurance">
-              <span class="hero-assurance-icon" aria-hidden="true">✓</span>
-              <span><strong>Simple, secure checkout</strong><small>Thoughtfully delivered by {{ store.storeName }}</small></span>
-            </span>
+      } @else if (page === 'cart') {
+        <section class="store-cart-page" aria-labelledby="cart-title">
+          <div class="store-page-heading">
+            <span class="store-eyebrow">YOUR EDIT</span>
+            <h1 id="cart-title">Shopping bag</h1>
+            <p>{{ cartCount }} item{{ cartCount === 1 ? '' : 's' }} selected from {{ store.storeName }}.</p>
           </div>
-          <div class="hero-highlights">
-            <span><strong>{{ store.products.length }}</strong><small>thoughtful finds</small></span>
-            <span class="hero-highlight-divider" aria-hidden="true"></span>
-            <span><strong>{{ store.currencyCode }}</strong><small>clear, local pricing</small></span>
-          </div>
-        </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="hero-art-stage">
-            <span class="hero-orbit hero-orbit-one"></span>
-            <div class="art-circle circle-back"></div>
-            <div class="art-circle circle-front"><span>{{ storeBrandInitial }}</span></div>
-            <span class="hero-stamp"><span>CURATED</span><strong>JUST FOR YOU</strong><span>✦</span></span>
-            <div class="hero-note-card">
-              <span class="hero-note-icon">✦</span>
-              <span><small>THE EVERYDAY EDIT</small><strong>Little things, lovely living</strong></span>
-              <span class="hero-note-arrow">↗</span>
+          @if (cartLines.length) {
+            <div class="store-cart-layout">
+              <div class="store-cart-items">
+                @for (line of cartLines; track line.product.id) {
+                  <article class="store-cart-item">
+                    <a class="store-cart-image" [routerLink]="productRoute(line.product.id)" [attr.aria-label]="'View ' + line.product.name">
+                      @if (line.product.imageUrl) {
+                        <img [src]="line.product.imageUrl" [alt]="line.product.name" />
+                      } @else {
+                        {{ line.product.name.charAt(0).toUpperCase() }}
+                      }
+                    </a>
+                    <div class="store-cart-details">
+                      <span class="store-eyebrow">{{ line.product.categoryName }}</span>
+                      <a [routerLink]="productRoute(line.product.id)"><strong>{{ line.product.name }}</strong></a>
+                      <small>{{ line.product.unitPrice | currency:line.product.currencyCode:'symbol':'1.2-2' }} · {{ line.product.unitCode }}</small>
+                      <button type="button" class="store-cart-remove" (click)="removeFromCart(line.product)">Remove</button>
+                    </div>
+                    <div class="store-cart-item-end">
+                      <strong>{{ line.product.unitPrice * line.quantity | currency:line.product.currencyCode:'symbol':'1.2-2' }}</strong>
+                      <span class="store-cart-quantity" [attr.aria-label]="'Quantity: ' + line.quantity">
+                        <button type="button" [attr.aria-label]="'Decrease ' + line.product.name + ' quantity'" (click)="decreaseQuantity(line.product)">−</button>
+                        <span>{{ line.quantity }}</span>
+                        <button type="button" [attr.aria-label]="'Increase ' + line.product.name + ' quantity'" [disabled]="line.quantity >= 1000" (click)="setQuantity(line.product, line.quantity + 1)">+</button>
+                      </span>
+                    </div>
+                  </article>
+                }
+              </div>
+              <aside class="store-cart-summary">
+                <span class="store-eyebrow">ORDER SUMMARY</span>
+                <div><span>Subtotal</span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                <p>Taxes and delivery are confirmed at checkout.</p>
+                <button class="store-button" type="button" (click)="beginCheckout()">Continue to checkout <span>→</span></button>
+                <a [routerLink]="collectionRoute">Continue shopping</a>
+              </aside>
             </div>
-            <span class="hero-sparkle sparkle-one">✳</span>
-            <span class="hero-sparkle sparkle-two">✳</span>
-          </div>
-          <div class="hero-caption"><span>01 — THE COLLECTION</span><span>Thoughtfully selected</span></div>
-        </div>
-      </section>
-
-      <section id="products" class="catalog-section">
-        <div class="catalog-heading"><div><span class="store-eyebrow">CURATED FOR YOU</span><h2>Shop the collection</h2><p>Find a new favorite from {{ store.storeName }}.</p></div><span class="catalog-count">{{ filteredProducts.length }} ITEMS</span></div>
-        <nav class="catalog-filters" aria-label="Filter products by category">
-          <button type="button" [class.is-active]="selectedCategoryId === null" [attr.aria-pressed]="selectedCategoryId === null" (click)="selectedCategoryId = null">All</button>
-          @for (category of productCategories; track category.id) {
-            <button type="button" [class.is-active]="selectedCategoryId === category.id" [attr.aria-pressed]="selectedCategoryId === category.id" (click)="selectedCategoryId = category.id">{{ category.name }}</button>
+          } @else {
+            <div class="store-cart-empty">
+              <span aria-hidden="true">◇</span>
+              <h2>Your bag is taking a breather.</h2>
+              <p>Find something lovely and it will be waiting here.</p>
+              <a class="store-button" [routerLink]="collectionRoute">Explore the collection <span>→</span></a>
+            </div>
           }
-        </nav>
-        @if (filteredProducts.length) {
-          <div class="product-grid">
-            @for (product of filteredProducts; track product.id; let index = $index) {
-              <article class="store-product-card">
-                <a class="product-art" [class]="'product-art art-tone-' + (index % 5)" [routerLink]="productRoute(product.id)" [attr.aria-label]="'View details for ' + product.name">
-                  @if (product.imageUrl) {
-                    <img class="product-art-image" [src]="product.imageUrl" [alt]="product.name" />
-                  }
-                  <span class="product-art-label">{{ product.sku }}</span>
-                  @if (!product.imageUrl) {
-                    <span class="product-glyph">{{ product.name.charAt(0).toUpperCase() }}</span>
-                  }
-                  <span class="product-art-number">0{{ index + 1 }}</span>
-                </a>
-                <div class="product-info"><div><span class="product-unit">{{ product.categoryName }} · {{ product.unitCode }} · {{ product.sku }}</span><h3>{{ product.name }}</h3>@if (product.description) { <p class="product-description">{{ product.description }}</p> }</div><strong>{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                <button class="add-to-bag" type="button" (click)="addToCart(product)">Add to bag <span>＋</span></button>
-              </article>
-            }
+        </section>
+      } @else if (page === 'about') {
+        <section class="store-about-page" aria-labelledby="about-title">
+          <div class="store-about-hero">
+            <span class="store-eyebrow">A LITTLE ABOUT US</span>
+            <h1 id="about-title">Good things,<br /><em>chosen thoughtfully.</em></h1>
+            <p>{{ store.storeName }} brings together useful, well-considered finds for the everyday. We believe shopping should feel simple, clear, and personal.</p>
+            <a class="store-button" [routerLink]="collectionRoute">Meet the collection <span>→</span></a>
           </div>
-        } @else {
-          <div class="store-empty"><span>◇</span><h3>{{ search || selectedCategoryId !== null ? 'No matching products' : 'The collection is getting ready' }}</h3><p>{{ search || selectedCategoryId !== null ? 'Try another search or category.' : 'Please check back soon for new products.' }}</p>@if (search || selectedCategoryId !== null) { <button type="button" class="catalog-filter-clear" (click)="clearCatalogFilters()">Clear filters</button> }</div>
+          <div class="store-about-art" aria-hidden="true"><span>{{ storeBrandInitial }}</span><small>THE EVERYDAY EDIT · {{ store.storeName | uppercase }}</small></div>
+          <div class="store-about-values">
+            <article><span>01</span><h2>Considered choices</h2><p>A focused collection that makes it easier to find something useful and well suited to your day.</p></article>
+            <article><span>02</span><h2>Clear from the start</h2><p>Product details and local pricing stay together, so you can shop with confidence.</p></article>
+            <article><span>03</span><h2>Made straightforward</h2><p>Secure checkout and helpful order updates keep the experience simple from bag to doorstep.</p></article>
+          </div>
+        </section>
+      } @else {
+        @if (page === 'home') {
+          <section class="store-hero" aria-labelledby="store-hero-title">
+            <div class="hero-copy">
+              <div class="hero-kicker"><span class="hero-kicker-dot"></span> A more thoughtful way to shop</div>
+              <span class="store-eyebrow">CURATED BY {{ store.storeName | uppercase }}</span>
+              <h1 id="store-hero-title">Everyday finds.<br /><em>Chosen with care.</em></h1>
+              <p>Discover considered essentials for the moments that make up your day. Easy to browse, lovely to bring home.</p>
+              <div class="hero-actions">
+                <a [routerLink]="collectionRoute" class="store-button hero-cta">Explore the collection <span aria-hidden="true">→</span></a>
+                <span class="hero-assurance">
+                  <span class="hero-assurance-icon" aria-hidden="true">✓</span>
+                  <span><strong>Simple, secure checkout</strong><small>Thoughtfully delivered by {{ store.storeName }}</small></span>
+                </span>
+              </div>
+              <div class="hero-highlights">
+                <span><strong>{{ store.products.length }}</strong><small>thoughtful finds</small></span>
+                <span class="hero-highlight-divider" aria-hidden="true"></span>
+                <span><strong>{{ store.currencyCode }}</strong><small>clear, local pricing</small></span>
+              </div>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+              <div class="hero-art-stage">
+                <span class="hero-orbit hero-orbit-one"></span>
+                <div class="art-circle circle-back"></div>
+                <div class="art-circle circle-front"><span>{{ storeBrandInitial }}</span></div>
+                <span class="hero-stamp"><span>CURATED</span><strong>JUST FOR YOU</strong><span>✦</span></span>
+                <div class="hero-note-card">
+                  <span class="hero-note-icon">✦</span>
+                  <span><small>THE EVERYDAY EDIT</small><strong>Little things, lovely living</strong></span>
+                  <span class="hero-note-arrow">↗</span>
+                </div>
+                <span class="hero-sparkle sparkle-one">✳</span>
+                <span class="hero-sparkle sparkle-two">✳</span>
+              </div>
+              <div class="hero-caption"><span>01 — THE COLLECTION</span><span>Thoughtfully selected</span></div>
+            </div>
+          </section>
         }
-      </section>
 
-      <section id="story" class="store-promise"><div class="promise-mark">f.</div><div><span class="store-eyebrow">A BETTER WAY TO SHOP</span><h2>Made simple.<br /><em>Made for you.</em></h2></div><div class="promise-detail"><p>Every order is handled by {{ store.storeName }}. Your products and pricing are kept in sync with our business systems.</p><span>SECURE CHECKOUT <b>·</b> {{ store.currencyCode }} PRICING</span></div></section>
+        <section id="products" class="catalog-section">
+          <div class="catalog-heading">
+            <div>
+              <span class="store-eyebrow">{{ page === 'collection' ? 'CURATED FOR YOU' : 'A FEW FAVORITES' }}</span>
+              <h2>{{ page === 'collection' ? 'Shop the collection' : 'A good place to start' }}</h2>
+              <p>{{ page === 'collection' ? 'Find a new favorite from ' + store.storeName + '.' : 'A handful of thoughtful finds from ' + store.storeName + '.' }}</p>
+            </div>
+            <span class="catalog-count">{{ (page === 'home' ? featuredProducts : filteredProducts).length }} ITEMS</span>
+          </div>
+          @if (page === 'collection') {
+            <nav class="catalog-filters" aria-label="Filter products by category">
+              <button type="button" [class.is-active]="selectedCategoryId === null" [attr.aria-pressed]="selectedCategoryId === null" (click)="selectedCategoryId = null">All</button>
+              @for (category of productCategories; track category.id) {
+                <button type="button" [class.is-active]="selectedCategoryId === category.id" [attr.aria-pressed]="selectedCategoryId === category.id" (click)="selectedCategoryId = category.id">{{ category.name }}</button>
+              }
+            </nav>
+          }
+          @if ((page === 'home' ? featuredProducts : filteredProducts).length) {
+            <div class="product-grid">
+              @for (product of (page === 'home' ? featuredProducts : filteredProducts); track product.id; let index = $index) {
+                <article class="store-product-card">
+                  <a class="product-art" [class]="'product-art art-tone-' + (index % 5)" [routerLink]="productRoute(product.id)" [attr.aria-label]="'View details for ' + product.name">
+                    @if (product.imageUrl) {
+                      <img class="product-art-image" [src]="product.imageUrl" [alt]="product.name" />
+                    }
+                    <span class="product-art-label">{{ product.sku }}</span>
+                    @if (!product.imageUrl) {
+                      <span class="product-glyph">{{ product.name.charAt(0).toUpperCase() }}</span>
+                    }
+                    <span class="product-art-number">0{{ index + 1 }}</span>
+                  </a>
+                  <div class="product-info"><div><span class="product-unit">{{ product.categoryName }} · {{ product.unitCode }} · {{ product.sku }}</span><h3>{{ product.name }}</h3>@if (product.description) { <p class="product-description">{{ product.description }}</p> }</div><strong>{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                  <button class="add-to-bag" type="button" (click)="addToCart(product)">Add to bag <span>＋</span></button>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="store-empty"><span>◇</span><h3>{{ search || selectedCategoryId !== null ? 'No matching products' : 'The collection is getting ready' }}</h3><p>{{ search || selectedCategoryId !== null ? 'Try another search or category.' : 'Please check back soon for new products.' }}</p>@if (search || selectedCategoryId !== null) { <button type="button" class="catalog-filter-clear" (click)="clearCatalogFilters()">Clear filters</button> }</div>
+          }
+          @if (page === 'home') {
+            <a class="store-more-link" [routerLink]="collectionRoute">View the full collection <span>→</span></a>
+          }
+        </section>
+
+        @if (page === 'home') {
+          <section class="store-promise">
+            <div class="promise-mark">f.</div>
+            <div><span class="store-eyebrow">A BETTER WAY TO SHOP</span><h2>Made simple.<br /><em>Made for you.</em></h2></div>
+            <div class="promise-detail"><p>Every order is handled by {{ store.storeName }}. Your products and pricing are kept in sync with our business systems.</p><a [routerLink]="aboutRoute">Get to know our story <span>→</span></a></div>
+          </section>
+        }
       }
     </main>
-    <footer class="store-footer"><a class="store-brand" [routerLink]="storeRoute"><span class="store-brand-icon" aria-hidden="true">{{ storeBrandInitial }}</span><span>{{ store.storeName }}</span></a><span>Storefront powered by Finora Commerce</span><span>Questions? Contact the store directly.</span></footer>
+    <footer class="store-footer">
+      <a class="store-brand" [routerLink]="storeRoute"><span class="store-brand-icon" aria-hidden="true">{{ storeBrandInitial }}</span><span>{{ store.storeName }}</span></a>
+      <nav class="store-footer-links" aria-label="Footer navigation">
+        <a [routerLink]="collectionRoute">Shop</a>
+        <a [routerLink]="aboutRoute">Our story</a>
+        <a [routerLink]="cartRoute">Shopping bag ({{ cartCount }})</a>
+      </nav>
+      <span>Storefront powered by Finora Commerce</span>
+    </footer>
 
     @if (checkoutOpen) {
       <div class="checkout-backdrop" (click)="checkoutOpen = false" (keydown.escape)="checkoutOpen = false">
@@ -294,86 +575,5 @@
       </div>
     }
 
-    @if (accountOpen) {
-      <div class="checkout-backdrop" (click)="accountOpen = false" (keydown.escape)="accountOpen = false">
-        <section class="checkout-panel account-panel" role="dialog" aria-modal="true" aria-labelledby="account-title" (click)="$event.stopPropagation()">
-          <div class="checkout-heading">
-            <div>
-              <span class="store-eyebrow account-eyebrow">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" /><path d="M5.2 20c.5-3.5 3.2-5.7 6.8-5.7s6.3 2.2 6.8 5.7" /></svg>
-                YOUR STORE ACCOUNT
-              </span>
-              <h2 id="account-title">
-                {{ accountMode === 'orders' ? 'Your account' : accountMode === 'register' ? 'Create account' : accountMode === 'forgot' ? 'Reset password' : accountMode === 'reset' ? 'Choose a new password' : 'Welcome back' }}
-              </h2>
-              <p>Sign in for order history, or continue checking out as a guest.</p>
-            </div>
-            <button class="checkout-close" type="button" aria-label="Close account" (click)="accountOpen = false">×</button>
-          </div>
-
-          @if (accountMessage) {
-            <p class="account-message" role="status">{{ accountMessage }}</p>
-          }
-
-          @if (accountMode === 'orders' && customerSession) {
-            <div class="account-profile">
-              <span class="account-avatar">{{ customerSession.displayName.charAt(0).toUpperCase() }}</span>
-              <span><strong>{{ customerSession.displayName }}</strong><small>{{ customerSession.email }}</small></span>
-            </div>
-            <div class="account-orders">
-              <div class="account-orders-heading"><strong>Recent orders</strong><span>Last 50</span></div>
-              @if (customerOrders.length) {
-                @for (customerOrder of customerOrders; track customerOrder.orderNumber) {
-                  <article class="account-order">
-                    <div class="account-order-heading"><strong>{{ customerOrder.orderNumber }}</strong><span>{{ customerOrder.createdAt | date:'mediumDate' }}</span></div>
-                    <div class="account-order-heading"><span>{{ customerOrder.status }} · {{ customerOrder.paymentStatus }}</span><strong>{{ customerOrder.grandTotal | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                    @for (line of customerOrder.lines; track line.productId) {
-                      <p>{{ line.name }} <small>× {{ line.quantity }}</small></p>
-                    }
-                  </article>
-                }
-              } @else {
-                <p class="account-empty">Your store orders will appear here.</p>
-              }
-            </div>
-            <button class="account-switch account-signout" type="button" (click)="logoutCustomer()">Sign out</button>
-          } @else {
-            @if (accountSubmitting) {
-              <p class="account-message" role="status">{{ accountMode === 'login' ? 'Signing you in…' : accountMode === 'register' ? 'Creating your account…' : accountMode === 'reset' ? 'Updating your password…' : 'Sending your request…' }}</p>
-            }
-            <form class="checkout-form" (ngSubmit)="submitAccount()">
-              <div class="checkout-fields">
-                @if (accountMode === 'register') {
-                  <label class="checkout-field full">Full name<app-input name="displayName" required maxlength="200" autocomplete="name" [(ngModel)]="accountForm.displayName" placeholder="Your name" /></label>
-                }
-                @if (accountMode !== 'reset') {
-                  <label class="checkout-field full">Email address<app-input name="accountEmail" required type="email" maxlength="320" autocomplete="email" [(ngModel)]="accountForm.email" placeholder="you@example.com" /></label>
-                } @else {
-                  <label class="checkout-field full">Email address<app-input name="resetEmail" type="email" [ngModel]="accountForm.email" [ngModelOptions]="{standalone: true}" readonly /></label>
-                }
-                @if (accountMode === 'login' || accountMode === 'register') {
-                  <label class="checkout-field full">Password<app-input name="accountPassword" required type="password" maxlength="256" [minlength]="accountMode === 'register' ? 12 : 1" [autocomplete]="accountMode === 'register' ? 'new-password' : 'current-password'" [(ngModel)]="accountForm.password" placeholder="Your password" /></label>
-                }
-                @if (accountMode === 'reset') {
-                  <label class="checkout-field full">New password<app-input name="newPassword" required type="password" minlength="12" maxlength="256" autocomplete="new-password" [(ngModel)]="accountForm.newPassword" placeholder="At least 12 characters" /></label>
-                }
-              </div>
-              @if (accountMode === 'login') {
-                <button class="account-switch account-forgot" type="button" (click)="setAccountMode('forgot')">Forgot password?</button>
-              }
-              <button type="submit" class="store-button place-order" [disabled]="accountSubmitting">
-                {{ accountMode === 'login' ? 'Sign in' : accountMode === 'register' ? 'Create account' : accountMode === 'forgot' ? 'Send reset link' : 'Update password' }} <span>→</span>
-              </button>
-            </form>
-            @if (accountMode === 'login') {
-              <p class="account-switch-prompt">New here? <button class="account-switch" type="button" (click)="setAccountMode('register')">Create an account</button></p>
-            } @else if (accountMode === 'register' || accountMode === 'forgot' || accountMode === 'reset') {
-              <p class="account-switch-prompt">Already have an account? <button class="account-switch" type="button" (click)="setAccountMode('login')">Sign in</button></p>
-            }
-          }
-          <p class="account-guest-note">Account is optional. You can always place an order as a guest.</p>
-        </section>
-      </div>
-    }
   }
 </div>
