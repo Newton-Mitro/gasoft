@@ -1,5 +1,7 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { errorMessage } from '../../../../shared/utils/page-utils';
 import {
   BudgetAccount,
@@ -28,6 +30,7 @@ interface EditableBudgetAccount extends BudgetAccount {
 })
 export class BudgetPageComponent implements OnInit {
   readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
   fiscalYears: BudgetSetup['fiscalYears'] = [];
   budgets: BudgetChoice[] = [];
   periods: BudgetPeriod[] = [];
@@ -44,12 +47,21 @@ export class BudgetPageComponent implements OnInit {
   success = '';
 
   constructor(
+    private readonly route: ActivatedRoute,
     private readonly budgetsService: BudgetService,
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void {
-    this.loadSetup();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const budgetId = positiveId(params.get('budgetId'));
+      if (budgetId === null) {
+        this.view = 'plan';
+        this.loadSetup();
+      } else {
+        this.loadBudgetFromRoute(budgetId);
+      }
+    });
   }
 
   onFiscalYearChange(): void {
@@ -186,7 +198,11 @@ export class BudgetPageComponent implements OnInit {
     return account.periods.find(value => value.periodId === this.selectedPeriodId);
   }
 
-  private loadSetup(fiscalYearId?: number, preferredBudgetId?: number): void {
+  private loadSetup(
+    fiscalYearId?: number,
+    preferredBudgetId?: number,
+    reportOverride?: BudgetVsActualReport,
+  ): void {
     this.loading = true;
     this.saving = false;
     this.error = '';
@@ -201,8 +217,16 @@ export class BudgetPageComponent implements OnInit {
           ? preferredBudgetId
           : this.budgets[0]?.id ?? null;
         this.selectedPeriodId = this.periods[0]?.id ?? null;
+        if (preferredBudgetId !== undefined && this.selectedBudgetId !== preferredBudgetId) {
+          this.error = 'The selected budget is not available in its fiscal year.';
+          this.loading = false;
+          this.notifications.error(this.error);
+          this.changeDetector.markForCheck();
+          return;
+        }
         if (this.selectedBudgetId !== null) {
-          this.loadReport(this.selectedBudgetId);
+          if (reportOverride?.budget.id === this.selectedBudgetId) this.applyReport(reportOverride);
+          else this.loadReport(this.selectedBudgetId);
           return;
         }
         this.report = null;
@@ -222,22 +246,7 @@ export class BudgetPageComponent implements OnInit {
     this.loading = true;
     this.budgetsService.getBudgetVsActual(budgetId).subscribe({
       next: report => {
-        this.report = report;
-        this.periods = report.periods;
-        const savedAmounts = new Map(report.accounts.map(account => [account.accountId, account.periods]));
-        this.accounts = this.accounts.map(account => ({
-          ...account,
-          amounts: Object.fromEntries(report.periods.map(period => [
-            period.id,
-            savedAmounts.get(account.accountId)?.find(value => value.periodId === period.id)?.budget ?? 0,
-          ])),
-        }));
-        if (!this.periods.some(period => period.id === this.selectedPeriodId)) {
-          this.selectedPeriodId = this.periods[0]?.id ?? null;
-        }
-        this.loading = false;
-        this.saving = false;
-        this.changeDetector.markForCheck();
+        this.applyReport(report);
       },
       error: error => {
         this.error = '';
@@ -249,10 +258,50 @@ export class BudgetPageComponent implements OnInit {
     });
   }
 
+  private loadBudgetFromRoute(budgetId: number): void {
+    this.loading = true;
+    this.view = 'actual';
+    this.budgetsService.getBudgetVsActual(budgetId).subscribe({
+      next: report => this.loadSetup(report.budget.fiscalYearId, budgetId, report),
+      error: error => {
+        this.error = '';
+        this.notifications.error(errorMessage(error, 'Could not load the budget-vs-actual report.'));
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  private applyReport(report: BudgetVsActualReport): void {
+    this.report = report;
+    this.periods = report.periods;
+    const savedAmounts = new Map(report.accounts.map(account => [account.accountId, account.periods]));
+    this.accounts = this.accounts.map(account => ({
+      ...account,
+      amounts: Object.fromEntries(report.periods.map(period => [
+        period.id,
+        savedAmounts.get(account.accountId)?.find(value => value.periodId === period.id)?.budget ?? 0,
+      ])),
+    }));
+    if (!this.periods.some(period => period.id === this.selectedPeriodId)) {
+      this.selectedPeriodId = this.periods[0]?.id ?? null;
+    }
+    this.loading = false;
+    this.saving = false;
+    this.changeDetector.markForCheck();
+  }
+
   private validAmounts(): boolean {
     return this.accounts.every(account => this.periods.every(period => {
       const amount = Number(account.amounts[period.id] ?? 0);
       return Number.isFinite(amount) && amount >= 0;
     }));
   }
+
+}
+
+function positiveId(value: string | null): number | null {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
 }

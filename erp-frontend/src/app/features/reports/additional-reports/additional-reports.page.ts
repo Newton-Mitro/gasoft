@@ -98,6 +98,9 @@ export class AdditionalReportsPageComponent implements OnInit, OnDestroy {
   loading = false;
   error = '';
   private reportSubscription?: Subscription;
+  private referencesLoaded = false;
+  private routeFiscalYearId: number | null = null;
+  private routeCustomerId: number | null = null;
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -117,13 +120,22 @@ export class AdditionalReportsPageComponent implements OnInit, OnDestroy {
     this.kind = kind;
     this.title = REPORT_DETAILS[this.kind].title;
     this.description = REPORT_DETAILS[this.kind].description;
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.fromDate = validDate(params.get('fromDate')) ?? `${new Date().getUTCFullYear()}-01-01`;
+      this.toDate = validDate(params.get('toDate')) ?? new Date().toISOString().slice(0, 10);
+      this.asOfDate = validDate(params.get('asOfDate')) ?? new Date().toISOString().slice(0, 10);
+      this.routeFiscalYearId = positiveId(params.get('fiscalYearId'));
+      this.routeCustomerId = positiveId(params.get('customerId'));
+      if (this.referencesLoaded) this.applyReferenceSelection();
+      if (!this.requiresReferenceData()) this.loadReport();
+    });
 
     if (this.kind === 'retained-earnings') {
       this.fiscalYearService.getAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: fiscalYears => {
           this.fiscalYears = fiscalYears;
-          this.selectedFiscalYearId = fiscalYears[0]?.id ?? null;
-          if (this.selectedFiscalYearId !== null) this.loadReport();
+          this.referencesLoaded = true;
+          this.applyReferenceSelection();
           this.changeDetector.markForCheck();
         },
         error: error => this.showLoadError(error, 'Could not load fiscal years.'),
@@ -132,8 +144,8 @@ export class AdditionalReportsPageComponent implements OnInit, OnDestroy {
       this.partyService.getAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: parties => {
           this.customers = parties.filter(party => party.isCustomer);
-          this.selectedCustomerId = this.customers[0]?.id ?? null;
-          if (this.selectedCustomerId !== null) this.loadReport();
+          this.referencesLoaded = true;
+          this.applyReferenceSelection();
           this.changeDetector.markForCheck();
         },
         error: error => this.showLoadError(error, 'Could not load customers.'),
@@ -284,8 +296,52 @@ export class AdditionalReportsPageComponent implements OnInit, OnDestroy {
     this.customerStatement = null;
     this.fixedAssetDepreciation = null;
   }
+
+  private requiresReferenceData(): boolean {
+    return this.kind === 'retained-earnings' || this.kind === 'customer-statement';
+  }
+
+  private applyReferenceSelection(): void {
+    if (this.kind === 'retained-earnings') {
+      if (this.routeFiscalYearId !== null &&
+        !this.fiscalYears.some(year => year.id === this.routeFiscalYearId)) {
+        this.error = 'The selected fiscal year is no longer available.';
+        this.cancelReport();
+        return;
+      }
+      this.selectedFiscalYearId = this.routeFiscalYearId ?? this.fiscalYears[0]?.id ?? null;
+    } else if (this.kind === 'customer-statement') {
+      if (this.routeCustomerId !== null &&
+        !this.customers.some(customer => customer.id === this.routeCustomerId)) {
+        this.error = 'The selected customer is no longer available.';
+        this.cancelReport();
+        return;
+      }
+      this.selectedCustomerId = this.routeCustomerId ?? this.customers[0]?.id ?? null;
+    }
+
+    if (this.referencesLoaded && this.selectedReferenceId() !== null) this.loadReport();
+  }
+
+  private selectedReferenceId(): number | null {
+    return this.kind === 'retained-earnings'
+      ? this.selectedFiscalYearId
+      : this.kind === 'customer-statement'
+        ? this.selectedCustomerId
+        : null;
+  }
 }
 
 function isAdditionalReportKind(value: string): value is AdditionalReportKind {
   return Object.hasOwn(REPORT_DETAILS, value);
+}
+
+function validDate(value: string | null): string | null {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+
+function positiveId(value: string | null): number | null {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
 }

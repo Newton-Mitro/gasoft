@@ -142,6 +142,11 @@ type InputType =
       padding: 0 10px;
     }
 
+    :host-context(.additional-report-filters) .app-input-control:not([type='checkbox']):not([type='radio']) {
+      width: 100%;
+      min-width: 0;
+    }
+
     :host-context(.account-form) .app-input-control:not([type='checkbox']):not([type='radio']) {
       width: 100%;
       min-width: 0;

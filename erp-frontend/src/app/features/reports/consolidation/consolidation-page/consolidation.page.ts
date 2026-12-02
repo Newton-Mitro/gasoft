@@ -1,5 +1,7 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../../../../core/api.service';
 import { errorMessage } from '../../../../shared/utils/page-utils';
@@ -25,6 +27,7 @@ import { InputComponent } from '../../../../shared/components/input/input.compon
 })
 export class ConsolidationPageComponent implements OnInit {
   readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
   groups: ConsolidationGroup[] = [];
   companies: ConsolidationCompany[] = [];
   runs: ConsolidationRunSummary[] = [];
@@ -44,14 +47,23 @@ export class ConsolidationPageComponent implements OnInit {
   periodStart = `${this.periodEnd.slice(0, 7)}-01`;
   translationRateInputs: Record<number, { closingRate: number | null; averageRate: number | null }> = {};
   eliminationLines: ConsolidationElimination[] = [];
+  private routeGroupId: number | null = null;
+  private routeRunId: number | null = null;
+  private setupLoaded = false;
 
   constructor(
+    private readonly route: ActivatedRoute,
     private readonly service: ConsolidationService,
     private readonly api: ApiService,
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.routeGroupId = positiveId(params.get('groupId'));
+      this.routeRunId = positiveId(params.get('runId'));
+      this.applyRouteSelection();
+    });
     this.loading = true;
     forkJoin({
       groups: this.service.getGroups(),
@@ -63,8 +75,9 @@ export class ConsolidationPageComponent implements OnInit {
         this.companies = result.companies;
         this.currencies = result.currencies;
         this.reportingCurrencyCode = this.companies[0]?.functionalCurrencyCode ?? '';
+        this.setupLoaded = true;
         this.loading = false;
-        if (this.groups.length) this.selectGroup(this.groups[0].id);
+        if (this.groups.length) this.applyRouteSelection();
         else this.beginCreate();
         this.changeDetector.markForCheck();
       },
@@ -186,6 +199,11 @@ export class ConsolidationPageComponent implements OnInit {
     this.service.getRuns(id).subscribe({
       next: runs => {
         this.runs = runs;
+        if (this.routeGroupId === id &&
+          this.routeRunId !== null &&
+          runs.some(run => run.id === this.routeRunId)) {
+          this.selectRun(this.routeRunId);
+        }
         this.changeDetector.markForCheck();
       },
       error: error => {
@@ -325,4 +343,32 @@ export class ConsolidationPageComponent implements OnInit {
       },
     });
   }
+
+  private applyRouteSelection(): void {
+    if (!this.setupLoaded) return;
+    const targetGroup = this.routeGroupId === null
+      ? this.groups[0]
+      : this.groups.find(group => group.id === this.routeGroupId);
+    if (this.routeGroupId !== null && !targetGroup) {
+      this.error = 'The selected consolidation group is no longer available.';
+      this.changeDetector.markForCheck();
+      return;
+    }
+    if (!targetGroup) return;
+    if (this.selectedGroupId !== targetGroup.id) {
+      this.selectGroup(targetGroup.id);
+      return;
+    }
+    if (this.routeRunId !== null &&
+      this.runs.some(run => run.id === this.routeRunId) &&
+      this.selectedRunId !== this.routeRunId) {
+      this.selectRun(this.routeRunId);
+    }
+  }
+}
+
+function positiveId(value: string | null): number | null {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
 }
