@@ -5,7 +5,7 @@ export default defineConfig({
   fullyParallel: true,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4200',
+    baseURL: 'http://127.0.0.1:14200',
     trace: 'on-first-retry',
   },
   projects: [
@@ -15,8 +15,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm start -- --host 127.0.0.1',
-    url: 'http://127.0.0.1:4200',
+    command: 'npm start -- --host 127.0.0.1 --port 14200',
+    url: 'http://127.0.0.1:14200',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

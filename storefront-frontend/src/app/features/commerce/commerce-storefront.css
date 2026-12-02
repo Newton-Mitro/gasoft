@@ -1,6 +1,6 @@
 :host .store-header {
   position: sticky;
-  z-index: 4;
+  z-index: 20;
   top: 0;
   display: flex;
   height: 84px;
@@ -115,6 +115,7 @@
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
 }
 
 :host .customer-account-button,

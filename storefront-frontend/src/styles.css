@@ -949,31 +949,34 @@ img.account-auth-mark { display: block; width: 70px; height: 48px; padding: 0; b
     font: inherit;
   }
   .storefront-appearance summary {
-    display: flex;
-    min-height: 40px;
-    align-items: center;
-    gap: 8px;
-    padding: 0 12px;
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    padding: 0;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: 12px;
     background: var(--surface);
     box-shadow: var(--surface-shadow);
     color: var(--text-strong);
     cursor: pointer;
-    font-size: 10px;
-    font-weight: 700;
     list-style: none;
   }
   .storefront-appearance summary::-webkit-details-marker { display: none; }
   .storefront-appearance summary svg {
-    width: 16px;
-    height: 16px;
-    flex: 0 0 auto;
+    display: block;
+    width: 19px;
+    height: 19px;
     fill: none;
     stroke: var(--accent-text);
     stroke-linecap: round;
     stroke-linejoin: round;
     stroke-width: 1.7;
+  }
+  .storefront-appearance summary:hover {
+    border-color: var(--focus-color);
+    background: var(--surface-muted);
+    color: var(--accent-text);
   }
   .storefront-appearance summary:focus-visible,
   .storefront-appearance select:focus-visible {
@@ -1240,7 +1243,6 @@ img.account-auth-mark { display: block; width: 70px; height: 48px; padding: 0; b
   }
   @media (max-width: 600px) {
     .storefront-appearance summary { width: 36px; justify-content: center; padding: 0; }
-    .storefront-appearance summary span { display: none; }
     .store-page-heading { padding: 34px 0 20px; }
     .store-page-heading h1 { font-size: 39px; }
     .store-mobile-nav { min-height: 36px; gap: 24px; }

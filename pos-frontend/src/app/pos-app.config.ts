@@ -29,7 +29,7 @@ export const posAppConfig: ApplicationConfig = {
       }>('/api/v1/public/app-config').pipe(
         tap(config => {
           posBranding.businessName = config.appName?.trim() || 'Finora';
-          posBranding.mainAppUrl = safeOrigin(config.mainAppUrl, 'http://localhost:4200');
+          posBranding.mainAppUrl = safeOrigin(config.mainAppUrl, 'http://localhost:14200');
           document.title = `${posBranding.businessName} Counter`;
         }),
         catchError(() => of(null)),

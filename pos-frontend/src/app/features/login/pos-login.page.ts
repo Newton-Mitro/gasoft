@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { PosAuthService, PosWorkspace } from '../../core/pos-auth.service';
+import { PosThemeService } from '../../core/pos-theme.service';
 import { posBranding } from '../../core/pos-branding';
 
 @Component({
@@ -31,6 +32,34 @@ import { posBranding } from '../../core/pos-branding';
       </section>
 
       <section class="signin-side">
+        <details class="theme-menu signin-theme-menu">
+          <summary class="icon-button theme-menu-button" aria-label="Appearance settings" title="Appearance settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">
+              <path d="M12 3.5a8.5 8.5 0 0 0 0 17V3.5Z" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="12" r="8.5" />
+              <path d="M12 3.5v17" />
+            </svg>
+          </summary>
+          <div class="theme-popover">
+            <p>Appearance</p>
+            <label>
+              <span>Color mode</span>
+              <select aria-label="Color mode" [ngModel]="theme.mode()" (ngModelChange)="setThemeMode($event)">
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+                <option value="system">System</option>
+              </select>
+            </label>
+            <label>
+              <span>Theme color</span>
+              <select aria-label="Theme color" [ngModel]="theme.color()" (ngModelChange)="setThemeColor($event)">
+                @for (color of theme.colors; track color.id) {
+                  <option [value]="color.id">{{ color.label }}</option>
+                }
+              </select>
+            </label>
+          </div>
+        </details>
         <a class="wordmark mobile-mark" href="/" aria-label="Finora Counter home">
           <img class="brand-mark" src="finora-logo.svg" alt="" />
           <span>{{ businessName }}</span><span class="wordmark-product">Counter</span>
@@ -80,6 +109,7 @@ import { posBranding } from '../../core/pos-branding';
 export class PosLoginPage {
   private readonly auth = inject(PosAuthService);
   private readonly route = inject(ActivatedRoute);
+  readonly theme = inject(PosThemeService);
   readonly businessName = posBranding.businessName;
   readonly mainAppUrl = posBranding.mainAppUrl;
   email = '';
@@ -143,6 +173,17 @@ export class PosLoginPage {
     this.selectedTenantId = null;
     this.error = '';
     this.password = '';
+  }
+
+  setThemeMode(value: string): void {
+    if (value === 'light' || value === 'dark' || value === 'system') {
+      this.theme.setMode(value);
+    }
+  }
+
+  setThemeColor(value: string): void {
+    const color = this.theme.colors.find(option => option.id === value);
+    if (color) this.theme.setColor(color.id);
   }
 }
 

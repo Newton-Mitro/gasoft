@@ -39,7 +39,8 @@
 .art-disc { position: absolute; left: 10%; top: 20px; width: 144px; height: 144px; border: 1px solid color-mix(in srgb, var(--accent-soft) 28%, transparent); border-radius: 50%; box-shadow: 0 0 0 22px color-mix(in srgb, var(--accent-soft) 5%, transparent), 0 0 0 46px color-mix(in srgb, var(--accent-soft) 4%, transparent); }
 .art-spark { position: absolute; left: 23%; bottom: 11px; color: var(--accent-soft); font-size: 39px; }
 .story-bottom { color: color-mix(in srgb, #f7f5e9 52%, var(--accent) 48%); font-size: 8px; font-weight: 700; letter-spacing: .15em; }
-.signin-side { display: flex; min-height: 100vh; flex-direction: column; justify-content: center; padding: 30px clamp(32px, 7vw, 104px); }
+.signin-side { position: relative; display: flex; min-height: 100vh; flex-direction: column; justify-content: center; padding: 30px clamp(32px, 7vw, 104px); }
+.signin-theme-menu { position: absolute; top: 24px; right: 28px; z-index: 12; }
 .signin-card { width: min(100%, 405px); margin: auto; }
 .mobile-mark { display: none; }
 .step-tag { margin-bottom: 32px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .1em; }

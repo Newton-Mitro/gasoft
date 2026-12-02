@@ -1,4 +1,4 @@
 export const posBranding = {
   businessName: 'Finora',
-  mainAppUrl: 'http://localhost:4200',
+  mainAppUrl: 'http://localhost:14200',
 };

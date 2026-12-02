@@ -70,7 +70,7 @@ services:
       Payments__SSLCOMMERZ__Sandbox: ${SSLCOMMERZ_SANDBOX:-true}
       Payments__SSLCOMMERZ__CallbackBaseUrl: ${SSLCOMMERZ_CALLBACK_BASE_URL:-}
     ports:
-      - "127.0.0.1:${API_PORT:-5035}:8080"
+      - "${API_PORT:-5035}:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -84,7 +84,7 @@ services:
     build:
       context: ./erp-frontend
     ports:
-      - "127.0.0.1:${WEB_PORT:-4200}:80"
+      - "${WEB_PORT:-4200}:80"
     depends_on:
       - api
 
@@ -94,7 +94,7 @@ services:
       args:
         STOREFRONT_STORE_SLUG: ${STOREFRONT_STORE_SLUG:-apple}
     ports:
-      - "127.0.0.1:${STOREFRONT_WEB_PORT:-4301}:80"
+      - "${STOREFRONT_WEB_PORT:-4301}:80"
     depends_on:
       - api
 
@@ -102,7 +102,7 @@ services:
     build:
       context: ./pos-frontend
     ports:
-      - "127.0.0.1:${POS_WEB_PORT:-4300}:80"
+      - "${POS_WEB_PORT:-4300}:80"
     depends_on:
       - api
 

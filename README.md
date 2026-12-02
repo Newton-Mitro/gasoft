@@ -63,13 +63,13 @@ Start the app from the repository root:
 docker compose up --build -d
 ```
 
-Compose starts PostgreSQL, applies the EF Core migrations to its persistent database volume, and then starts the API, main app, standalone storefront app, and POS app. Open Gasoft at [http://localhost:4200](http://localhost:4200), the configured store at [http://localhost:4301](http://localhost:4301), and POS at [http://pos.localhost:4300](http://pos.localhost:4300). Commerce admin is part of Gasoft at `/commerce`. Set `STOREFRONT_STORE_SLUG` in `.env` to choose which published store the standalone storefront opens at its base URL; each store also remains available at `/shop/<store-slug>`. Orders are fulfilled into Gasoft invoices and inventory. POS has its own sign-in session, cashier-focused design, and uses the existing API. The API health check is at [http://localhost:5035/health](http://localhost:5035/health).
+Compose starts PostgreSQL, applies the EF Core migrations to its persistent database volume, and then starts the API, main app, standalone storefront app, and POS app. Open Gasoft at [http://localhost:4200](http://localhost:4200), the configured store at [http://localhost:4301](http://localhost:4301), and POS at [http://localhost:4300](http://localhost:4300). From another device on the same network, use `http://<LAN-IP>:4200`, `http://<LAN-IP>:4301`, or `http://<LAN-IP>:4300`. Set `APP_URL`, `STOREFRONT_URL`, and `POS_URL` in `.env` to the corresponding LAN URLs when generated links should open on other devices. Commerce admin is part of Gasoft at `/commerce`. Set `STOREFRONT_STORE_SLUG` in `.env` to choose which published store the standalone storefront opens at its base URL; each store also remains available at `/shop/<store-slug>`. Orders are fulfilled into Gasoft invoices and inventory. POS has its own sign-in session, cashier-focused design, and uses the existing API. The API health check is at `http://localhost:${API_PORT:-5035}/health` (5035 by default).
 
 Each store is available at `/shop/<store-slug>` in the standalone storefront app. The base URL opens the store selected by `STOREFRONT_STORE_SLUG` in `.env` (defaults to `apple`). Set `STOREFRONT_URL` to the public HTTPS origin for customer email links and payment returns; set `APP_URL` to the main app origin. Configure a publicly reachable HTTPS `SSLCOMMERZ_CALLBACK_BASE_URL` as above.
 
 Stop the containers with `docker compose down`. The PostgreSQL database and uploaded files are stored in persistent volumes. To permanently delete the database and uploads, use `docker compose down --volumes`; this is destructive.
 
-This Compose configuration is intended for local development, not production deployment. It exposes the main app, storefront, POS server, and API on localhost. Nginx serves each independently built Angular app and forwards API requests. For a hosted deployment, set `APP_URL`, `STOREFRONT_URL`, and `POS_URL` to their public app origins and route each app's domain to its server; terminate TLS at the public reverse proxy.
+This Compose configuration is intended for local development, not production deployment. Published app and API ports bind to all host interfaces, so devices that can reach the machine may connect. Restrict access with your firewall and do not forward these development ports to the public internet. Nginx serves each independently built Angular app and forwards API requests. For a hosted deployment, set `APP_URL`, `STOREFRONT_URL`, and `POS_URL` to their public app origins and route each app's domain to its server; terminate TLS at the public reverse proxy.
 
 Compose builds the ERP, storefront, and POS as separate static Nginx containers from `erp-frontend/`, `storefront-frontend/`, and `pos-frontend/`; each proxies `/api` requests to the API service. Use `docker compose up -d erp storefront pos` to start the frontends with their required API and database dependencies, or `docker compose logs -f erp storefront pos` to follow their logs. Their host ports are configurable with `WEB_PORT`, `STOREFRONT_WEB_PORT`, and `POS_WEB_PORT`.
 
@@ -120,11 +120,11 @@ dotnet user-secrets set "Ai:Ollama:Model" "qwen2.5:3b" --project src/Gasoft.Api
 
 Restart the API after changing these settings. Conversations and bounded report summaries are sent to the configured Ollama server; keep the URL local if data should remain on this machine.
 
-Development defaults use `http://localhost:4200` for the main app and `http://localhost:4301` for the storefront. If you use different local URLs, override them:
+Native development uses ports 15035 (API), 14200 (ERP), 14301 (storefront), and 14300 (POS) to avoid colliding with Docker's published ports. If you use different local URLs, override the email-link settings:
 
 ```sh
-dotnet user-secrets set "Email:FrontendBaseUrl" "http://localhost:4200" --project src/Gasoft.Api
-dotnet user-secrets set "Email:CommerceFrontendBaseUrl" "http://localhost:4301" --project src/Gasoft.Api
+dotnet user-secrets set "Email:FrontendBaseUrl" "http://localhost:14200" --project src/Gasoft.Api
+dotnet user-secrets set "Email:CommerceFrontendBaseUrl" "http://localhost:14301" --project src/Gasoft.Api
 ```
 
 In Development, the default mailer logs messages to `src/Gasoft.Api/App_Data/logs/mail.log`; SMTP is not required for testing customer account flows. To send real email instead, set the mailer to SMTP and provide valid SMTP settings:
@@ -179,10 +179,10 @@ In the first terminal, from the repository root:
 dotnet run --project src/Gasoft.Api --launch-profile http
 ```
 
-The API listens at `http://localhost:5035`. Check that it is running:
+The API listens at `http://localhost:15035`. Check that it is running:
 
 ```sh
-curl http://localhost:5035/health
+curl http://localhost:15035/health
 ```
 
 ### 5. Start the ERP frontend
@@ -195,7 +195,9 @@ npm ci
 npm start
 ```
 
-In another terminal, start the storefront app on port 4301. The base URL opens the store configured by `STOREFRONT_STORE_SLUG` in the repository-root `.env` file (default `apple`):
+The ERP dev server listens on all network interfaces. Open `http://<LAN-IP>:14200` from another device on your network; ensure the machine firewall allows port 14200. API requests are proxied to the local API at `localhost:15035`.
+
+In another terminal, start the storefront app on port 14301. The base URL opens the store configured by `STOREFRONT_STORE_SLUG` in the repository-root `.env` file (default `apple`):
 
 ```sh
 cd storefront-frontend
@@ -203,7 +205,7 @@ npm ci
 npm start
 ```
 
-In a fourth terminal, start the independent POS project on its own port:
+In a fourth terminal, start the independent POS project on port 14300:
 
 ```sh
 cd pos-frontend
@@ -211,7 +213,7 @@ npm ci
 npm start
 ```
 
-Commerce administration is available at [http://localhost:4200/commerce](http://localhost:4200/commerce) after signing in to the main app. In Store settings, choose a unique URL slug and publish the store. Set `STOREFRONT_STORE_SLUG` in the repository-root `.env` to select the shop shown at `http://localhost:4301`; customers can also browse any store at `http://localhost:4301/shop/<store-slug>` and check out as guests or optionally register/sign in with email and password. Customer accounts require email verification, include password reset and show recent orders placed while signed in; they are store-scoped and separate from workspace staff accounts. COD orders await payment confirmation during fulfillment; SSLCOMMERZ orders await verified payment. Fulfillment posts the sale to Gasoft and updates inventory. For online payments, the API needs gateway credentials and a publicly reachable HTTPS callback URL; local gateway testing requires a public tunnel or deployed API.
+Commerce administration is available at [http://localhost:14200/commerce](http://localhost:14200/commerce) after signing in to the main app. In Store settings, choose a unique URL slug and publish the store. Set `STOREFRONT_STORE_SLUG` in the repository-root `.env` to select the shop shown at `http://localhost:14301`; customers can also browse any store at `http://localhost:14301/shop/<store-slug>` and check out as guests or optionally register/sign in with email and password. Customer accounts require email verification, include password reset and show recent orders placed while signed in; they are store-scoped and separate from workspace staff accounts. COD orders await payment confirmation during fulfillment; SSLCOMMERZ orders await verified payment. Fulfillment posts the sale to Gasoft and updates inventory. For online payments, the API needs gateway credentials and a publicly reachable HTTPS callback URL; local gateway testing requires a public tunnel or deployed API.
 
 ## Tests and production build
 

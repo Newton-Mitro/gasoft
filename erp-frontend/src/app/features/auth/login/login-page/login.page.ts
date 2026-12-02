@@ -6,12 +6,94 @@ import { errorMessage } from '../../../../shared/utils/page-utils';
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { FieldValidationDirective } from '../../../../shared/directives/field-validation.directive';
 import { InputComponent } from '../../../../shared/components/input/input.component';
+import { ThemeService } from '../../../../shared/theme/theme.service';
 import { appBrandingConfig } from '../../../../app-branding.config';
 
 @Component({
   selector: 'app-login-page',
   imports: [FormsModule, RouterLink, FieldValidationDirective, InputComponent],
   styles: [`
+    .auth-form-wrap {
+      position: relative;
+    }
+
+    .appearance-menu {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 5;
+    }
+
+    .appearance-menu > summary {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--surface);
+      color: var(--text-strong);
+      box-shadow: var(--surface-shadow);
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .appearance-menu > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .appearance-menu > summary:focus-visible,
+    .appearance-popover select:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--focus-color) 35%, transparent);
+      outline-offset: 2px;
+    }
+
+    .appearance-menu svg {
+      width: 19px;
+      height: 19px;
+    }
+
+    .appearance-popover {
+      position: absolute;
+      top: calc(100% + 9px);
+      right: 0;
+      display: grid;
+      width: 230px;
+      gap: 12px;
+      padding: 15px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text-strong);
+      box-shadow: var(--surface-shadow), 0 12px 30px rgb(15 23 42 / 12%);
+    }
+
+    .appearance-popover > p {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .appearance-popover label {
+      display: grid;
+      gap: 6px;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .appearance-popover select {
+      width: 100%;
+      min-height: 36px;
+      padding: 0 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text-strong);
+      font: inherit;
+      font-size: 12px;
+    }
+
     .auth-card {
       width: min(100%, 440px);
     }
@@ -174,6 +256,34 @@ import { appBrandingConfig } from '../../../../app-branding.config';
         <span class="brand-foot">Secure workspace for your business</span>
       </section>
       <section class="auth-form-wrap">
+        <details class="appearance-menu">
+          <summary class="icon-button theme-menu-button" aria-label="Appearance settings" title="Appearance settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">
+              <path d="M12 3.5a8.5 8.5 0 0 0 0 17V3.5Z" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="12" r="8.5" />
+              <path d="M12 3.5v17" />
+            </svg>
+          </summary>
+          <div class="appearance-popover">
+            <p>Appearance</p>
+            <label>
+              <span>Color mode</span>
+              <select aria-label="Color mode" [ngModel]="theme.mode()" (ngModelChange)="setThemeMode($event)">
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+                <option value="system">System</option>
+              </select>
+            </label>
+            <label>
+              <span>Theme color</span>
+              <select aria-label="Theme color" [ngModel]="theme.color()" (ngModelChange)="setThemeColor($event)">
+                @for (color of theme.colors; track color.id) {
+                  <option [value]="color.id">{{ color.label }}</option>
+                }
+              </select>
+            </label>
+          </div>
+        </details>
         <form class="auth-card" (ngSubmit)="submit()">
           <p class="eyebrow">WELCOME BACK</p>
           <h2>{{ availableWorkspaces ? 'Choose a workspace' : 'Sign in to ' + appName }}</h2>
@@ -231,6 +341,7 @@ import { appBrandingConfig } from '../../../../app-branding.config';
 })
 export class LoginPage {
   readonly notifications = inject(NotificationService);
+  readonly theme = inject(ThemeService);
   readonly appName = appBrandingConfig.appName;
   email = '';
   password = '';
@@ -281,6 +392,17 @@ export class LoginPage {
     this.selectedTenantId = null;
     this.password = '';
     this.error = '';
+  }
+
+  setThemeMode(value: string): void {
+    if (value === 'light' || value === 'dark' || value === 'system') {
+      this.theme.setMode(value);
+    }
+  }
+
+  setThemeColor(value: string): void {
+    const color = this.theme.colors.find(option => option.id === value);
+    if (color) this.theme.setColor(color.id);
   }
 
   private openWorkspace(tenantId: number): void {

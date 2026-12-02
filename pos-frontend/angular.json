@@ -55,7 +55,7 @@
             }
           },
           "options": {
-            "port": 4201,
+            "port": 14300,
             "proxyConfig": "proxy.conf.json"
           },
           "defaultConfiguration": "development"
