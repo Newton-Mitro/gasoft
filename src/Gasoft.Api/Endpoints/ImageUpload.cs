@@ -87,6 +87,23 @@ internal static class ImageUpload
             : (new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read), contentType);
     }
 
+    public static (FileStream? Stream, string? ContentType) OpenCompanyLogoRead(
+        IWebHostEnvironment environment,
+        string? logoUrl)
+    {
+        const string prefix = "/api/v1/companies/";
+        if (string.IsNullOrWhiteSpace(logoUrl) || !logoUrl.StartsWith(prefix, StringComparison.Ordinal))
+            return (null, null);
+
+        var segments = logoUrl[prefix.Length..].Split('/');
+        if (segments.Length != 3 ||
+            !long.TryParse(segments[0], out _) ||
+            segments[1] != "logo")
+            return (null, null);
+
+        return OpenRead(environment, "companies", segments[0], segments[2]);
+    }
+
     public static string ProfileImageUrl(long userId, string fileName) =>
         $"/api/v1/account/profile/image/{userId}/{fileName}";
 

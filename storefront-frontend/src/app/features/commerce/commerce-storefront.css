@@ -3,20 +3,20 @@
   z-index: 4;
   top: 0;
   display: flex;
-  height: 76px;
+  height: 84px;
   align-items: center;
   justify-content: space-between;
   gap: clamp(14px, 2.2vw, 30px);
-  padding: 0 clamp(20px, 5vw, 76px);
+  padding: 0 clamp(24px, 6vw, 88px);
   backdrop-filter: blur(16px);
 }
 
 :host .store-brand {
   display: flex;
   min-width: 0;
-  flex: 0 1 245px;
+  flex: 0 1 260px;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
 }
 
 :host .store-brand-copy {
@@ -28,10 +28,10 @@
 
 :host .store-brand-copy strong {
   overflow: hidden;
-  max-width: 190px;
+  max-width: 205px;
   color: var(--text-strong);
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -39,22 +39,23 @@
 
 :host .store-brand-copy small {
   color: var(--text-muted);
-  font-size: 7px;
+  font-size: 8px;
   font-weight: 800;
-  letter-spacing: 1.45px;
+  letter-spacing: 1.6px;
 }
 
 :host .store-brand-icon {
   display: grid;
-  width: 39px;
-  height: 39px;
+  width: 44px;
+  height: 44px;
   flex: 0 0 auto;
   place-content: center;
   border: 1px solid color-mix(in srgb, var(--surface) 55%, transparent);
-  border-radius: 13px;
-  box-shadow: 0 5px 13px color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: 15px;
+  box-shadow: 0 7px 16px color-mix(in srgb, var(--accent) 25%, transparent);
+  color: #fff;
   font-family: Georgia, serif;
-  font-size: 25px;
+  font-size: 28px;
   line-height: 1;
 }
 
@@ -65,14 +66,26 @@
 :host .store-nav {
   display: flex;
   align-items: center;
-  gap: clamp(16px, 2.1vw, 30px);
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 
 :host .store-nav a {
+  padding: 10px 14px;
+  border-radius: 999px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   text-decoration: none;
+}
+
+:host .store-nav a:hover,
+:host .store-nav a[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 :host .store-search {
@@ -107,18 +120,18 @@
 :host .customer-account-button,
 :host .bag-button {
   display: flex;
-  min-height: 40px;
+  min-height: 42px;
   align-items: center;
 }
 
 :host .customer-account-button {
   max-width: 165px;
   overflow: hidden;
-  gap: 8px;
-  padding: 0 13px;
+  gap: 9px;
+  padding: 0 15px;
   border: 1px solid var(--border);
   border-radius: 99px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -135,11 +148,11 @@
 }
 
 :host .bag-button {
-  gap: 8px;
-  padding: 0 10px 0 13px;
+  gap: 9px;
+  padding: 0 11px 0 14px;
   border: 1px solid var(--border);
   border-radius: 99px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 

@@ -23,7 +23,8 @@ public sealed record PublicStoreDto(
     string CurrencyCode,
     bool CashOnDeliveryEnabled,
     bool SslCommerzEnabled,
-    IReadOnlyList<PublicStoreProductDto> Products);
+    IReadOnlyList<PublicStoreProductDto> Products,
+    string? LogoUrl = null);
 
 public sealed record PublicStoreProductDto(
     long Id,
@@ -35,7 +36,8 @@ public sealed record PublicStoreProductDto(
     string? ImageUrl = null,
     long CategoryId = 0,
     string CategoryName = "",
-    string? Description = null);
+    string? Description = null,
+    decimal Popularity = 0);
 
 public sealed record CreateCommerceOrderRequest(
     string? CustomerName,

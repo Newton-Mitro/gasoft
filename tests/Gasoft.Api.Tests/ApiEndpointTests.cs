@@ -35,6 +35,7 @@ public sealed class ApiEndpointTests : IClassFixture<ApiTestFactory>
 
     [Theory]
     [InlineData("/api/v1/public/stores/not-published")]
+    [InlineData("/api/v1/public/stores/not-published/logo")]
     [InlineData("/api/v1/public/stores/not-published/orders/EC-0123456789ABCDEF")]
     public async Task PublicStorefrontAndOrderTracking_AreAnonymousAndDoNotExposeUnknownStores(string route)
     {

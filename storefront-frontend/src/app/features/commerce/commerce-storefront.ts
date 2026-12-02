@@ -1,6 +1,16 @@
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  Input,
+  NgZone,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+  inject,
+} from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HotToastService } from '@ngxpert/hot-toast';
@@ -23,6 +33,11 @@ interface CartLine {
   quantity: number;
 }
 
+const HOME_PRODUCTS_BATCH_SIZE = 4;
+const HOME_PRODUCTS_INITIAL_COUNT = 3;
+const COLLECTION_PRODUCTS_BATCH_SIZE = 8;
+const COLLECTION_PRODUCTS_INITIAL_COUNT = 8;
+
 type CustomerAccountMode = 'login' | 'register' | 'forgot' | 'reset';
 type CheckoutStep = 1 | 2 | 3;
 
@@ -33,8 +48,10 @@ type CheckoutStep = 1 | 2 | 3;
   styleUrl: './commerce-storefront.css',
   templateUrl: './commerce-storefront.html',
 })
-export class CommerceStorefront implements OnInit {
+export class CommerceStorefront implements OnInit, OnDestroy {
   readonly theme = inject(ThemeService);
+  private readonly document = inject(DOCUMENT);
+  private readonly zone = inject(NgZone);
   @Input() storeSlug = '';
   @Input() orderNumber: string | null = null;
   @Input() productId: string | null = null;
@@ -61,6 +78,9 @@ export class CommerceStorefront implements OnInit {
   accountMode: CustomerAccountMode = 'login';
   customerSession: StoreCustomerSession | null = null;
   customerOrders: StoreCustomerOrder[] = [];
+  homeProductsVisibleCount = HOME_PRODUCTS_INITIAL_COUNT;
+  collectionProductsVisibleCount = COLLECTION_PRODUCTS_INITIAL_COUNT;
+  private productsObserver: IntersectionObserver | null = null;
   accountForm = {
     displayName: '',
     email: '',
@@ -91,6 +111,27 @@ export class CommerceStorefront implements OnInit {
     private readonly router: Router,
   ) {}
 
+  @ViewChild('productsScrollSentinel')
+  set productsScrollSentinel(element: ElementRef<HTMLElement> | undefined) {
+    this.productsObserver?.disconnect();
+    this.productsObserver = null;
+    if (!element || !['home', 'collection'].includes(this.page) || typeof IntersectionObserver === 'undefined') return;
+
+    const sentinel = element.nativeElement;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        this.zone.run(() => {
+          if (this.page === 'home') this.loadNextHomeProducts();
+          else this.loadNextCollectionProducts();
+        });
+        observer.unobserve(sentinel);
+        observer.observe(sentinel);
+      }
+    }, { rootMargin: '400px 0px' });
+    this.productsObserver = observer;
+    observer.observe(sentinel);
+  }
+
   ngOnInit(): void {
     if (!this.storeSlug) {
       this.loadConfiguredStore();
@@ -98,6 +139,10 @@ export class CommerceStorefront implements OnInit {
     }
 
     this.initializeStorefront();
+  }
+
+  ngOnDestroy(): void {
+    this.productsObserver?.disconnect();
   }
 
   private initializeStorefront(): void {
@@ -181,6 +226,7 @@ export class CommerceStorefront implements OnInit {
   clearCatalogFilters(): void {
     this.search = '';
     this.selectedCategoryId = null;
+    this.resetCollectionPaging();
   }
 
   get selectedProduct(): StoreProduct | null {
@@ -225,6 +271,65 @@ export class CommerceStorefront implements OnInit {
 
   get featuredProducts(): StoreProduct[] {
     return (this.store?.products ?? []).slice(0, 4);
+  }
+
+  get popularProducts(): StoreProduct[] {
+    const products = this.store?.products ?? [];
+    if (!this.hasPopularityData) {
+      const picks = products.slice(this.featuredProducts.length, this.featuredProducts.length + 4);
+      return picks.length ? picks : products.slice(0, 4);
+    }
+
+    return [...products]
+      .sort((left, right) =>
+        (right.popularity ?? 0) - (left.popularity ?? 0) ||
+        left.name.localeCompare(right.name) ||
+        left.id - right.id)
+      .slice(0, 4);
+  }
+
+  get hasPopularityData(): boolean {
+    return (this.store?.products ?? []).some(product => (product.popularity ?? 0) > 0);
+  }
+
+  get homeFeedProducts(): StoreProduct[] {
+    const promotedIds = new Set(
+      [...this.featuredProducts, ...this.popularProducts].map(product => product.id),
+    );
+    return (this.store?.products ?? []).filter(product => !promotedIds.has(product.id));
+  }
+
+  get visibleHomeProducts(): StoreProduct[] {
+    return this.homeFeedProducts.slice(0, this.homeProductsVisibleCount);
+  }
+
+  get visibleCollectionProducts(): StoreProduct[] {
+    return this.filteredProducts.slice(0, this.collectionProductsVisibleCount);
+  }
+
+  loadNextHomeProducts(): void {
+    this.homeProductsVisibleCount = Math.min(
+      this.homeProductsVisibleCount + HOME_PRODUCTS_BATCH_SIZE,
+      this.homeFeedProducts.length,
+    );
+    this.changeDetector.markForCheck();
+  }
+
+  loadNextCollectionProducts(): void {
+    this.collectionProductsVisibleCount = Math.min(
+      this.collectionProductsVisibleCount + COLLECTION_PRODUCTS_BATCH_SIZE,
+      this.filteredProducts.length,
+    );
+    this.changeDetector.markForCheck();
+  }
+
+  resetCollectionPaging(): void {
+    this.collectionProductsVisibleCount = COLLECTION_PRODUCTS_INITIAL_COUNT;
+  }
+
+  selectCategory(categoryId: number | null): void {
+    this.selectedCategoryId = categoryId;
+    this.resetCollectionPaging();
   }
 
   setThemeMode(value: string): void {
@@ -517,6 +622,7 @@ export class CommerceStorefront implements OnInit {
     this.api.getPublicStore(this.storeSlug).subscribe({
       next: store => {
         this.store = store;
+        this.setStoreFavicon(store.logoUrl);
         this.loading = false;
         this.changeDetector.markForCheck();
       },
@@ -526,6 +632,11 @@ export class CommerceStorefront implements OnInit {
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  private setStoreFavicon(logoUrl: string | null | undefined): void {
+    const favicon = this.document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (favicon) favicon.href = logoUrl || '/favicon.svg';
   }
 
   private loadOrder(): void {

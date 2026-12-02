@@ -134,8 +134,29 @@ public sealed class CommerceStoreService(
                 item.ImageUrl,
                 item.CategoryId,
                 category.Name,
-                item.Description))
+                item.Description,
+                0m))
             .ToListAsync(cancellationToken);
+
+        var popularityWindowStart = DateTimeOffset.UtcNow.AddDays(-90);
+        var acceptedOrderLines = await db.CommerceOrders.IgnoreQueryFilters().AsNoTracking()
+            .Where(order =>
+                order.TenantId == store.Company.TenantId &&
+                order.CompanyId == store.Company.Id &&
+                order.StoreSlug == store.Settings.StoreSlug &&
+                order.CreatedAt >= popularityWindowStart &&
+                (order.Status == AwaitingFulfillment || order.Status == Fulfilled))
+            .OrderByDescending(order => order.CreatedAt)
+            .Take(1000)
+            .Select(order => order.LinesJson)
+            .ToListAsync(cancellationToken);
+        var popularityByProductId = acceptedOrderLines
+            .SelectMany(DeserializeLines)
+            .GroupBy(line => line.ProductId)
+            .ToDictionary(group => group.Key, group => group.Sum(line => line.Quantity));
+        products = products
+            .Select(product => product with { Popularity = popularityByProductId.GetValueOrDefault(product.Id) })
+            .ToList();
 
         return new PublicStoreDto(
             store.Settings.StoreSlug,
@@ -143,7 +164,18 @@ public sealed class CommerceStoreService(
             store.Company.FunctionalCurrencyCode,
             store.Settings.CashOnDeliveryEnabled,
             store.Settings.SslCommerzEnabled,
-            products);
+            products,
+            string.IsNullOrWhiteSpace(store.Company.LogoUrl)
+                ? null
+                : $"/api/v1/public/stores/{Uri.EscapeDataString(store.Settings.StoreSlug)}/logo?v={Uri.EscapeDataString(store.Company.LogoUrl)}");
+    }
+
+    public async Task<string?> GetStoreLogoUrlAsync(
+        string storeSlug,
+        CancellationToken cancellationToken)
+    {
+        var store = await ResolveStoreAsync(storeSlug, cancellationToken);
+        return store?.Company.LogoUrl;
     }
 
     public async Task<PublicCommerceOrderDto> CreateOrderAsync(

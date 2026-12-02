@@ -24,6 +24,20 @@ public static class CommerceStoreEndpoints
             return store is null ? Results.NotFound() : Results.Ok(store);
         });
 
+        publicStore.MapGet("/logo", async (
+            string storeSlug,
+            ICommerceStoreService service,
+            IWebHostEnvironment environment,
+            CancellationToken cancellationToken) =>
+        {
+            var logoUrl = await service.GetStoreLogoUrlAsync(storeSlug, cancellationToken);
+            var image = ImageUpload.OpenCompanyLogoRead(environment, logoUrl);
+            return image.Stream is null || image.ContentType is null
+                ? Results.NotFound()
+                : Results.File(image.Stream, image.ContentType);
+        })
+        .WithName("GetPublicStoreLogo");
+
         publicStore.MapPost("/orders", (
             string storeSlug,
             CreateCommerceOrderRequest request,

@@ -1,7 +1,11 @@
 <div class="store-shell">
   <header class="store-header">
     <a class="store-brand" [routerLink]="storeRoute">
-      <span class="store-brand-icon" aria-hidden="true">{{ storeBrandInitial }}</span>
+      @if (store?.logoUrl) {
+        <img class="store-brand-logo" [src]="store.logoUrl" alt="" />
+      } @else {
+        <span class="store-brand-icon" aria-hidden="true">{{ storeBrandInitial }}</span>
+      }
       <span class="store-brand-copy">
         <strong>{{ store?.storeName || order?.storeSlug || 'Finora Store' }}</strong>
         <small>THE OFFICIAL STORE</small>
@@ -15,7 +19,7 @@
       @if (page === 'collection') {
         <label class="store-search">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m15.4 15.4 4.1 4.1" /></svg>
-          <app-input type="search" aria-label="Search products" placeholder="Find something you love" [(ngModel)]="search" />
+          <app-input type="search" aria-label="Search products" placeholder="Find something you love" [(ngModel)]="search" (ngModelChange)="resetCollectionPaging()" />
         </label>
       }
       <div class="store-actions">
@@ -104,8 +108,24 @@
     </main>
   } @else if (store) {
     <main class="store-main">
+      <ng-template #productCard let-product let-index="index">
+        <article class="store-product-card">
+          <a class="product-art" [class]="'product-art art-tone-' + (index % 5)" [routerLink]="productRoute(product.id)" [attr.aria-label]="'View details for ' + product.name">
+            @if (product.imageUrl) {
+              <img class="product-art-image" [src]="product.imageUrl" [alt]="product.name" />
+            }
+            <span class="product-art-label">{{ product.sku }}</span>
+            @if (!product.imageUrl) {
+              <span class="product-glyph">{{ product.name.charAt(0).toUpperCase() }}</span>
+            }
+            <span class="product-art-number">0{{ index + 1 }}</span>
+          </a>
+          <div class="product-info"><div><span class="product-unit">{{ product.categoryName }} · {{ product.unitCode }} · {{ product.sku }}</span><h3>{{ product.name }}</h3>@if (product.description) { <p class="product-description">{{ product.description }}</p> }</div><strong>{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong></div>
+          <button class="add-to-bag" type="button" (click)="addToCart(product)">Add to bag <span>＋</span></button>
+        </article>
+      </ng-template>
       @if (page === 'account' || page === 'profile' || page === 'orders') {
-        <section class="account-page" [attr.aria-labelledby]="'account-page-title'">
+        <section class="account-page" [class.account-orders-route]="page === 'orders'" [attr.aria-labelledby]="'account-page-title'">
           @if (page === 'account' && customerSession) {
             <header class="store-page-heading">
               <span class="store-eyebrow">YOUR STORE ACCOUNT</span>
@@ -122,59 +142,86 @@
             </div>
             <button class="account-switch account-signout" type="button" (click)="logoutCustomer()">Sign out</button>
           } @else if (page === 'account') {
+            <div class="account-auth-layout">
+              <aside class="account-auth-intro">
+                @if (store.logoUrl) {
+                  <img class="account-auth-mark" [src]="store.logoUrl" alt="" />
+                } @else {
+                  <span class="account-auth-mark" aria-hidden="true">{{ storeBrandInitial }}</span>
+                }
+                <header class="store-page-heading">
+                  <span class="store-eyebrow">YOUR STORE ACCOUNT</span>
+                  <h1 id="account-page-title">{{ accountMode === 'register' ? 'Create your account.' : accountMode === 'forgot' ? 'Reset your password.' : accountMode === 'reset' ? 'Choose a new password.' : 'Welcome back.' }}</h1>
+                  <p>Sign in for order history, or continue checking out as a guest.</p>
+                </header>
+                <div class="account-auth-highlight">
+                  <span aria-hidden="true">✦</span>
+                  <div><strong>Your orders, together</strong><small>Keep your purchases and account details close at hand.</small></div>
+                </div>
+              </aside>
+              <div class="account-auth-content">
+                @if (accountMessage) {
+                  <p class="account-message" role="status">{{ accountMessage }}</p>
+                }
+                @if (accountSubmitting) {
+                  <p class="account-message" role="status">{{ accountMode === 'login' ? 'Signing you in…' : accountMode === 'register' ? 'Creating your account…' : accountMode === 'reset' ? 'Updating your password…' : 'Sending your request…' }}</p>
+                }
+                <form class="checkout-form account-auth-form" (ngSubmit)="submitAccount()">
+                  <div class="checkout-fields">
+                    @if (accountMode === 'register') {
+                      <label class="checkout-field full">Full name<app-input name="displayName" required maxlength="200" autocomplete="name" [(ngModel)]="accountForm.displayName" placeholder="Your name" /></label>
+                    }
+                    @if (accountMode !== 'reset') {
+                      <label class="checkout-field full">Email address<app-input name="accountEmail" required type="email" maxlength="320" autocomplete="email" [(ngModel)]="accountForm.email" placeholder="you@example.com" /></label>
+                    } @else {
+                      <label class="checkout-field full">Email address<app-input name="resetEmail" type="email" [ngModel]="accountForm.email" [ngModelOptions]="{standalone: true}" readonly /></label>
+                    }
+                    @if (accountMode === 'login' || accountMode === 'register') {
+                      <label class="checkout-field full">Password<app-input name="accountPassword" required type="password" maxlength="256" [minlength]="accountMode === 'register' ? 12 : 1" [autocomplete]="accountMode === 'register' ? 'new-password' : 'current-password'" [(ngModel)]="accountForm.password" placeholder="Your password" /></label>
+                    }
+                    @if (accountMode === 'reset') {
+                      <label class="checkout-field full">New password<app-input name="newPassword" required type="password" minlength="12" maxlength="256" autocomplete="new-password" [(ngModel)]="accountForm.newPassword" placeholder="At least 12 characters" /></label>
+                    }
+                  </div>
+                  @if (accountMode === 'login') {
+                    <button class="account-switch account-forgot" type="button" (click)="setAccountMode('forgot')">Forgot password?</button>
+                  }
+                  <button type="submit" class="store-button place-order" [disabled]="accountSubmitting">
+                    {{ accountMode === 'login' ? 'Sign in' : accountMode === 'register' ? 'Create account' : accountMode === 'forgot' ? 'Send reset link' : 'Update password' }} <span>→</span>
+                  </button>
+                </form>
+                @if (accountMode === 'login') {
+                  <p class="account-switch-prompt">New here? <button class="account-switch" type="button" (click)="setAccountMode('register')">Create an account</button></p>
+                } @else if (accountMode === 'register' || accountMode === 'forgot' || accountMode === 'reset') {
+                  <p class="account-switch-prompt">Already have an account? <button class="account-switch" type="button" (click)="setAccountMode('login')">Sign in</button></p>
+                }
+                <p class="account-guest-note">Account is optional. You can always place an order as a guest.</p>
+              </div>
+            </div>
+          } @else if (!customerSession) {
             <header class="store-page-heading">
               <span class="store-eyebrow">YOUR STORE ACCOUNT</span>
-              <h1 id="account-page-title">{{ accountMode === 'register' ? 'Create your account.' : accountMode === 'forgot' ? 'Reset your password.' : accountMode === 'reset' ? 'Choose a new password.' : 'Welcome back.' }}</h1>
-              <p>Sign in for order history, or continue checking out as a guest.</p>
-            </header>
-            @if (accountMessage) {
-              <p class="account-message" role="status">{{ accountMessage }}</p>
-            }
-            @if (accountSubmitting) {
-              <p class="account-message" role="status">{{ accountMode === 'login' ? 'Signing you in…' : accountMode === 'register' ? 'Creating your account…' : accountMode === 'reset' ? 'Updating your password…' : 'Sending your request…' }}</p>
-            }
-            <form class="checkout-form account-auth-form" (ngSubmit)="submitAccount()">
-              <div class="checkout-fields">
-                @if (accountMode === 'register') {
-                  <label class="checkout-field full">Full name<app-input name="displayName" required maxlength="200" autocomplete="name" [(ngModel)]="accountForm.displayName" placeholder="Your name" /></label>
-                }
-                @if (accountMode !== 'reset') {
-                  <label class="checkout-field full">Email address<app-input name="accountEmail" required type="email" maxlength="320" autocomplete="email" [(ngModel)]="accountForm.email" placeholder="you@example.com" /></label>
-                } @else {
-                  <label class="checkout-field full">Email address<app-input name="resetEmail" type="email" [ngModel]="accountForm.email" [ngModelOptions]="{standalone: true}" readonly /></label>
-                }
-                @if (accountMode === 'login' || accountMode === 'register') {
-                  <label class="checkout-field full">Password<app-input name="accountPassword" required type="password" maxlength="256" [minlength]="accountMode === 'register' ? 12 : 1" [autocomplete]="accountMode === 'register' ? 'new-password' : 'current-password'" [(ngModel)]="accountForm.password" placeholder="Your password" /></label>
-                }
-                @if (accountMode === 'reset') {
-                  <label class="checkout-field full">New password<app-input name="newPassword" required type="password" minlength="12" maxlength="256" autocomplete="new-password" [(ngModel)]="accountForm.newPassword" placeholder="At least 12 characters" /></label>
-                }
-              </div>
-              @if (accountMode === 'login') {
-                <button class="account-switch account-forgot" type="button" (click)="setAccountMode('forgot')">Forgot password?</button>
-              }
-              <button type="submit" class="store-button place-order" [disabled]="accountSubmitting">
-                {{ accountMode === 'login' ? 'Sign in' : accountMode === 'register' ? 'Create account' : accountMode === 'forgot' ? 'Send reset link' : 'Update password' }} <span>→</span>
-              </button>
-            </form>
-            @if (accountMode === 'login') {
-              <p class="account-switch-prompt">New here? <button class="account-switch" type="button" (click)="setAccountMode('register')">Create an account</button></p>
-            } @else if (accountMode === 'register' || accountMode === 'forgot' || accountMode === 'reset') {
-              <p class="account-switch-prompt">Already have an account? <button class="account-switch" type="button" (click)="setAccountMode('login')">Sign in</button></p>
-            }
-            <p class="account-guest-note">Account is optional. You can always place an order as a guest.</p>
-          } @else if (!customerSession) {
-            <div class="account-access-required">
-              <span class="store-eyebrow">YOUR STORE ACCOUNT</span>
               <h1 id="account-page-title">{{ page === 'profile' ? 'Your profile.' : 'Your orders.' }}</h1>
-              <p>Sign in to view your account details and order history.</p>
+              <p>Account details and purchases from {{ store.storeName }}</p>
+            </header>
+            <nav class="account-page-nav" aria-label="Account pages">
+              <a [routerLink]="accountRoute">Overview <span>→</span></a>
+              <a [routerLink]="profileRoute" [attr.aria-current]="page === 'profile' ? 'page' : null">Profile <span>→</span></a>
+              <a [routerLink]="ordersRoute" [attr.aria-current]="page === 'orders' ? 'page' : null">Order history <span>→</span></a>
+            </nav>
+            <div class="account-access-required">
+              <span class="account-access-mark" aria-hidden="true">◇</span>
+              <div>
+                <h2>Sign in to view your {{ page === 'profile' ? 'profile' : 'order history' }}.</h2>
+                <p>Your account details and purchases are ready when you are.</p>
+              </div>
               <a class="store-button" [routerLink]="accountRoute">Sign in to your account <span>→</span></a>
             </div>
           } @else {
             <header class="store-page-heading">
               <span class="store-eyebrow">YOUR STORE ACCOUNT</span>
               <h1 id="account-page-title">{{ page === 'profile' ? 'Your profile.' : 'Order history.' }}</h1>
-              <p>Account details and purchases from {{ store.storeName }}.</p>
+              <p>Account details and purchases from {{ store.storeName }}</p>
             </header>
             <nav class="account-page-nav" aria-label="Account pages">
               <a [routerLink]="accountRoute">Overview <span>→</span></a>
@@ -391,49 +438,94 @@
           </section>
         }
 
-        <section id="products" class="catalog-section">
-          <div class="catalog-heading">
-            <div>
-              <span class="store-eyebrow">{{ page === 'collection' ? 'CURATED FOR YOU' : 'A FEW FAVORITES' }}</span>
-              <h2>{{ page === 'collection' ? 'Shop the collection' : 'A good place to start' }}</h2>
-              <p>{{ page === 'collection' ? 'Find a new favorite from ' + store.storeName + '.' : 'A handful of thoughtful finds from ' + store.storeName + '.' }}</p>
+        @if (page === 'home') {
+          <section class="catalog-section home-catalog-section" aria-labelledby="featured-products-title">
+            <div class="catalog-heading">
+              <div>
+                <span class="store-eyebrow">A THOUGHTFUL EDIT</span>
+                <h2 id="featured-products-title">Featured products</h2>
+                <p>A few favorites, chosen to get you started.</p>
+              </div>
+              <span class="catalog-count">{{ featuredProducts.length }} ITEMS</span>
             </div>
-            <span class="catalog-count">{{ (page === 'home' ? featuredProducts : filteredProducts).length }} ITEMS</span>
-          </div>
-          @if (page === 'collection') {
+            @if (featuredProducts.length) {
+              <div class="product-grid">
+                @for (product of featuredProducts; track product.id; let index = $index) {
+                  <ng-container [ngTemplateOutlet]="productCard" [ngTemplateOutletContext]="{ $implicit: product, index: index }" />
+                }
+              </div>
+            }
+          </section>
+
+          <section class="catalog-section home-catalog-section" aria-labelledby="popular-products-title">
+            <div class="catalog-heading">
+              <div>
+                <span class="store-eyebrow">{{ hasPopularityData ? 'CUSTOMER FAVORITES' : 'A FEW TO GET STARTED' }}</span>
+                <h2 id="popular-products-title">{{ hasPopularityData ? 'Most popular products' : 'Popular picks' }}</h2>
+                <p>{{ hasPopularityData ? 'Based on quantities ordered in the last 90 days.' : 'A few more considered finds from the collection.' }}</p>
+              </div>
+              <span class="catalog-count">{{ popularProducts.length }} ITEMS</span>
+            </div>
+            @if (popularProducts.length) {
+              <div class="product-grid">
+                @for (product of popularProducts; track product.id; let index = $index) {
+                  <ng-container [ngTemplateOutlet]="productCard" [ngTemplateOutletContext]="{ $implicit: product, index: index }" />
+                }
+              </div>
+            }
+          </section>
+
+          @if (homeFeedProducts.length) {
+            <section class="catalog-section home-catalog-section" aria-labelledby="discover-products-title">
+              <div class="catalog-heading">
+                <div>
+                  <span class="store-eyebrow">KEEP EXPLORING</span>
+                  <h2 id="discover-products-title">More to discover</h2>
+                  <p>Take a look through everything else in {{ store.storeName }}.</p>
+                </div>
+                <span class="catalog-count">{{ homeFeedProducts.length }} MORE</span>
+              </div>
+              <div class="product-grid">
+                @for (product of visibleHomeProducts; track product.id; let index = $index) {
+                  <ng-container [ngTemplateOutlet]="productCard" [ngTemplateOutletContext]="{ $implicit: product, index: index }" />
+                }
+              </div>
+              @if (visibleHomeProducts.length < homeFeedProducts.length) {
+                <div #productsScrollSentinel class="products-scroll-sentinel" aria-hidden="true"></div>
+              }
+            </section>
+          }
+          <a class="store-more-link" [routerLink]="collectionRoute">View the full collection <span>→</span></a>
+        } @else {
+          <section id="products" class="catalog-section">
+            <div class="catalog-heading">
+              <div>
+                <span class="store-eyebrow">CURATED FOR YOU</span>
+                <h2>Shop the collection</h2>
+                <p>Find a new favorite from {{ store.storeName }}.</p>
+              </div>
+              <span class="catalog-count">{{ filteredProducts.length }} ITEMS</span>
+            </div>
             <nav class="catalog-filters" aria-label="Filter products by category">
-              <button type="button" [class.is-active]="selectedCategoryId === null" [attr.aria-pressed]="selectedCategoryId === null" (click)="selectedCategoryId = null">All</button>
+              <button type="button" [class.is-active]="selectedCategoryId === null" [attr.aria-pressed]="selectedCategoryId === null" (click)="selectCategory(null)">All</button>
               @for (category of productCategories; track category.id) {
-                <button type="button" [class.is-active]="selectedCategoryId === category.id" [attr.aria-pressed]="selectedCategoryId === category.id" (click)="selectedCategoryId = category.id">{{ category.name }}</button>
+                <button type="button" [class.is-active]="selectedCategoryId === category.id" [attr.aria-pressed]="selectedCategoryId === category.id" (click)="selectCategory(category.id)">{{ category.name }}</button>
               }
             </nav>
-          }
-          @if ((page === 'home' ? featuredProducts : filteredProducts).length) {
-            <div class="product-grid">
-              @for (product of (page === 'home' ? featuredProducts : filteredProducts); track product.id; let index = $index) {
-                <article class="store-product-card">
-                  <a class="product-art" [class]="'product-art art-tone-' + (index % 5)" [routerLink]="productRoute(product.id)" [attr.aria-label]="'View details for ' + product.name">
-                    @if (product.imageUrl) {
-                      <img class="product-art-image" [src]="product.imageUrl" [alt]="product.name" />
-                    }
-                    <span class="product-art-label">{{ product.sku }}</span>
-                    @if (!product.imageUrl) {
-                      <span class="product-glyph">{{ product.name.charAt(0).toUpperCase() }}</span>
-                    }
-                    <span class="product-art-number">0{{ index + 1 }}</span>
-                  </a>
-                  <div class="product-info"><div><span class="product-unit">{{ product.categoryName }} · {{ product.unitCode }} · {{ product.sku }}</span><h3>{{ product.name }}</h3>@if (product.description) { <p class="product-description">{{ product.description }}</p> }</div><strong>{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                  <button class="add-to-bag" type="button" (click)="addToCart(product)">Add to bag <span>＋</span></button>
-                </article>
+            @if (filteredProducts.length) {
+              <div class="product-grid">
+                @for (product of visibleCollectionProducts; track product.id; let index = $index) {
+                  <ng-container [ngTemplateOutlet]="productCard" [ngTemplateOutletContext]="{ $implicit: product, index: index }" />
+                }
+              </div>
+              @if (visibleCollectionProducts.length < filteredProducts.length) {
+                <div #productsScrollSentinel class="products-scroll-sentinel" aria-hidden="true"></div>
               }
-            </div>
-          } @else {
-            <div class="store-empty"><span>◇</span><h3>{{ search || selectedCategoryId !== null ? 'No matching products' : 'The collection is getting ready' }}</h3><p>{{ search || selectedCategoryId !== null ? 'Try another search or category.' : 'Please check back soon for new products.' }}</p>@if (search || selectedCategoryId !== null) { <button type="button" class="catalog-filter-clear" (click)="clearCatalogFilters()">Clear filters</button> }</div>
-          }
-          @if (page === 'home') {
-            <a class="store-more-link" [routerLink]="collectionRoute">View the full collection <span>→</span></a>
-          }
-        </section>
+            } @else {
+              <div class="store-empty"><span>◇</span><h3>{{ search || selectedCategoryId !== null ? 'No matching products' : 'The collection is getting ready' }}</h3><p>{{ search || selectedCategoryId !== null ? 'Try another search or category.' : 'Please check back soon for new products.' }}</p>@if (search || selectedCategoryId !== null) { <button type="button" class="catalog-filter-clear" (click)="clearCatalogFilters()">Clear filters</button> }</div>
+            }
+          </section>
+        }
 
         @if (page === 'home') {
           <section class="store-promise">
@@ -445,7 +537,14 @@
       }
     </main>
     <footer class="store-footer">
-      <a class="store-brand" [routerLink]="storeRoute"><span class="store-brand-icon" aria-hidden="true">{{ storeBrandInitial }}</span><span>{{ store.storeName }}</span></a>
+      <a class="store-brand" [routerLink]="storeRoute">
+        @if (store?.logoUrl) {
+          <img class="store-brand-logo" [src]="store.logoUrl" alt="" />
+        } @else {
+          <span class="store-brand-icon" aria-hidden="true">{{ storeBrandInitial }}</span>
+        }
+        <span>{{ store?.storeName || 'Finora Store' }}</span>
+      </a>
       <nav class="store-footer-links" aria-label="Footer navigation">
         <a [routerLink]="collectionRoute">Shop</a>
         <a [routerLink]="aboutRoute">Our story</a>

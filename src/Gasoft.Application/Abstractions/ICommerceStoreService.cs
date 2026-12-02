@@ -11,6 +11,7 @@ public interface ICommerceStoreService
         UpdateCommerceStoreSettingsRequest request,
         CancellationToken cancellationToken);
     Task<PublicStoreDto?> GetStorefrontAsync(string storeSlug, CancellationToken cancellationToken);
+    Task<string?> GetStoreLogoUrlAsync(string storeSlug, CancellationToken cancellationToken);
     Task<PublicCommerceOrderDto> CreateOrderAsync(
         string storeSlug,
         CreateCommerceOrderRequest request,

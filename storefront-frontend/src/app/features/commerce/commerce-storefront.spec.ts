@@ -3,9 +3,29 @@ import { FormControl, NgForm, Validators } from '@angular/forms';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { HotToastService } from '@ngxpert/hot-toast';
-import { CommerceApiService } from './commerce-api.service';
+import { CommerceApiService, StoreProduct } from './commerce-api.service';
 import { CommerceCartService } from './commerce-cart.service';
 import { CommerceStorefront } from './commerce-storefront';
+
+function createProducts(count: number): StoreProduct[] {
+  return Array.from({ length: count }, (_, index) => {
+    const id = index + 1;
+    const categoryId = id % 2 === 0 ? 2 : 1;
+    return {
+      id,
+      categoryId,
+      categoryName: `Category ${categoryId}`,
+      sku: `ITEM-${id}`,
+      name: `Item ${String(id).padStart(2, '0')}`,
+      description: null,
+      unitCode: 'EA',
+      unitPrice: 10,
+      currencyCode: 'CAD',
+      imageUrl: null,
+      popularity: id,
+    };
+  });
+}
 
 describe('CommerceStorefront checkout', () => {
   let page: CommerceStorefront;
@@ -131,6 +151,57 @@ describe('CommerceStorefront checkout', () => {
 
     page.search = 'printers';
     expect(page.filteredProducts).toEqual([]);
+  });
+
+  it('ranks popular products by orders and reveals the rest of the home catalog in batches', () => {
+    const products = createProducts(16);
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      products,
+    };
+
+    expect(page.featuredProducts.map(product => product.id)).toEqual([1, 2, 3, 4]);
+    expect(page.popularProducts.map(product => product.id)).toEqual([16, 15, 14, 13]);
+    expect(page.hasPopularityData).toBe(true);
+    expect(page.visibleHomeProducts.map(product => product.id)).toEqual([5, 6, 7]);
+
+    page.loadNextHomeProducts();
+    expect(page.visibleHomeProducts.map(product => product.id)).toEqual([5, 6, 7, 8, 9, 10, 11]);
+    page.loadNextHomeProducts();
+    expect(page.visibleHomeProducts).toHaveLength(8);
+
+    page.store.products = products.map(product => ({ ...product, popularity: 0 }));
+    expect(page.hasPopularityData).toBe(false);
+    expect(page.popularProducts.map(product => product.id)).toEqual([5, 6, 7, 8]);
+  });
+
+  it('loads collection products in batches and resets paging when filters change', () => {
+    page.page = 'collection';
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      products: createProducts(16),
+    };
+
+    expect(page.visibleCollectionProducts).toHaveLength(8);
+    page.loadNextCollectionProducts();
+    expect(page.visibleCollectionProducts).toHaveLength(16);
+
+    page.search = 'Item 01';
+    page.resetCollectionPaging();
+    expect(page.visibleCollectionProducts.map(product => product.id)).toEqual([1]);
+
+    page.clearCatalogFilters();
+    expect(page.visibleCollectionProducts).toHaveLength(8);
+    page.selectCategory(2);
+    expect(page.visibleCollectionProducts.map(product => product.id)).toEqual([2, 4, 6, 8, 10, 12, 14, 16]);
   });
 
   it('uses the storefront theme class for success toasts', () => {

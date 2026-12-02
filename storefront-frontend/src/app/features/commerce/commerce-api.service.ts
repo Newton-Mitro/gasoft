@@ -13,11 +13,13 @@ export interface StoreProduct {
   unitPrice: number;
   currencyCode: string;
   imageUrl: string | null;
+  popularity?: number;
 }
 
 export interface PublicStore {
   storeSlug: string;
   storeName: string;
+  logoUrl?: string | null;
   currencyCode: string;
   cashOnDeliveryEnabled: boolean;
   sslCommerzEnabled: boolean;
