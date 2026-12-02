@@ -162,6 +162,125 @@ public static class ReportingEndpoints
         })
         .WithName("GetInstallmentAging");
 
+        companies.MapGet("/inventory-valuation", async (
+            long companyId,
+            DateOnly? asOfDate,
+            IReportingService service,
+            CancellationToken cancellationToken) =>
+        {
+            var report = await service.GetInventoryValuationAsync(
+                companyId, asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken);
+            return report is null
+                ? Results.NotFound(new { error = "Company was not found in this tenant." })
+                : Results.Ok(report);
+        })
+        .WithName("GetInventoryValuation");
+
+        companies.MapGet("/inventory-movements", async (
+            long companyId,
+            DateOnly? fromDate,
+            DateOnly? toDate,
+            IReportingService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryValidateDateRange(fromDate, toDate, out var error))
+                return error;
+            var report = await service.GetInventoryMovementsAsync(
+                companyId, fromDate!.Value, toDate!.Value, cancellationToken);
+            return report is null
+                ? Results.NotFound(new { error = "Company was not found in this tenant." })
+                : Results.Ok(report);
+        })
+        .WithName("GetInventoryMovements");
+
+        companies.MapGet("/tax-summary", async (
+            long companyId,
+            DateOnly? fromDate,
+            DateOnly? toDate,
+            IReportingService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryValidateDateRange(fromDate, toDate, out var error))
+                return error;
+            var report = await service.GetTaxSummaryAsync(
+                companyId, fromDate!.Value, toDate!.Value, cancellationToken);
+            return report is null
+                ? Results.NotFound(new { error = "Company was not found in this tenant." })
+                : Results.Ok(report);
+        })
+        .WithName("GetTaxSummary");
+
+        companies.MapGet("/sales-analysis", async (
+            long companyId,
+            DateOnly? fromDate,
+            DateOnly? toDate,
+            IReportingService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryValidateDateRange(fromDate, toDate, out var error))
+                return error;
+            var report = await service.GetSalesAnalysisAsync(
+                companyId, fromDate!.Value, toDate!.Value, cancellationToken);
+            return report is null
+                ? Results.NotFound(new { error = "Company was not found in this tenant." })
+                : Results.Ok(report);
+        })
+        .WithName("GetSalesAnalysis");
+
+        companies.MapGet("/purchasing-analysis", async (
+            long companyId,
+            DateOnly? fromDate,
+            DateOnly? toDate,
+            IReportingService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryValidateDateRange(fromDate, toDate, out var error))
+                return error;
+            var report = await service.GetPurchasingAnalysisAsync(
+                companyId, fromDate!.Value, toDate!.Value, cancellationToken);
+            return report is null
+                ? Results.NotFound(new { error = "Company was not found in this tenant." })
+                : Results.Ok(report);
+        })
+        .WithName("GetPurchasingAnalysis");
+
+        companies.MapGet("/customer-statement", async (
+            long companyId,
+            long customerId,
+            DateOnly? fromDate,
+            DateOnly? toDate,
+            IReportingService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryValidateDateRange(fromDate, toDate, out var error))
+                return error;
+            if (customerId <= 0)
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["customerId"] = ["Choose a valid customer."]
+                });
+            var report = await service.GetCustomerStatementAsync(
+                companyId, customerId, fromDate!.Value, toDate!.Value, cancellationToken);
+            return report is null
+                ? Results.NotFound(new { error = "Company or customer was not found in this tenant." })
+                : Results.Ok(report);
+        })
+        .WithName("GetCustomerStatement");
+
+        companies.MapGet("/fixed-asset-depreciation", async (
+            long companyId,
+            DateOnly? asOfDate,
+            IReportingService service,
+            CancellationToken cancellationToken) =>
+        {
+            var report = await service.GetFixedAssetDepreciationAsync(
+                companyId, asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken);
+            return report is null
+                ? Results.NotFound(new { error = "Company was not found in this tenant." })
+                : Results.Ok(report);
+        })
+        .WithName("GetFixedAssetDepreciation");
+
         companies.MapGet("/payables-aging", async (
             long companyId,
             DateOnly? asOfDate,
@@ -177,5 +296,23 @@ public static class ReportingEndpoints
         .WithName("GetPayablesAging");
 
         return app;
+    }
+
+    private static bool TryValidateDateRange(
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        out IResult error)
+    {
+        if (!fromDate.HasValue || !toDate.HasValue || fromDate > toDate)
+        {
+            error = Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["dateRange"] = ["Provide a start and end date; the end date must be on or after the start date."]
+            });
+            return false;
+        }
+
+        error = Results.Ok();
+        return true;
     }
 }

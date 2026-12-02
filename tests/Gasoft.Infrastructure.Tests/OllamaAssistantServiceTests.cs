@@ -345,6 +345,51 @@ public sealed class OllamaAssistantServiceTests
         public Task<InstallmentAgingReportDto?> GetInstallmentAgingAsync(long companyId, DateOnly asOfDate, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<InventoryValuationReportDto?> GetInventoryValuationAsync(long companyId, DateOnly asOfDate, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<InventoryMovementReportDto?> GetInventoryMovementsAsync(
+            long companyId,
+            DateOnly fromDate,
+            DateOnly toDate,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<TaxSummaryReportDto?> GetTaxSummaryAsync(
+            long companyId,
+            DateOnly fromDate,
+            DateOnly toDate,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<SalesPurchasingAnalysisReportDto?> GetSalesAnalysisAsync(
+            long companyId,
+            DateOnly fromDate,
+            DateOnly toDate,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<SalesPurchasingAnalysisReportDto?> GetPurchasingAnalysisAsync(
+            long companyId,
+            DateOnly fromDate,
+            DateOnly toDate,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<CustomerStatementReportDto?> GetCustomerStatementAsync(
+            long companyId,
+            long customerId,
+            DateOnly fromDate,
+            DateOnly toDate,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<FixedAssetDepreciationReportDto?> GetFixedAssetDepreciationAsync(
+            long companyId,
+            DateOnly asOfDate,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<AgingReportDto?> GetPayablesAgingAsync(long companyId, DateOnly asOfDate, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }

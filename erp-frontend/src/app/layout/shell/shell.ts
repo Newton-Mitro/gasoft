@@ -94,7 +94,7 @@ export class Shell {
       label: 'COMMERCE',
       links: [
         { label: 'Commerce overview', path: '/commerce/overview', icon: 'fa-store', adminOnly: true },
-        { label: 'Orders', path: '/commerce/orders', icon: 'fa-bag-shopping', adminOnly: true },
+        { label: 'Store orders', path: '/commerce/orders', icon: 'fa-bag-shopping', adminOnly: true },
         {
           label: 'Store settings',
           path: '/commerce/store-settings',
@@ -104,7 +104,7 @@ export class Shell {
       ],
     },
     {
-      label: 'GENERAL LEDGER',
+      label: 'ACCOUNTING',
       links: [
         { label: 'Chart of accounts', path: '/general-ledger/accounts', icon: 'fa-book-open' },
         { label: 'Fiscal years', path: '/general-ledger/fiscal-years', icon: 'fa-calendar-days' },
@@ -115,6 +115,7 @@ export class Shell {
           path: '/general-ledger/journal-entries',
           icon: 'fa-right-left',
         },
+        { label: 'Fixed assets', path: '/fixed-assets', icon: 'fa-landmark' },
       ],
     },
     {
@@ -130,17 +131,20 @@ export class Shell {
       ],
     },
     {
-      label: 'FIXED ASSETS',
-      links: [{ label: 'Fixed assets', path: '/fixed-assets', icon: 'fa-landmark' }],
-    },
-    {
       label: 'REPORTS',
       links: [
         { label: 'Trial balance', path: '/reports/trial-balance', icon: 'fa-scale-balanced' },
+        { label: 'Retained earnings', path: '/reports/retained-earnings', icon: 'fa-chart-pie' },
         { label: 'Income statement', path: '/reports/income-statement', icon: 'fa-chart-line' },
         { label: 'Balance sheet', path: '/reports/balance-sheet', icon: 'fa-table-cells-large' },
         { label: 'Budgets', path: '/reports/budget-vs-actual', icon: 'fa-coins' },
         { label: 'Cash flow', path: '/reports/cash-flow', icon: 'fa-money-bill-transfer' },
+        { label: 'Inventory valuation', path: '/reports/inventory-valuation', icon: 'fa-scale-balanced' },
+        { label: 'Inventory movements', path: '/reports/inventory-movements', icon: 'fa-arrow-right-arrow-left' },
+        { label: 'Tax summary', path: '/reports/tax-summary', icon: 'fa-percent' },
+        { label: 'Sales analysis', path: '/reports/sales-analysis', icon: 'fa-chart-column' },
+        { label: 'Purchasing analysis', path: '/reports/purchasing-analysis', icon: 'fa-chart-column' },
+        { label: 'Customer statement', path: '/reports/customer-statement', icon: 'fa-file-invoice-dollar' },
         {
           label: 'Receivables aging',
           path: '/reports/receivables-aging',
@@ -148,6 +152,7 @@ export class Shell {
         },
         { label: 'Payables aging', path: '/reports/payables-aging', icon: 'fa-hourglass-half' },
         { label: 'Installment aging', path: '/reports/installment-aging', icon: 'fa-calendar-days' },
+        { label: 'Fixed asset depreciation', path: '/reports/fixed-asset-depreciation', icon: 'fa-landmark' },
         {
           label: 'Consolidated trial balance',
           path: '/reports/consolidation',

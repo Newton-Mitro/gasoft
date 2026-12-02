@@ -233,6 +233,48 @@ describe('FinancialReportService', () => {
     ]);
   });
 
+  it('loads customer statements with the selected customer and date range', () => {
+    const calls: unknown[][] = [];
+    const statement = {
+      companyId: 3,
+      customerId: 8,
+      customerNumber: 'C-8',
+      customerName: 'Customer Eight',
+      from: '2026-01-01',
+      to: '2026-01-31',
+      currencies: [{
+        currencyCode: 'USD',
+        openingBalance: 25,
+        transactions: [{
+          date: '2026-01-15',
+          transactionType: 'Invoice',
+          reference: 'INV-8',
+          description: 'Sales invoice',
+          amount: 50,
+          balance: 75,
+        }],
+        closingBalance: 75,
+      }],
+    };
+    const api = {
+      get: (endpoint: string, companyScoped: boolean, params: { toString(): string }) => {
+        calls.push([endpoint, companyScoped, params.toString()]);
+        return of(statement);
+      },
+    } as unknown as ApiService;
+
+    new FinancialReportService(api).getCustomerStatement(8, {
+      fromDate: '2026-01-01',
+      toDate: '2026-01-31',
+    }).subscribe(report => {
+      expect(report.currencies[0]?.closingBalance).toBe(75);
+    });
+
+    expect(calls).toEqual([
+      ['reports/customer-statement', true, 'fromDate=2026-01-01&toDate=2026-01-31&customerId=8'],
+    ]);
+  });
+
   it('loads and updates cash flow account classifications', () => {
     const calls: unknown[][] = [];
     const account = {

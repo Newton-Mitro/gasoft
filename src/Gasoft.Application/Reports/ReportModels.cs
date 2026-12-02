@@ -189,6 +189,143 @@ public sealed record InstallmentAgingReportDto(
     IReadOnlyList<InstallmentAgingRowDto> Installments,
     IReadOnlyList<AgingCurrencyTotalDto> TotalsByCurrency);
 
+public sealed record InventoryValuationRowDto(
+    long ItemId,
+    string Sku,
+    string ItemName,
+    long WarehouseId,
+    string WarehouseName,
+    string UnitCode,
+    decimal QuantityOnHand,
+    decimal AverageUnitCost,
+    decimal InventoryValue);
+
+public sealed record InventoryValuationReportDto(
+    long CompanyId,
+    string CurrencyCode,
+    DateOnly AsOfDate,
+    IReadOnlyList<InventoryValuationRowDto> Items,
+    decimal TotalInventoryValue);
+
+public sealed record InventoryMovementRowDto(
+    long MovementId,
+    string MovementNumber,
+    string MovementType,
+    DateOnly MovementDate,
+    string Sku,
+    string ItemName,
+    string WarehouseName,
+    decimal QuantityIn,
+    decimal QuantityOut,
+    decimal UnitCost,
+    decimal TotalCost);
+
+public sealed record InventoryMovementReportDto(
+    long CompanyId,
+    string CurrencyCode,
+    DateOnly From,
+    DateOnly To,
+    IReadOnlyList<InventoryMovementRowDto> Movements,
+    decimal TotalCostIn,
+    decimal TotalCostOut);
+
+public sealed record TaxSummaryRowDto(
+    string CurrencyCode,
+    string TaxCode,
+    string TaxCategory,
+    string TransactionType,
+    int DocumentCount,
+    decimal TaxableAmount,
+    decimal TaxAmount);
+
+public sealed record TaxSummaryCurrencyTotalDto(
+    string CurrencyCode,
+    decimal TaxableSales,
+    decimal OutputTax,
+    decimal TaxablePurchases,
+    decimal InputTax,
+    decimal NetTax);
+
+public sealed record TaxSummaryReportDto(
+    long CompanyId,
+    string CompanyFunctionalCurrencyCode,
+    DateOnly From,
+    DateOnly To,
+    IReadOnlyList<TaxSummaryRowDto> Rows,
+    IReadOnlyList<TaxSummaryCurrencyTotalDto> TotalsByCurrency);
+
+public sealed record TradingAnalysisPartyDto(
+    long PartyId,
+    string PartyNumber,
+    string PartyName,
+    string CurrencyCode,
+    int DocumentCount,
+    int AdjustmentCount,
+    decimal NetAmount,
+    decimal TaxAmount,
+    decimal TotalAmount);
+
+public sealed record TradingAnalysisCurrencyTotalDto(
+    string CurrencyCode,
+    int DocumentCount,
+    int AdjustmentCount,
+    decimal NetAmount,
+    decimal TaxAmount,
+    decimal TotalAmount);
+
+public sealed record SalesPurchasingAnalysisReportDto(
+    long CompanyId,
+    string AnalysisType,
+    DateOnly From,
+    DateOnly To,
+    IReadOnlyList<TradingAnalysisPartyDto> Parties,
+    IReadOnlyList<TradingAnalysisCurrencyTotalDto> TotalsByCurrency);
+
+public sealed record CustomerStatementTransactionDto(
+    DateOnly Date,
+    string TransactionType,
+    string Reference,
+    string Description,
+    decimal Amount,
+    decimal Balance);
+
+public sealed record CustomerStatementCurrencyDto(
+    string CurrencyCode,
+    decimal OpeningBalance,
+    IReadOnlyList<CustomerStatementTransactionDto> Transactions,
+    decimal ClosingBalance);
+
+public sealed record CustomerStatementReportDto(
+    long CompanyId,
+    long CustomerId,
+    string CustomerNumber,
+    string CustomerName,
+    DateOnly From,
+    DateOnly To,
+    IReadOnlyList<CustomerStatementCurrencyDto> Currencies);
+
+public sealed record FixedAssetDepreciationRowDto(
+    long AssetId,
+    string AssetNumber,
+    string AssetName,
+    DateOnly AcquisitionDate,
+    DateOnly InServiceDate,
+    DateOnly? DisposalDate,
+    string Status,
+    decimal AcquisitionCost,
+    decimal ResidualValue,
+    decimal AccumulatedDepreciation,
+    decimal NetBookValue);
+
+public sealed record FixedAssetDepreciationReportDto(
+    long CompanyId,
+    string CurrencyCode,
+    DateOnly AsOfDate,
+    IReadOnlyList<FixedAssetDepreciationRowDto> Assets,
+    decimal TotalAcquisitionCost,
+    decimal TotalAccumulatedDepreciation,
+    decimal TotalNetBookValue);
+
 public sealed class ReportValidationException(IReadOnlyDictionary<string, string[]> errors)
     : Exception("The report request is invalid.")
 {

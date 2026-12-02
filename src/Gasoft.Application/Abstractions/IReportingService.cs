@@ -43,6 +43,40 @@ public interface IReportingService
         long companyId,
         DateOnly asOfDate,
         CancellationToken cancellationToken);
+    Task<InventoryValuationReportDto?> GetInventoryValuationAsync(
+        long companyId,
+        DateOnly asOfDate,
+        CancellationToken cancellationToken);
+    Task<InventoryMovementReportDto?> GetInventoryMovementsAsync(
+        long companyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        CancellationToken cancellationToken);
+    Task<TaxSummaryReportDto?> GetTaxSummaryAsync(
+        long companyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        CancellationToken cancellationToken);
+    Task<SalesPurchasingAnalysisReportDto?> GetSalesAnalysisAsync(
+        long companyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        CancellationToken cancellationToken);
+    Task<SalesPurchasingAnalysisReportDto?> GetPurchasingAnalysisAsync(
+        long companyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        CancellationToken cancellationToken);
+    Task<CustomerStatementReportDto?> GetCustomerStatementAsync(
+        long companyId,
+        long customerId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        CancellationToken cancellationToken);
+    Task<FixedAssetDepreciationReportDto?> GetFixedAssetDepreciationAsync(
+        long companyId,
+        DateOnly asOfDate,
+        CancellationToken cancellationToken);
     Task<AgingReportDto?> GetPayablesAgingAsync(
         long companyId,
         DateOnly asOfDate,

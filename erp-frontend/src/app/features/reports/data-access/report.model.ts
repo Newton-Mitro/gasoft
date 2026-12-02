@@ -177,6 +177,158 @@ export interface InstallmentAgingReport {
   totalsByCurrency: AgingCurrencyTotal[];
 }
 
+export interface InventoryValuationItem {
+  itemId: number;
+  sku: string;
+  itemName: string;
+  warehouseId: number;
+  warehouseName: string;
+  unitCode: string;
+  quantityOnHand: number;
+  averageUnitCost: number;
+  inventoryValue: number;
+}
+
+export interface InventoryValuationReport {
+  companyId: number;
+  currencyCode: string;
+  asOfDate: string;
+  items: InventoryValuationItem[];
+  totalInventoryValue: number;
+}
+
+export interface InventoryMovement {
+  movementId: number;
+  movementNumber: string;
+  movementType: string;
+  movementDate: string;
+  sku: string;
+  itemName: string;
+  warehouseName: string;
+  quantityIn: number;
+  quantityOut: number;
+  unitCost: number;
+  totalCost: number;
+}
+
+export interface InventoryMovementReport {
+  companyId: number;
+  currencyCode: string;
+  from: string;
+  to: string;
+  movements: InventoryMovement[];
+  totalCostIn: number;
+  totalCostOut: number;
+}
+
+export interface TaxSummaryRow {
+  currencyCode: string;
+  taxCode: string;
+  taxCategory: string;
+  transactionType: 'Sales' | 'Purchases';
+  documentCount: number;
+  taxableAmount: number;
+  taxAmount: number;
+}
+
+export interface TaxSummaryCurrencyTotal {
+  currencyCode: string;
+  taxableSales: number;
+  outputTax: number;
+  taxablePurchases: number;
+  inputTax: number;
+  netTax: number;
+}
+
+export interface TaxSummaryReport {
+  companyId: number;
+  companyFunctionalCurrencyCode: string;
+  from: string;
+  to: string;
+  rows: TaxSummaryRow[];
+  totalsByCurrency: TaxSummaryCurrencyTotal[];
+}
+
+export interface TradingAnalysisParty {
+  partyId: number;
+  partyNumber: string;
+  partyName: string;
+  currencyCode: string;
+  documentCount: number;
+  adjustmentCount: number;
+  netAmount: number;
+  taxAmount: number;
+  totalAmount: number;
+}
+
+export interface TradingAnalysisCurrencyTotal {
+  currencyCode: string;
+  documentCount: number;
+  adjustmentCount: number;
+  netAmount: number;
+  taxAmount: number;
+  totalAmount: number;
+}
+
+export interface SalesPurchasingAnalysisReport {
+  companyId: number;
+  analysisType: 'Sales' | 'Purchases';
+  from: string;
+  to: string;
+  parties: TradingAnalysisParty[];
+  totalsByCurrency: TradingAnalysisCurrencyTotal[];
+}
+
+export interface CustomerStatementTransaction {
+  date: string;
+  transactionType: string;
+  reference: string;
+  description: string;
+  amount: number;
+  balance: number;
+}
+
+export interface CustomerStatementCurrency {
+  currencyCode: string;
+  openingBalance: number;
+  transactions: CustomerStatementTransaction[];
+  closingBalance: number;
+}
+
+export interface CustomerStatementReport {
+  companyId: number;
+  customerId: number;
+  customerNumber: string;
+  customerName: string;
+  from: string;
+  to: string;
+  currencies: CustomerStatementCurrency[];
+}
+
+export interface FixedAssetDepreciationAsset {
+  assetId: number;
+  assetNumber: string;
+  assetName: string;
+  acquisitionDate: string;
+  inServiceDate: string;
+  disposalDate: string | null;
+  status: string;
+  acquisitionCost: number;
+  residualValue: number;
+  accumulatedDepreciation: number;
+  netBookValue: number;
+}
+
+export interface FixedAssetDepreciationReport {
+  companyId: number;
+  currencyCode: string;
+  asOfDate: string;
+  assets: FixedAssetDepreciationAsset[];
+  totalAcquisitionCost: number;
+  totalAccumulatedDepreciation: number;
+  totalNetBookValue: number;
+}
+
 export interface RetainedEarningsRollForwardReport {
   companyId: number;
   currencyCode: string;

@@ -7,10 +7,16 @@ import {
   AgingReport,
   CashFlowReport,
   CashFlowClassification,
+  CustomerStatementReport,
+  FixedAssetDepreciationReport,
+  InventoryMovementReport,
+  InventoryValuationReport,
   InstallmentAgingReport,
   IncomeStatementReport,
   ReportFilters,
   RetainedEarningsRollForwardReport,
+  SalesPurchasingAnalysisReport,
+  TaxSummaryReport,
   TrialBalanceReport,
 } from './report.model';
 
@@ -72,10 +78,54 @@ export class FinancialReportService {
     return this.api.get<unknown>('reports/installment-aging', true, params).pipe(map(toInstallmentAgingReport));
   }
 
+  getInventoryValuation(asOfDate: string): Observable<InventoryValuationReport> {
+    const params = new HttpParams().set('asOfDate', asOfDate);
+    return this.api.get<unknown>('reports/inventory-valuation', true, params).pipe(map(toInventoryValuationReport));
+  }
+
+  getInventoryMovements(filters: ReportFilters): Observable<InventoryMovementReport> {
+    const params = dateRangeParams(filters);
+    return this.api.get<unknown>('reports/inventory-movements', true, params).pipe(map(toInventoryMovementReport));
+  }
+
+  getTaxSummary(filters: ReportFilters): Observable<TaxSummaryReport> {
+    const params = dateRangeParams(filters);
+    return this.api.get<unknown>('reports/tax-summary', true, params).pipe(map(toTaxSummaryReport));
+  }
+
+  getSalesAnalysis(filters: ReportFilters): Observable<SalesPurchasingAnalysisReport> {
+    const params = dateRangeParams(filters);
+    return this.api.get<unknown>('reports/sales-analysis', true, params).pipe(map(value => toTradingAnalysisReport(value, 'Sales')));
+  }
+
+  getPurchasingAnalysis(filters: ReportFilters): Observable<SalesPurchasingAnalysisReport> {
+    const params = dateRangeParams(filters);
+    return this.api.get<unknown>('reports/purchasing-analysis', true, params)
+      .pipe(map(value => toTradingAnalysisReport(value, 'Purchases')));
+  }
+
+  getCustomerStatement(customerId: number, filters: ReportFilters): Observable<CustomerStatementReport> {
+    let params = dateRangeParams(filters).set('customerId', customerId);
+    return this.api.get<unknown>('reports/customer-statement', true, params).pipe(map(toCustomerStatementReport));
+  }
+
+  getFixedAssetDepreciation(asOfDate: string): Observable<FixedAssetDepreciationReport> {
+    const params = new HttpParams().set('asOfDate', asOfDate);
+    return this.api.get<unknown>('reports/fixed-asset-depreciation', true, params)
+      .pipe(map(toFixedAssetDepreciationReport));
+  }
+
   private getAgingReport(endpoint: string, asOfDate: string): Observable<AgingReport> {
     const params = new HttpParams().set('asOfDate', asOfDate);
     return this.api.get<unknown>(endpoint, true, params).pipe(map(toAgingReport));
   }
+}
+
+function dateRangeParams(filters: ReportFilters): HttpParams {
+  let params = new HttpParams();
+  if (filters.fromDate) params = params.set('fromDate', filters.fromDate);
+  if (filters.toDate) params = params.set('toDate', filters.toDate);
+  return params;
 }
 
 function toTrialBalanceReport(value: unknown): TrialBalanceReport {
@@ -264,6 +314,203 @@ function toInstallmentAgingReport(value: unknown): InstallmentAgingReport {
     throw new Error('The installment aging report response contains invalid report data.');
   }
   return value as unknown as InstallmentAgingReport;
+}
+
+function toInventoryValuationReport(value: unknown): InventoryValuationReport {
+  if (!isRecord(value) ||
+    !isPositiveId(value['companyId']) ||
+    !isCurrencyCode(value['currencyCode']) ||
+    !isDate(value['asOfDate']) ||
+    !Array.isArray(value['items']) ||
+    !value['items'].every(isInventoryValuationItem) ||
+    !isNumeric(value['totalInventoryValue'])) {
+    throw new Error('The inventory valuation response contains invalid report data.');
+  }
+  return value as unknown as InventoryValuationReport;
+}
+
+function isInventoryValuationItem(value: unknown): boolean {
+  return isRecord(value) &&
+    isPositiveId(value['itemId']) &&
+    typeof value['sku'] === 'string' &&
+    typeof value['itemName'] === 'string' &&
+    isPositiveId(value['warehouseId']) &&
+    typeof value['warehouseName'] === 'string' &&
+    typeof value['unitCode'] === 'string' &&
+    isNumeric(value['quantityOnHand']) &&
+    isNumeric(value['averageUnitCost']) &&
+    isNumeric(value['inventoryValue']);
+}
+
+function toInventoryMovementReport(value: unknown): InventoryMovementReport {
+  if (!isRecord(value) ||
+    !isPositiveId(value['companyId']) ||
+    !isCurrencyCode(value['currencyCode']) ||
+    !isDate(value['from']) ||
+    !isDate(value['to']) ||
+    !Array.isArray(value['movements']) ||
+    !value['movements'].every(isInventoryMovement) ||
+    !isNumeric(value['totalCostIn']) ||
+    !isNumeric(value['totalCostOut'])) {
+    throw new Error('The inventory movements response contains invalid report data.');
+  }
+  return value as unknown as InventoryMovementReport;
+}
+
+function isInventoryMovement(value: unknown): boolean {
+  return isRecord(value) &&
+    isPositiveId(value['movementId']) &&
+    typeof value['movementNumber'] === 'string' &&
+    typeof value['movementType'] === 'string' &&
+    isDate(value['movementDate']) &&
+    typeof value['sku'] === 'string' &&
+    typeof value['itemName'] === 'string' &&
+    typeof value['warehouseName'] === 'string' &&
+    isNumeric(value['quantityIn']) &&
+    isNumeric(value['quantityOut']) &&
+    isNumeric(value['unitCost']) &&
+    isNumeric(value['totalCost']);
+}
+
+function toTaxSummaryReport(value: unknown): TaxSummaryReport {
+  if (!isRecord(value) ||
+    !isPositiveId(value['companyId']) ||
+    !isCurrencyCode(value['companyFunctionalCurrencyCode']) ||
+    !isDate(value['from']) ||
+    !isDate(value['to']) ||
+    !Array.isArray(value['rows']) ||
+    !value['rows'].every(isTaxSummaryRow) ||
+    !Array.isArray(value['totalsByCurrency']) ||
+    !value['totalsByCurrency'].every(isTaxSummaryCurrencyTotal)) {
+    throw new Error('The tax summary response contains invalid report data.');
+  }
+  return value as unknown as TaxSummaryReport;
+}
+
+function isTaxSummaryRow(value: unknown): boolean {
+  return isRecord(value) &&
+    isCurrencyCode(value['currencyCode']) &&
+    typeof value['taxCode'] === 'string' &&
+    typeof value['taxCategory'] === 'string' &&
+    (value['transactionType'] === 'Sales' || value['transactionType'] === 'Purchases') &&
+    Number.isSafeInteger(value['documentCount']) &&
+    isNumeric(value['taxableAmount']) &&
+    isNumeric(value['taxAmount']);
+}
+
+function isTaxSummaryCurrencyTotal(value: unknown): boolean {
+  return isRecord(value) &&
+    isCurrencyCode(value['currencyCode']) &&
+    isNumeric(value['taxableSales']) &&
+    isNumeric(value['outputTax']) &&
+    isNumeric(value['taxablePurchases']) &&
+    isNumeric(value['inputTax']) &&
+    isNumeric(value['netTax']);
+}
+
+function toTradingAnalysisReport(
+  value: unknown,
+  expectedType: 'Sales' | 'Purchases',
+): SalesPurchasingAnalysisReport {
+  if (!isRecord(value) ||
+    !isPositiveId(value['companyId']) ||
+    value['analysisType'] !== expectedType ||
+    !isDate(value['from']) ||
+    !isDate(value['to']) ||
+    !Array.isArray(value['parties']) ||
+    !value['parties'].every(isTradingAnalysisParty) ||
+    !Array.isArray(value['totalsByCurrency']) ||
+    !value['totalsByCurrency'].every(isTradingAnalysisCurrencyTotal)) {
+    throw new Error('The trading analysis response contains invalid report data.');
+  }
+  return value as unknown as SalesPurchasingAnalysisReport;
+}
+
+function isTradingAnalysisParty(value: unknown): boolean {
+  return isRecord(value) &&
+    isPositiveId(value['partyId']) &&
+    typeof value['partyNumber'] === 'string' &&
+    typeof value['partyName'] === 'string' &&
+    isCurrencyCode(value['currencyCode']) &&
+    Number.isSafeInteger(value['documentCount']) &&
+    Number.isSafeInteger(value['adjustmentCount']) &&
+    isNumeric(value['netAmount']) &&
+    isNumeric(value['taxAmount']) &&
+    isNumeric(value['totalAmount']);
+}
+
+function isTradingAnalysisCurrencyTotal(value: unknown): boolean {
+  return isRecord(value) &&
+    isCurrencyCode(value['currencyCode']) &&
+    Number.isSafeInteger(value['documentCount']) &&
+    Number.isSafeInteger(value['adjustmentCount']) &&
+    isNumeric(value['netAmount']) &&
+    isNumeric(value['taxAmount']) &&
+    isNumeric(value['totalAmount']);
+}
+
+function toCustomerStatementReport(value: unknown): CustomerStatementReport {
+  if (!isRecord(value) ||
+    !isPositiveId(value['companyId']) ||
+    !isPositiveId(value['customerId']) ||
+    typeof value['customerNumber'] !== 'string' ||
+    typeof value['customerName'] !== 'string' ||
+    !isDate(value['from']) ||
+    !isDate(value['to']) ||
+    !Array.isArray(value['currencies']) ||
+    !value['currencies'].every(isCustomerStatementCurrency)) {
+    throw new Error('The customer statement response contains invalid report data.');
+  }
+  return value as unknown as CustomerStatementReport;
+}
+
+function isCustomerStatementCurrency(value: unknown): boolean {
+  return isRecord(value) &&
+    isCurrencyCode(value['currencyCode']) &&
+    isNumeric(value['openingBalance']) &&
+    Array.isArray(value['transactions']) &&
+    value['transactions'].every(isCustomerStatementTransaction) &&
+    isNumeric(value['closingBalance']);
+}
+
+function isCustomerStatementTransaction(value: unknown): boolean {
+  return isRecord(value) &&
+    isDate(value['date']) &&
+    typeof value['transactionType'] === 'string' &&
+    typeof value['reference'] === 'string' &&
+    typeof value['description'] === 'string' &&
+    isNumeric(value['amount']) &&
+    isNumeric(value['balance']);
+}
+
+function toFixedAssetDepreciationReport(value: unknown): FixedAssetDepreciationReport {
+  if (!isRecord(value) ||
+    !isPositiveId(value['companyId']) ||
+    !isCurrencyCode(value['currencyCode']) ||
+    !isDate(value['asOfDate']) ||
+    !Array.isArray(value['assets']) ||
+    !value['assets'].every(isFixedAssetDepreciationAsset) ||
+    !isNumeric(value['totalAcquisitionCost']) ||
+    !isNumeric(value['totalAccumulatedDepreciation']) ||
+    !isNumeric(value['totalNetBookValue'])) {
+    throw new Error('The fixed asset depreciation response contains invalid report data.');
+  }
+  return value as unknown as FixedAssetDepreciationReport;
+}
+
+function isFixedAssetDepreciationAsset(value: unknown): boolean {
+  return isRecord(value) &&
+    isPositiveId(value['assetId']) &&
+    typeof value['assetNumber'] === 'string' &&
+    typeof value['assetName'] === 'string' &&
+    isDate(value['acquisitionDate']) &&
+    isDate(value['inServiceDate']) &&
+    (value['disposalDate'] === null || isDate(value['disposalDate'])) &&
+    typeof value['status'] === 'string' &&
+    isNumeric(value['acquisitionCost']) &&
+    isNumeric(value['residualValue']) &&
+    isNumeric(value['accumulatedDepreciation']) &&
+    isNumeric(value['netBookValue']);
 }
 
 function isInstallmentAgingRow(value: unknown): boolean {

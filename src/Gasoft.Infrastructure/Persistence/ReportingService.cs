@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Gasoft.Infrastructure.Persistence;
 
-public sealed class ReportingService(AppDbContext db) : IReportingService
+public sealed partial class ReportingService(AppDbContext db) : IReportingService
 {
     private static readonly string[] CashFlowCategories =
     [

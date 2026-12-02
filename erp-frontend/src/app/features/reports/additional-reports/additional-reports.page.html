@@ -1,0 +1,176 @@
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">FINANCIAL REPORTS</p>
+    <h1><i class="page-heading-icon fa-solid fa-chart-pie" aria-hidden="true"></i>{{ title }}</h1>
+    <p class="page-description">{{ description }}</p>
+  </div>
+</div>
+@if (error) { <div class="alert error" role="alert">{{ error }}</div> }
+
+<section class="additional-report-filters report-filters panel">
+  @if (kind === 'retained-earnings') {
+    <label>
+      <span>Fiscal year</span>
+      <select name="fiscalYearId" [(ngModel)]="selectedFiscalYearId" (ngModelChange)="onFilterChange()">
+        @for (year of fiscalYears; track year.id) {
+          <option [ngValue]="year.id">{{ year.startsOn }} – {{ year.endsOn }} ({{ year.status }})</option>
+        }
+      </select>
+    </label>
+    @if (!fiscalYears.length && !loading) { <p class="filter-hint">No fiscal years are available.</p> }
+  } @else if (kind === 'inventory-valuation' || kind === 'fixed-asset-depreciation') {
+    <label><span>As of date</span><app-input type="date" name="asOfDate" [(ngModel)]="asOfDate" (ngModelChange)="onFilterChange()" /></label>
+    <span class="filter-hint">Includes posted records through this date.</span>
+  } @else {
+    @if (kind === 'customer-statement') {
+      <label>
+        <span>Customer</span>
+        <select name="customerId" [(ngModel)]="selectedCustomerId" (ngModelChange)="onFilterChange()">
+          @for (customer of customers; track customer.id) {
+            <option [ngValue]="customer.id">{{ customer.displayName }} ({{ customer.partyNo }})</option>
+          }
+        </select>
+      </label>
+      @if (!customers.length && !loading) { <p class="filter-hint">No customers are available.</p> }
+    }
+    <label><span>From date</span><app-input type="date" name="fromDate" [(ngModel)]="fromDate" (ngModelChange)="onFilterChange()" /></label>
+    <label><span>To date</span><app-input type="date" name="toDate" [(ngModel)]="toDate" (ngModelChange)="onFilterChange()" /></label>
+    <span class="filter-hint">Only posted transactions are included.</span>
+  }
+</section>
+
+@if (loading) {
+  <div class="loading-card"><span class="spinner"></span> Loading {{ title.toLowerCase() }}…</div>
+}
+
+@if (!loading && retainedEarnings; as report) {
+  <section class="additional-report-summary">
+    <article class="additional-report-total"><span>Beginning retained earnings</span><strong>{{ formatCurrency(report.beginningRetainedEarnings, report.currencyCode) }}</strong></article>
+    <article class="additional-report-total"><span>Net income for year</span><strong>{{ formatCurrency(report.netIncomeForYear, report.currencyCode) }}</strong></article>
+    <article class="additional-report-total"><span>Owner draws / dividends</span><strong>{{ formatCurrency(report.ownerDrawsOrDividends, report.currencyCode) }}</strong></article>
+    <article class="additional-report-total highlight"><span>Ending retained earnings</span><strong>{{ formatCurrency(report.endingRetainedEarnings, report.currencyCode) }}</strong></article>
+  </section>
+  <section class="additional-report-panel panel">
+    <div class="additional-report-heading"><div><h2>Roll-forward detail</h2><span>{{ report.fiscalYearStart }} to {{ report.fiscalYearEnd }}</span></div><span class="table-badge">{{ report.currencyCode }}</span></div>
+    <div class="table-scroll"><table>
+      <tbody>
+        <tr><td>Retained earnings account</td><td>{{ report.retainedEarningsAccountCode }} · {{ report.retainedEarningsAccountName }}</td></tr>
+        <tr><td>Beginning retained earnings</td><td class="amount">{{ formatCurrency(report.beginningRetainedEarnings, report.currencyCode) }}</td></tr>
+        <tr><td>Net income for year</td><td class="amount">{{ formatCurrency(report.netIncomeForYear, report.currencyCode) }}</td></tr>
+        <tr><td>Owner draws / dividends</td><td class="amount">{{ formatCurrency(report.ownerDrawsOrDividends, report.currencyCode) }}</td></tr>
+        <tr><th>Ending retained earnings</th><th class="amount">{{ formatCurrency(report.endingRetainedEarnings, report.currencyCode) }}</th></tr>
+        <tr><td>Closing balance variance</td><td class="amount">{{ formatCurrency(report.closingBalanceVariance, report.currencyCode) }}</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+}
+
+@if (!loading && inventoryValuation; as report) {
+  <section class="additional-report-summary">
+    <article class="additional-report-total highlight"><span>Total inventory value</span><strong>{{ formatCurrency(report.totalInventoryValue, report.currencyCode) }}</strong></article>
+    <article class="additional-report-total"><span>Item / warehouse lines</span><strong>{{ report.items.length }}</strong></article>
+  </section>
+  <section class="additional-report-panel panel">
+    <div class="additional-report-heading"><div><h2>Inventory valuation detail</h2><span>As of {{ report.asOfDate }}</span></div><span class="table-badge">{{ report.currencyCode }}</span></div>
+    @if (!report.items.length) { <p class="empty-note">No inventory balances were found for this date.</p> }
+    @else { <div class="table-scroll"><table>
+      <thead><tr><th>SKU</th><th>Item</th><th>Warehouse</th><th>Quantity</th><th>Average unit cost</th><th>Inventory value</th></tr></thead>
+      <tbody>@for (item of report.items; track item.itemId + ':' + item.warehouseId) {
+        <tr><td>{{ item.sku }}</td><td>{{ item.itemName }}</td><td>{{ item.warehouseName }}</td><td class="amount">{{ item.quantityOnHand }} {{ item.unitCode }}</td><td class="amount">{{ formatCurrency(item.averageUnitCost, report.currencyCode) }}</td><td class="amount">{{ formatCurrency(item.inventoryValue, report.currencyCode) }}</td></tr>
+      }</tbody>
+      <tfoot><tr><th colspan="5">Total inventory value</th><td class="amount">{{ formatCurrency(report.totalInventoryValue, report.currencyCode) }}</td></tr></tfoot>
+    </table></div> }
+  </section>
+}
+
+@if (!loading && inventoryMovements; as report) {
+  <section class="additional-report-summary">
+    <article class="additional-report-total"><span>Inbound movement cost</span><strong>{{ formatCurrency(report.totalCostIn, report.currencyCode) }}</strong></article>
+    <article class="additional-report-total"><span>Outbound movement cost</span><strong>{{ formatCurrency(report.totalCostOut, report.currencyCode) }}</strong></article>
+  </section>
+  <section class="additional-report-panel panel">
+    <div class="additional-report-heading"><div><h2>Movement detail</h2><span>{{ report.from }} to {{ report.to }} · {{ report.movements.length }} movements</span></div><span class="table-badge">{{ report.currencyCode }}</span></div>
+    @if (!report.movements.length) { <p class="empty-note">No inventory movements were found for this period.</p> }
+    @else { <div class="table-scroll"><table>
+      <thead><tr><th>Date</th><th>Movement</th><th>Type</th><th>Item / warehouse</th><th>In</th><th>Out</th><th>Unit cost</th><th>Total cost</th></tr></thead>
+      <tbody>@for (movement of report.movements; track movement.movementId) {
+        <tr><td>{{ movement.movementDate }}</td><td>{{ movement.movementNumber }}</td><td>{{ movement.movementType }}</td><td>{{ movement.sku }} · {{ movement.itemName }}<small>{{ movement.warehouseName }}</small></td><td class="amount">{{ movement.quantityIn }}</td><td class="amount">{{ movement.quantityOut }}</td><td class="amount">{{ formatCurrency(movement.unitCost, report.currencyCode) }}</td><td class="amount">{{ formatCurrency(movement.totalCost, report.currencyCode) }}</td></tr>
+      }</tbody>
+    </table></div> }
+  </section>
+}
+
+@if (!loading && taxSummary; as report) {
+  <section class="additional-report-summary">
+    @for (total of report.totalsByCurrency; track total.currencyCode) {
+      <article class="additional-report-total"><span>{{ total.currencyCode }} net tax</span><strong>{{ formatCurrency(total.netTax, total.currencyCode) }}</strong><small>Output {{ formatCurrency(total.outputTax, total.currencyCode) }} · Input {{ formatCurrency(total.inputTax, total.currencyCode) }}</small></article>
+    }
+  </section>
+  <section class="additional-report-panel panel">
+    <div class="additional-report-heading"><div><h2>Tax detail</h2><span>{{ report.from }} to {{ report.to }} · {{ report.rows.length }} tax rows</span></div></div>
+    @if (!report.rows.length) { <p class="empty-note">No posted tax activity was found for this period.</p> }
+    @else { <div class="table-scroll"><table>
+      <thead><tr><th>Currency</th><th>Transaction</th><th>Tax code</th><th>Category</th><th>Documents</th><th>Taxable amount</th><th>Tax amount</th></tr></thead>
+      <tbody>@for (row of report.rows; track row.currencyCode + row.transactionType + row.taxCode) {
+        <tr><td>{{ row.currencyCode }}</td><td>{{ row.transactionType }}</td><td>{{ row.taxCode }}</td><td>{{ row.taxCategory }}</td><td class="amount">{{ row.documentCount }}</td><td class="amount">{{ formatCurrency(row.taxableAmount, row.currencyCode) }}</td><td class="amount">{{ formatCurrency(row.taxAmount, row.currencyCode) }}</td></tr>
+      }</tbody>
+    </table></div> }
+  </section>
+}
+
+@if (!loading && tradingAnalysis; as report) {
+  <section class="additional-report-summary">
+    @for (total of report.totalsByCurrency; track total.currencyCode) {
+      <article class="additional-report-total"><span>{{ total.currencyCode }} total</span><strong>{{ formatCurrency(total.totalAmount, total.currencyCode) }}</strong><small>{{ total.documentCount }} documents · {{ total.adjustmentCount }} adjustments</small></article>
+    }
+  </section>
+  <section class="additional-report-panel panel">
+    <div class="additional-report-heading"><div><h2>{{ report.analysisType }} by {{ report.analysisType === 'Sales' ? 'customer' : 'supplier' }}</h2><span>{{ report.from }} to {{ report.to }} · {{ report.parties.length }} parties</span></div></div>
+    @if (!report.parties.length) { <p class="empty-note">No posted {{ report.analysisType.toLowerCase() }} activity was found for this period.</p> }
+    @else { <div class="table-scroll"><table>
+      <thead><tr><th>{{ report.analysisType === 'Sales' ? 'Customer' : 'Supplier' }}</th><th>Currency</th><th>Documents</th><th>Adjustments</th><th>Net amount</th><th>Tax</th><th>Total</th></tr></thead>
+      <tbody>@for (party of report.parties; track party.partyId + ':' + party.currencyCode) {
+        <tr><td>{{ party.partyName }}<small>{{ party.partyNumber }}</small></td><td>{{ party.currencyCode }}</td><td class="amount">{{ party.documentCount }}</td><td class="amount">{{ party.adjustmentCount }}</td><td class="amount">{{ formatCurrency(party.netAmount, party.currencyCode) }}</td><td class="amount">{{ formatCurrency(party.taxAmount, party.currencyCode) }}</td><td class="amount">{{ formatCurrency(party.totalAmount, party.currencyCode) }}</td></tr>
+      }</tbody>
+    </table></div> }
+  </section>
+}
+
+@if (!loading && customerStatement; as report) {
+  <section class="additional-report-panel panel">
+    <div class="additional-report-heading"><div><h2>{{ report.customerName }}</h2><span>{{ report.customerNumber }} · {{ report.from }} to {{ report.to }}</span></div><span class="table-badge">{{ report.currencies.length }} currencies</span></div>
+    @if (!report.currencies.length) { <p class="empty-note">No statement activity was found for this customer and period.</p> }
+    @for (currency of report.currencies; track currency.currencyCode) {
+      <div class="statement-currency">
+        <div class="additional-report-heading"><div><h3>{{ currency.currencyCode }} statement</h3></div><strong>Closing {{ formatCurrency(currency.closingBalance, currency.currencyCode) }}</strong></div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Date</th><th>Type</th><th>Reference</th><th>Description</th><th>Amount</th><th>Balance</th></tr></thead>
+          <tbody><tr><td colspan="4">Opening balance</td><td></td><td class="amount">{{ formatCurrency(currency.openingBalance, currency.currencyCode) }}</td></tr>
+            @for (transaction of currency.transactions; track $index) {
+              <tr><td>{{ transaction.date }}</td><td>{{ transaction.transactionType }}</td><td>{{ transaction.reference }}</td><td>{{ transaction.description }}</td><td class="amount">{{ formatCurrency(transaction.amount, currency.currencyCode) }}</td><td class="amount">{{ formatCurrency(transaction.balance, currency.currencyCode) }}</td></tr>
+            }
+          </tbody>
+          <tfoot><tr><th colspan="5">Closing balance</th><td class="amount">{{ formatCurrency(currency.closingBalance, currency.currencyCode) }}</td></tr></tfoot>
+        </table></div>
+      </div>
+    }
+  </section>
+}
+
+@if (!loading && fixedAssetDepreciation; as report) {
+  <section class="additional-report-summary">
+    <article class="additional-report-total"><span>Acquisition cost</span><strong>{{ formatCurrency(report.totalAcquisitionCost, report.currencyCode) }}</strong></article>
+    <article class="additional-report-total"><span>Accumulated depreciation</span><strong>{{ formatCurrency(report.totalAccumulatedDepreciation, report.currencyCode) }}</strong></article>
+    <article class="additional-report-total highlight"><span>Net book value</span><strong>{{ formatCurrency(report.totalNetBookValue, report.currencyCode) }}</strong></article>
+  </section>
+  <section class="additional-report-panel panel">
+    <div class="additional-report-heading"><div><h2>Asset detail</h2><span>As of {{ report.asOfDate }} · {{ report.assets.length }} assets</span></div><span class="table-badge">{{ report.currencyCode }}</span></div>
+    @if (!report.assets.length) { <p class="empty-note">No fixed assets were found for this date.</p> }
+    @else { <div class="table-scroll"><table>
+      <thead><tr><th>Asset</th><th>Acquired</th><th>In service</th><th>Status</th><th>Cost</th><th>Residual value</th><th>Accumulated depreciation</th><th>Net book value</th></tr></thead>
+      <tbody>@for (asset of report.assets; track asset.assetId) {
+        <tr><td>{{ asset.assetName }}<small>{{ asset.assetNumber }}</small></td><td>{{ asset.acquisitionDate }}</td><td>{{ asset.inServiceDate }}</td><td>{{ asset.status }}@if (asset.disposalDate) {<small>Disposed {{ asset.disposalDate }}</small>}</td><td class="amount">{{ formatCurrency(asset.acquisitionCost, report.currencyCode) }}</td><td class="amount">{{ formatCurrency(asset.residualValue, report.currencyCode) }}</td><td class="amount">{{ formatCurrency(asset.accumulatedDepreciation, report.currencyCode) }}</td><td class="amount">{{ formatCurrency(asset.netBookValue, report.currencyCode) }}</td></tr>
+      }</tbody>
+    </table></div> }
+  </section>
+}
