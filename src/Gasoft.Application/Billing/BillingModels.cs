@@ -339,6 +339,21 @@ public sealed record SslCommerzPaymentStatusDto(
     string Status,
     PosSaleDto? Sale);
 
+public sealed record StartStripePaymentRequest(
+    CheckoutPosSaleRequest? Sale,
+    decimal StripeAmount,
+    string? CustomerEmail = null);
+
+public sealed record StartStripePaymentDto(
+    string TransactionId,
+    string GatewayUrl);
+
+public sealed record StripePaymentStatusDto(
+    string Status,
+    PosSaleDto? Sale);
+
+public sealed record StripePaymentReturnResult(string RedirectUrl);
+
 public sealed record SslCommerzCallbackResult(
     string TransactionId,
     string Status,

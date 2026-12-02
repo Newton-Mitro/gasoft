@@ -23,6 +23,7 @@ export interface PublicStore {
   currencyCode: string;
   cashOnDeliveryEnabled: boolean;
   sslCommerzEnabled: boolean;
+  stripeEnabled: boolean;
   products: StoreProduct[];
 }
 

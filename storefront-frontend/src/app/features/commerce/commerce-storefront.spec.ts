@@ -1,9 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, NgForm, Validators } from '@angular/forms';
-import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { HotToastService } from '@ngxpert/hot-toast';
-import { CommerceApiService, StoreProduct } from './commerce-api.service';
+import { of, throwError } from 'rxjs';
+import { CommerceApiService, CommerceOrder, StoreProduct } from './commerce-api.service';
 import { CommerceCartService } from './commerce-cart.service';
 import { CommerceStorefront } from './commerce-storefront';
 
@@ -27,7 +28,29 @@ function createProducts(count: number): StoreProduct[] {
   });
 }
 
+function createOrder(paymentStatus: string, status: string): CommerceOrder {
+  return {
+    orderNumber: 'ORD-1001',
+    status,
+    paymentMethod: 'Stripe',
+    paymentStatus,
+    currencyCode: 'CAD',
+    subtotal: 10,
+    taxTotal: 0,
+    grandTotal: 10,
+    lines: [{
+      productId: 1,
+      sku: 'ITEM-1',
+      name: 'Item 01',
+      quantity: 1,
+      unitPrice: 10,
+      total: 10,
+    }],
+  };
+}
+
 describe('CommerceStorefront checkout', () => {
+  let fixture: ComponentFixture<CommerceStorefront>;
   let page: CommerceStorefront;
   const routeState = {
     snapshot: {
@@ -35,14 +58,26 @@ describe('CommerceStorefront checkout', () => {
       routeConfig: { path: '' as string | undefined },
     },
   };
+  let api: {
+    getPublicStore: ReturnType<typeof vi.fn>;
+    getPublicOrder: ReturnType<typeof vi.fn>;
+    createPublicOrder: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     routeState.snapshot.routeConfig.path = '';
+    routeState.snapshot.queryParamMap = convertToParamMap({});
+    sessionStorage.clear();
+    api = {
+      getPublicStore: vi.fn(),
+      getPublicOrder: vi.fn(),
+      createPublicOrder: vi.fn(),
+    };
     TestBed.configureTestingModule({
       imports: [CommerceStorefront],
       providers: [
         provideHttpClient(),
-        { provide: CommerceApiService, useValue: {} },
+        { provide: CommerceApiService, useValue: api },
         { provide: HotToastService, useValue: { success: vi.fn(), error: vi.fn() } },
         {
           provide: ActivatedRoute,
@@ -52,7 +87,8 @@ describe('CommerceStorefront checkout', () => {
       ],
     });
 
-    page = TestBed.createComponent(CommerceStorefront).componentInstance;
+    fixture = TestBed.createComponent(CommerceStorefront);
+    page = fixture.componentInstance;
   });
 
   it('requires valid delivery details before advancing to payment', () => {
@@ -76,11 +112,108 @@ describe('CommerceStorefront checkout', () => {
   it('requires a postal code before submitting an online payment', () => {
     page.checkoutStep = 3;
     page.selectedPaymentMethod = 'SslCommerz';
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'BDT',
+      cashOnDeliveryEnabled: false,
+      sslCommerzEnabled: true,
+      stripeEnabled: false,
+      products: createProducts(1),
+    };
     const form = new NgForm([], []);
 
     page.submitCheckout(form);
 
     expect(page.checkoutMessage).toContain('postal code is required');
+  });
+
+  it('rejects a payment method that is no longer enabled', () => {
+    page.checkoutStep = 3;
+    page.selectedPaymentMethod = 'Stripe';
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: createProducts(1),
+    };
+
+    page.submitCheckout(new NgForm([], []));
+
+    expect(page.checkoutMessage).toContain('no longer available');
+    expect(api.createPublicOrder).not.toHaveBeenCalled();
+  });
+
+  it('shows payment-start errors inline and keeps the checkout available for retry', () => {
+    page.storeSlug = 'apple';
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: false,
+      sslCommerzEnabled: false,
+      stripeEnabled: true,
+      products: createProducts(1),
+    };
+    page.cart.set(1, 1);
+    page.checkoutOpen = true;
+    page.checkoutStep = 3;
+    page.selectedPaymentMethod = 'Stripe';
+    api.createPublicOrder.mockReturnValue(throwError(() => new Error('Stripe unavailable')));
+
+    page.submitCheckout(new NgForm([], []));
+
+    expect(page.checkoutMessage).toContain('could not submit your order');
+    expect(page.checkoutOpen).toBe(true);
+    expect(page.submitting).toBe(false);
+  });
+
+  it('preserves the cart when a hosted payment is cancelled', () => {
+    const order = createOrder('PaymentCancelled', 'Cancelled');
+    routeState.snapshot.queryParamMap = convertToParamMap({ payment: 'Cancelled' });
+    api.getPublicOrder.mockReturnValue(of(order));
+    api.getPublicStore.mockReturnValue(of({
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: true,
+      stripeEnabled: true,
+      products: createProducts(1),
+    }));
+    sessionStorage.setItem('gasoft.storePendingPayment.apple', JSON.stringify({
+      orderNumber: order.orderNumber,
+      lines: [{ productId: 1, quantity: 1 }],
+    }));
+    page.storeSlug = 'apple';
+    page.orderNumber = order.orderNumber;
+
+    fixture.detectChanges();
+
+    expect(page.cart.get(1)).toBe(1);
+    page.returnToStore();
+    expect(page.cart.get(1)).toBe(1);
+    expect(sessionStorage.getItem('gasoft.storePendingPayment.apple')).toBeNull();
+  });
+
+  it('clears only the matching cart after a hosted payment is confirmed', () => {
+    const order = createOrder('Paid', 'Fulfilled');
+    routeState.snapshot.queryParamMap = convertToParamMap({ payment: 'Paid' });
+    api.getPublicOrder.mockReturnValue(of(order));
+    sessionStorage.setItem('gasoft.storePendingPayment.apple', JSON.stringify({
+      orderNumber: order.orderNumber,
+      lines: [{ productId: 1, quantity: 1 }],
+    }));
+    page.storeSlug = 'apple';
+    page.orderNumber = order.orderNumber;
+
+    fixture.detectChanges();
+
+    expect(page.cart.size).toBe(0);
+    expect(sessionStorage.getItem('gasoft.storePendingPayment.apple')).toBeNull();
   });
 
   it('resolves a valid product id for the product detail view', () => {
@@ -90,6 +223,7 @@ describe('CommerceStorefront checkout', () => {
       currencyCode: 'BDT',
       cashOnDeliveryEnabled: true,
       sslCommerzEnabled: false,
+      stripeEnabled: false,
       products: [{
         id: 12,
         categoryId: 3,
@@ -110,6 +244,99 @@ describe('CommerceStorefront checkout', () => {
     expect(page.selectedProduct).toBeNull();
   });
 
+  it('offers Stripe when enabled and no other checkout method is active', () => {
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: false,
+      sslCommerzEnabled: false,
+      stripeEnabled: true,
+      products: createProducts(1),
+    };
+    page.cart.set(1, 1);
+    page.loading = false;
+
+    page.beginCheckout();
+    page.checkoutStep = 3;
+    fixture.detectChanges();
+
+    expect(page.selectedPaymentMethod).toBe('Stripe');
+    expect(page.paymentMethodLabel('Stripe')).toBe('Stripe online payment');
+    expect(fixture.nativeElement.querySelector('.place-order')?.textContent)
+      .toContain('Continue to Stripe');
+  });
+
+  it('offers SSLCOMMERZ and Stripe together and labels each hosted checkout action', () => {
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: false,
+      sslCommerzEnabled: true,
+      stripeEnabled: true,
+      products: createProducts(1),
+    };
+    page.cart.set(1, 1);
+    page.loading = false;
+    page.beginCheckout();
+    page.checkoutStep = 3;
+    fixture.detectChanges();
+
+    const options = [...fixture.nativeElement.querySelectorAll('.payment-option')]
+      .map(option => option.textContent);
+    expect(options.some(label => label?.includes('Pay online securely'))).toBe(true);
+    expect(options.some(label => label?.includes('Pay online with Stripe'))).toBe(true);
+    expect(fixture.nativeElement.querySelector('.place-order')?.textContent)
+      .toContain('Continue to secure payment');
+  });
+
+  it('shows enabled gateways on the cart and preserves the selected option into checkout', () => {
+    page.page = 'cart';
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'BDT',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: true,
+      stripeEnabled: true,
+      products: createProducts(1),
+    };
+    page.loading = false;
+    page.cart.set(1, 1);
+    page.selectedPaymentMethod = 'Stripe';
+    fixture.detectChanges();
+
+    const options = [...fixture.nativeElement.querySelectorAll('.cart-payment-option')]
+      .map(option => option.textContent);
+    expect(options.some(label => label?.includes('Cash on delivery'))).toBe(true);
+    expect(options.some(label => label?.includes('SSLCOMMERZ'))).toBe(true);
+    expect(options.some(label => label?.includes('Stripe'))).toBe(true);
+
+    page.beginCheckout();
+    expect(page.selectedPaymentMethod).toBe('Stripe');
+    expect(page.checkoutOpen).toBe(true);
+  });
+
+  it('shows enabled online providers in the empty cart state', () => {
+    page.page = 'cart';
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'BDT',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: true,
+      stripeEnabled: true,
+      products: createProducts(1),
+    };
+    page.loading = false;
+    fixture.detectChanges();
+
+    const paymentNote = fixture.nativeElement.querySelector('.cart-payment-note');
+    expect(paymentNote?.textContent).toContain('SSLCOMMERZ');
+    expect(paymentNote?.textContent).toContain('STRIPE');
+  });
+
   it('filters products by category and searches product descriptions', () => {
     page.store = {
       storeSlug: 'apple',
@@ -117,6 +344,7 @@ describe('CommerceStorefront checkout', () => {
       currencyCode: 'BDT',
       cashOnDeliveryEnabled: true,
       sslCommerzEnabled: false,
+      stripeEnabled: false,
       products: [
         {
           id: 12,
@@ -161,6 +389,7 @@ describe('CommerceStorefront checkout', () => {
       currencyCode: 'CAD',
       cashOnDeliveryEnabled: true,
       sslCommerzEnabled: false,
+      stripeEnabled: false,
       products,
     };
 
@@ -187,6 +416,7 @@ describe('CommerceStorefront checkout', () => {
       currencyCode: 'CAD',
       cashOnDeliveryEnabled: true,
       sslCommerzEnabled: false,
+      stripeEnabled: false,
       products: createProducts(16),
     };
 

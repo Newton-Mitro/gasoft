@@ -64,6 +64,7 @@ export interface CommerceStoreSettings {
   isEnabled: boolean;
   cashOnDeliveryEnabled: boolean;
   sslCommerzEnabled: boolean;
+  stripeEnabled: boolean;
 }
 
 export interface StoreProduct {
@@ -85,6 +86,7 @@ export interface PublicStore {
   currencyCode: string;
   cashOnDeliveryEnabled: boolean;
   sslCommerzEnabled: boolean;
+  stripeEnabled: boolean;
   products: StoreProduct[];
 }
 
@@ -194,7 +196,10 @@ export class CommerceApiService {
 
   saveCommerceStoreSettings(
     companyId: number,
-    settings: Pick<CommerceStoreSettings, 'storeSlug' | 'isEnabled' | 'cashOnDeliveryEnabled' | 'sslCommerzEnabled'>,
+    settings: Pick<
+      CommerceStoreSettings,
+      'storeSlug' | 'isEnabled' | 'cashOnDeliveryEnabled' | 'sslCommerzEnabled' | 'stripeEnabled'
+    >,
   ): Observable<CommerceStoreSettings> {
     return this.http.put<CommerceStoreSettings>(`/api/v1/companies/${companyId}/commerce/store`, settings);
   }

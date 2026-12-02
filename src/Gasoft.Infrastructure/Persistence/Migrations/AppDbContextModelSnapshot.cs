@@ -704,6 +704,9 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<bool>("StripeEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint");
 
@@ -2625,9 +2628,16 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.Property<long?>("EcommerceOrderId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("GatewayProvider")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("SslCommerz");
+
                     b.Property<string>("GatewayTransactionId")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("SaleResultJson")
                         .HasColumnType("text");

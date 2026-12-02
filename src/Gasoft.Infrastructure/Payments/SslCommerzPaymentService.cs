@@ -145,6 +145,7 @@ public sealed class SslCommerzPaymentService(
             EcommerceOrderId = commerceOrderId,
             UserId = userId,
             TransactionId = transactionId,
+            GatewayProvider = "SslCommerz",
             Status = "Initiated",
             CurrencyCode = "BDT",
             Amount = amountToCollect,
@@ -190,7 +191,9 @@ public sealed class SslCommerzPaymentService(
 
         var initial = await db.PosGatewayPayments.IgnoreQueryFilters()
             .AsNoTracking()
-            .SingleOrDefaultAsync(item => item.TransactionId == transactionId, cancellationToken);
+            .SingleOrDefaultAsync(
+                item => item.TransactionId == transactionId && item.GatewayProvider == "SslCommerz",
+                cancellationToken);
         if (initial is null)
             return new SslCommerzCallbackResult(transactionId, "Unknown");
         if (initial.Status != "Initiated")
@@ -316,7 +319,9 @@ public sealed class SslCommerzPaymentService(
     {
         var payment = await db.PosGatewayPayments.AsNoTracking()
             .SingleOrDefaultAsync(
-                item => item.CompanyId == companyId && item.TransactionId == transactionId,
+                item => item.CompanyId == companyId &&
+                        item.TransactionId == transactionId &&
+                        item.GatewayProvider == "SslCommerz",
                 cancellationToken);
         if (payment is null)
             return null;

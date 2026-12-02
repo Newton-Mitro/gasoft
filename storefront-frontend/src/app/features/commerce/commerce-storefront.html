@@ -85,10 +85,13 @@
   } @else if (order) {
     <main class="order-confirmation">
       <div class="confirmation-card">
-        <span class="confirmation-check">{{ order.status === 'PaymentFailed' || order.status === 'PaymentCancelled' ? '!' : '✓' }}</span>
+        <span class="confirmation-check">{{ order.status === 'PaymentFailed' || order.status === 'PaymentCancelled' || order.status === 'PaymentReview' ? '!' : order.paymentStatus === 'Initiated' ? '…' : '✓' }}</span>
         <span class="store-eyebrow">ORDER {{ order.orderNumber }}</span>
-        <h1>{{ order.status === 'PaymentFailed' ? 'Payment not completed' : order.status === 'PaymentCancelled' ? 'Payment cancelled' : 'Thank you for your order' }}</h1>
+        <h1>{{ order.status === 'PaymentFailed' ? 'Payment not completed' : order.status === 'PaymentCancelled' ? 'Payment cancelled' : order.status === 'PaymentReview' ? 'Payment under review' : order.paymentStatus === 'Initiated' ? 'Confirming your payment' : 'Thank you for your order' }}</h1>
         <p>{{ orderStatusText(order) }}</p>
+        @if (checkingStripePayment) {
+          <p class="payment-confirmation-pending" role="status">Checking your payment with Stripe. Keep this page open; do not pay again.</p>
+        }
         <div class="order-summary">
           <div class="summary-header"><strong>Order summary</strong><span>{{ order.lines.length }} item{{ order.lines.length === 1 ? '' : 's' }}</span></div>
           @for (line of order.lines; track line.productId) {
@@ -379,6 +382,20 @@
                 </div>
                 <div><span>Subtotal</span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
                 <p>Taxes and delivery are confirmed at checkout.</p>
+                @if (store.cashOnDeliveryEnabled || store.sslCommerzEnabled || store.stripeEnabled) {
+                  <fieldset class="cart-payment-methods">
+                    <legend>PAYMENT METHOD</legend>
+                    @if (store.cashOnDeliveryEnabled) {
+                      <label class="cart-payment-option"><app-input type="radio" name="cartPaymentMethod" value="CashOnDelivery" [(ngModel)]="selectedPaymentMethod" /><span><strong>Cash on delivery</strong><small>Pay when your order arrives</small></span><b>COD</b></label>
+                    }
+                    @if (store.sslCommerzEnabled) {
+                      <label class="cart-payment-option"><app-input type="radio" name="cartPaymentMethod" value="SslCommerz" [(ngModel)]="selectedPaymentMethod" /><span><strong>SSLCOMMERZ</strong><small>Secure online payment</small></span><b>SSL</b></label>
+                    }
+                    @if (store.stripeEnabled) {
+                      <label class="cart-payment-option"><app-input type="radio" name="cartPaymentMethod" value="Stripe" [(ngModel)]="selectedPaymentMethod" /><span><strong>Stripe</strong><small>Secure online payment</small></span><b>STRIPE</b></label>
+                    }
+                  </fieldset>
+                }
                 <button class="store-button" type="button" (click)="beginCheckout()">Continue to checkout <span>→</span></button>
                 <a [routerLink]="collectionRoute">Continue shopping</a>
               </aside>
@@ -394,6 +411,16 @@
               <span class="store-eyebrow">ROOM FOR SOMETHING LOVELY</span>
               <h2>Your bag is taking a breather.</h2>
               <p>Find something lovely and it will be waiting here.</p>
+              @if (store.sslCommerzEnabled || store.stripeEnabled) {
+                <section class="cart-payment-note" aria-label="Available online payment methods">
+                  <span class="store-eyebrow">SECURE ONLINE PAYMENT OPTIONS</span>
+                  <div>
+                    @if (store.sslCommerzEnabled) { <b>SSLCOMMERZ</b> }
+                    @if (store.stripeEnabled) { <b>STRIPE</b> }
+                  </div>
+                  <small>Available at checkout when you add items to your bag.</small>
+                </section>
+              }
               <a class="store-button" [routerLink]="collectionRoute">Explore the collection <span>→</span></a>
             </div>
           }
@@ -631,7 +658,7 @@
                     </div>
                   }
                 </section>
-                <div class="checkout-total"><span>Estimated total <small>Taxes are calculated at checkout</small></span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                <div class="checkout-total"><span>Estimated subtotal <small>Tax and final total are calculated when you place the order</small></span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
               </section>
             }
 
@@ -663,6 +690,9 @@
                   @if (store.sslCommerzEnabled) {
                     <label class="payment-option"><app-input type="radio" name="paymentMethod" value="SslCommerz" [(ngModel)]="selectedPaymentMethod" /><span><strong>Pay online securely</strong><small>Cards, mobile banking and more</small></span><b>SSL</b></label>
                   }
+                  @if (store.stripeEnabled) {
+                    <label class="payment-option"><app-input type="radio" name="paymentMethod" value="Stripe" [(ngModel)]="selectedPaymentMethod" /><span><strong>Pay online with Stripe</strong><small>Secure checkout in {{ store.currencyCode }}</small></span><b>STRIPE</b></label>
+                  }
                 </div>
                 <section class="checkout-review" aria-label="Order summary">
                   <div class="checkout-review-heading">
@@ -679,8 +709,8 @@
                 @if (checkoutMessage) {
                   <p class="checkout-validation-message" role="alert">{{ checkoutMessage }}</p>
                 }
-                <div class="checkout-total"><span>Estimated total <small>Taxes are calculated at checkout</small></span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                <p class="checkout-secure">Your order will be saved securely in Gasoft.</p>
+                <div class="checkout-total"><span>Estimated subtotal <small>Tax and final total are calculated when you place the order</small></span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                <p class="checkout-secure">Your order will be saved securely in Gasoft. @if (selectedPaymentMethod === 'Stripe' || selectedPaymentMethod === 'SslCommerz') { The secure payment page shows your final amount before you authorize payment. }</p>
               </section>
             }
             @if (checkoutStep === 1) {
@@ -697,7 +727,7 @@
             @if (checkoutStep === 3) {
               <div class="checkout-navigation">
                 <button type="button" class="checkout-back" (click)="goToCheckoutStep(2)">← Back to delivery</button>
-                <button type="submit" class="store-button place-order" [disabled]="submitting">{{ submitting ? 'Placing your order…' : selectedPaymentMethod === 'SslCommerz' ? 'Continue to secure payment' : 'Place order' }} <span>→</span></button>
+                <button type="submit" class="store-button place-order" [disabled]="submitting">{{ submitting ? 'Placing your order…' : selectedPaymentMethod === 'SslCommerz' ? 'Continue to secure payment' : selectedPaymentMethod === 'Stripe' ? 'Continue to Stripe' : 'Place order' }} <span>→</span></button>
               </div>
             }
           </form>

@@ -69,6 +69,9 @@ services:
       Payments__SSLCOMMERZ__StorePassword: ${SSLCOMMERZ_STORE_PASSWORD:-}
       Payments__SSLCOMMERZ__Sandbox: ${SSLCOMMERZ_SANDBOX:-true}
       Payments__SSLCOMMERZ__CallbackBaseUrl: ${SSLCOMMERZ_CALLBACK_BASE_URL:-}
+      Payments__Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
+      Payments__Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
+      Payments__Stripe__ApiBaseUrl: ${STRIPE_API_BASE_URL:-http://localhost:5035}
     ports:
       - "${API_PORT:-5035}:8080"
     extra_hosts:

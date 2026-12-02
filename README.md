@@ -57,6 +57,8 @@ Store customer accounts use email verification and password-reset links. In Deve
 
 To enable POS or storefront online payments, add your SSLCOMMERZ sandbox `store_id` and `store_passwd` to `.env` as `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD`. Keep `SSLCOMMERZ_SANDBOX=true` while testing and set `SSLCOMMERZ_CALLBACK_BASE_URL` to the public HTTPS origin of the API. SSLCOMMERZ must be able to reach the success, failure, cancellation, and IPN callback routes; a localhost URL is not reachable by the gateway. Customers return to the POS at `POS_URL` and to the standalone storefront at `STOREFRONT_URL`; `APP_URL` remains the main app origin. After changing gateway configuration, restart the API with `docker compose up -d api`.
 
+Stripe can be enabled alongside SSLCOMMERZ for POS and for each storefront. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `.env`, configure `STRIPE_API_BASE_URL` to the public API origin (default `http://localhost:5035`), and register `POST <API-origin>/api/v1/payments/stripe/webhook` in Stripe for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired` events. Use Stripe test keys and a test webhook secret while developing. In Docker, restart with `docker compose up -d api`; in Store settings, enable Stripe for each store that should offer it. The POS has a Stripe option as well; configure both credentials before use. POS split tenders can combine Stripe with cash, bank transfer, mobile wallet, or other tenders; a separate manual card tender cannot be combined with Stripe. Stripe Checkout is hosted by Stripe; the API verifies the session and signed webhook before marking orders paid or posting POS sales. Keep secret keys server-side. For local webhook testing, run `stripe listen --forward-to localhost:5035/api/v1/payments/stripe/webhook` and set its printed signing secret as `STRIPE_WEBHOOK_SECRET`.
+
 Start the app from the repository root:
 
 ```sh
@@ -65,7 +67,7 @@ docker compose up --build -d
 
 Compose starts PostgreSQL, applies the EF Core migrations to its persistent database volume, and then starts the API, main app, standalone storefront app, and POS app. Open Gasoft at [http://localhost:4200](http://localhost:4200), the configured store at [http://localhost:4301](http://localhost:4301), and POS at [http://localhost:4300](http://localhost:4300). From another device on the same network, use `http://<LAN-IP>:4200`, `http://<LAN-IP>:4301`, or `http://<LAN-IP>:4300`. Set `APP_URL`, `STOREFRONT_URL`, and `POS_URL` in `.env` to the corresponding LAN URLs when generated links should open on other devices. Commerce admin is part of Gasoft at `/commerce`. Set `STOREFRONT_STORE_SLUG` in `.env` to choose which published store the standalone storefront opens at its base URL; each store also remains available at `/shop/<store-slug>`. Orders are fulfilled into Gasoft invoices and inventory. POS has its own sign-in session, cashier-focused design, and uses the existing API. The API health check is at `http://localhost:${API_PORT:-5035}/health` (5035 by default).
 
-Each store is available at `/shop/<store-slug>` in the standalone storefront app. The base URL opens the store selected by `STOREFRONT_STORE_SLUG` in `.env` (defaults to `apple`). Set `STOREFRONT_URL` to the public HTTPS origin for customer email links and payment returns; set `APP_URL` to the main app origin. Configure a publicly reachable HTTPS `SSLCOMMERZ_CALLBACK_BASE_URL` as above.
+Each store is available at `/shop/<store-slug>` in the standalone storefront app. The base URL opens the store selected by `STOREFRONT_STORE_SLUG` in `.env` (defaults to `apple`). Set `STOREFRONT_URL` to the public HTTPS origin for customer email links and payment returns; set `APP_URL` to the main app origin. Configure a publicly reachable HTTPS `SSLCOMMERZ_CALLBACK_BASE_URL` as above. For Stripe returns and webhooks, `STRIPE_API_BASE_URL` must be reachable by the customer's browser and registered in the Stripe dashboard.
 
 Stop the containers with `docker compose down`. The PostgreSQL database and uploaded files are stored in persistent volumes. To permanently delete the database and uploads, use `docker compose down --volumes`; this is destructive.
 
@@ -153,6 +155,16 @@ dotnet user-secrets set "App:CommerceUrl" "https://<public-storefront-host>" --p
 
 The credentials stay server-side. The POS redirects to the hosted SSLCOMMERZ checkout and the API verifies the transaction before posting its invoice and payment. For storefront orders, verification marks the order paid but does not post accounting or deduct stock; an admin does that by fulfilling the order in Gasoft Commerce. Production mode should only be enabled with production merchant credentials and a production HTTPS deployment.
 
+To use Stripe with a locally launched API, configure API user secrets instead of `.env`:
+
+```sh
+dotnet user-secrets set "Payments:Stripe:SecretKey" "<stripe-secret-key>" --project src/Gasoft.Api
+dotnet user-secrets set "Payments:Stripe:WebhookSecret" "<stripe-webhook-signing-secret>" --project src/Gasoft.Api
+dotnet user-secrets set "Payments:Stripe:ApiBaseUrl" "https://<public-api-host>" --project src/Gasoft.Api
+```
+
+In Stripe, register `https://<public-api-host>/api/v1/payments/stripe/webhook` for checkout session completion, async success/failure, and expiration events. Use Stripe test credentials before production.
+
 The AI assistant retries transient Ollama 502/503/504 responses up to twice with a short backoff. If the local Ollama server is unreachable or the configured model is missing, the assistant displays an actionable error.
 
 ### 3. Initialize the database
@@ -213,7 +225,7 @@ npm ci
 npm start
 ```
 
-Commerce administration is available at [http://localhost:14200/commerce](http://localhost:14200/commerce) after signing in to the main app. In Store settings, choose a unique URL slug and publish the store. Set `STOREFRONT_STORE_SLUG` in the repository-root `.env` to select the shop shown at `http://localhost:14301`; customers can also browse any store at `http://localhost:14301/shop/<store-slug>` and check out as guests or optionally register/sign in with email and password. Customer accounts require email verification, include password reset and show recent orders placed while signed in; they are store-scoped and separate from workspace staff accounts. COD orders await payment confirmation during fulfillment; SSLCOMMERZ orders await verified payment. Fulfillment posts the sale to Gasoft and updates inventory. For online payments, the API needs gateway credentials and a publicly reachable HTTPS callback URL; local gateway testing requires a public tunnel or deployed API.
+Commerce administration is available at [http://localhost:14200/commerce](http://localhost:14200/commerce) after signing in to the main app. In Store settings, choose a unique URL slug and publish the store. Set `STOREFRONT_STORE_SLUG` in the repository-root `.env` to select the shop shown at `http://localhost:14301`; customers can also browse any store at `http://localhost:14301/shop/<store-slug>` and check out as guests or optionally register/sign in with email and password. Customer accounts require email verification, include password reset and show recent orders placed while signed in; they are store-scoped and separate from workspace staff accounts. COD orders await payment confirmation during fulfillment; SSLCOMMERZ and Stripe orders await verified payment. Fulfillment posts the sale to Gasoft and updates inventory. For online payments, the API needs gateway credentials and a publicly reachable HTTPS callback URL; local gateway testing requires a public tunnel or deployed API.
 
 ## Tests and production build
 

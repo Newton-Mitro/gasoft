@@ -145,6 +145,22 @@ export interface SslCommerzPaymentStatus {
   sale: PosSaleResult | null;
 }
 
+export interface StartStripePaymentInput {
+  sale: PosSaleInput;
+  stripeAmount: number;
+  customerEmail?: string | null;
+}
+
+export interface StartStripePaymentResult {
+  transactionId: string;
+  gatewayUrl: string;
+}
+
+export interface StripePaymentStatus {
+  status: string;
+  sale: PosSaleResult | null;
+}
+
 export interface PosTender {
   method: 'Cash' | 'Card' | 'Bank transfer' | 'Mobile wallet' | 'Other';
   amount: number;
@@ -263,6 +279,25 @@ export class PosApiService {
   ): Observable<SslCommerzPaymentStatus> {
     return this.http.get<SslCommerzPaymentStatus>(
       this.companyUrl(companyId, `pos/sslcommerz/${encodeURIComponent(transactionId)}`),
+    );
+  }
+
+  startStripePayment(
+    companyId: number,
+    payload: StartStripePaymentInput,
+  ): Observable<StartStripePaymentResult> {
+    return this.http.post<StartStripePaymentResult>(
+      this.companyUrl(companyId, 'pos/stripe'),
+      payload,
+    );
+  }
+
+  getStripePaymentStatus(
+    companyId: number,
+    transactionId: string,
+  ): Observable<StripePaymentStatus> {
+    return this.http.get<StripePaymentStatus>(
+      this.companyUrl(companyId, `pos/stripe/${encodeURIComponent(transactionId)}`),
     );
   }
 

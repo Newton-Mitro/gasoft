@@ -78,6 +78,7 @@ export class CommerceDashboard implements OnInit {
     isEnabled: false,
     cashOnDeliveryEnabled: true,
     sslCommerzEnabled: false,
+    stripeEnabled: false,
   };
   search = '';
   loading = true;
@@ -267,6 +268,7 @@ export class CommerceDashboard implements OnInit {
           isEnabled: settings.isEnabled,
           cashOnDeliveryEnabled: settings.cashOnDeliveryEnabled,
           sslCommerzEnabled: settings.sslCommerzEnabled,
+          stripeEnabled: settings.stripeEnabled,
         };
         this.saving = false;
         this.toast.success(settings.isEnabled ? 'Your public store is published.' : 'Store settings saved.', {
@@ -359,6 +361,7 @@ export class CommerceDashboard implements OnInit {
           isEnabled: result.storeSettings.isEnabled,
           cashOnDeliveryEnabled: result.storeSettings.cashOnDeliveryEnabled,
           sslCommerzEnabled: result.storeSettings.sslCommerzEnabled,
+          stripeEnabled: result.storeSettings.stripeEnabled,
         };
         this.loading = false;
         this.changeDetector.markForCheck();

@@ -272,6 +272,7 @@ html[data-theme='dark'] .store-toast .hot-toast-close-btn { filter: invert(1); }
 .confirmation-check { display: grid; width: 48px; height: 48px; place-content: center; margin: 0 auto 17px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-size: 21px; font-weight: 600; }
 .confirmation-card h1 { margin: 9px 0 7px; color: var(--text-strong); font-family: Georgia, serif; font-size: 27px; font-weight: 400; }
 .confirmation-card > p { margin: 0 auto 20px; color: var(--text-muted); font-size: 10px; line-height: 1.65; }
+.payment-confirmation-pending { padding: 10px 12px; border: 1px solid var(--border); background: var(--surface-muted); }
 .order-summary { padding: 14px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: left; }
 .summary-header { display: flex; justify-content: space-between; margin-bottom: 9px; color: var(--text-strong); font-size: 9px; }
 .summary-header span { color: var(--text-muted); font-size: 8px; }
@@ -1359,6 +1360,67 @@ img.account-auth-mark { display: block; width: 70px; height: 48px; padding: 0; b
     text-decoration: none;
   }
   .store-cart-summary > a { text-align: center; }
+  .cart-payment-methods,
+  .cart-payment-note {
+    display: grid;
+    min-width: 0;
+    gap: 8px;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--surface) 72%, var(--accent-soft));
+  }
+  .cart-payment-methods legend {
+    padding: 0 5px;
+    color: var(--text-muted);
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 1px;
+  }
+  .cart-payment-option {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    cursor: pointer;
+  }
+  .cart-payment-option > span {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 3px;
+  }
+  .cart-payment-option strong {
+    color: var(--text-strong);
+    font-size: 10px;
+  }
+  .cart-payment-option small,
+  .cart-payment-note small {
+    color: var(--text-muted);
+    font-size: 8px;
+    line-height: 1.4;
+  }
+  .cart-payment-option > b,
+  .cart-payment-note b {
+    padding: 5px 6px;
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 7px;
+    letter-spacing: .3px;
+  }
+  .cart-payment-note {
+    justify-items: center;
+    max-width: 360px;
+  }
+  .cart-payment-note > .store-eyebrow { font-size: 8px; }
+  .cart-payment-note > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
   .store-cart-empty {
     position: relative;
     isolation: isolate;

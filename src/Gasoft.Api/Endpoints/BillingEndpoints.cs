@@ -5,6 +5,7 @@ using Gasoft.Application.Pos;
 using Gasoft.Infrastructure.Payments;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
+using System.Text.Json;
 
 namespace Gasoft.Api.Endpoints;
 
@@ -12,6 +13,71 @@ public static class BillingEndpoints
 {
     public static IEndpointRouteBuilder MapBillingEndpoints(this IEndpointRouteBuilder app)
     {
+        var stripePayments = app.MapGroup("/api/v1/payments/stripe").AllowAnonymous();
+        stripePayments.MapPost("/webhook", async (
+            HttpRequest request,
+            IStripePaymentService service,
+            CancellationToken cancellationToken) =>
+        {
+            var signature = request.Headers["Stripe-Signature"].ToString();
+            using var reader = new StreamReader(request.Body);
+            var payload = await reader.ReadToEndAsync(cancellationToken);
+            try
+            {
+                await service.HandleWebhookAsync(payload, signature, cancellationToken);
+                return Results.Ok();
+            }
+            catch (StripeWebhookSignatureException)
+            {
+                return Results.BadRequest(new { error = "The Stripe webhook signature is invalid." });
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = "The Stripe webhook payload is invalid." });
+            }
+        });
+
+        stripePayments.MapGet("/return", async (
+            string transactionId,
+            string? sessionId,
+            IStripePaymentService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var result = await service.HandleReturnAsync(
+                    transactionId,
+                    sessionId,
+                    cancelled: false,
+                    cancellationToken);
+                return Results.Redirect(result.RedirectUrl);
+            }
+            catch (KeyNotFoundException exception)
+            {
+                return Results.NotFound(new { error = exception.Message });
+            }
+        });
+
+        stripePayments.MapGet("/cancel", async (
+            string transactionId,
+            IStripePaymentService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var result = await service.HandleReturnAsync(
+                    transactionId,
+                    sessionId: null,
+                    cancelled: true,
+                    cancellationToken);
+                return Results.Redirect(result.RedirectUrl);
+            }
+            catch (KeyNotFoundException exception)
+            {
+                return Results.NotFound(new { error = exception.Message });
+            }
+        });
+
         var sslCommerzCallbacks = app.MapGroup("/api/v1/payments/sslcommerz");
         foreach (var callbackKind in new[] { "success", "fail", "cancel", "ipn" })
         {
@@ -147,6 +213,52 @@ public static class BillingEndpoints
             long companyId,
             string transactionId,
             ISslCommerzPaymentService service,
+            CancellationToken cancellationToken) =>
+        {
+            var status = await service.GetStatusAsync(companyId, transactionId, cancellationToken);
+            return status is null ? Results.NotFound() : Results.Ok(status);
+        });
+
+        companies.MapPost("/pos/stripe", async (
+            long companyId,
+            StartStripePaymentRequest request,
+            IStripePaymentService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                return Results.Ok(await service.StartAsync(companyId, request, cancellationToken));
+            }
+            catch (StripePaymentValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors.ToDictionary());
+            }
+            catch (StripeGatewayUnavailableException exception)
+            {
+                return Results.Problem(exception.Message, statusCode: 503);
+            }
+            catch (StripeGatewayException exception)
+            {
+                return Results.Problem(exception.Message, statusCode: 502);
+            }
+            catch (BillingValidationException exception)
+            {
+                return ValidationProblem(exception);
+            }
+            catch (BillingConflictException exception)
+            {
+                return Results.Conflict(new { error = exception.Message });
+            }
+            catch (KeyNotFoundException exception)
+            {
+                return Results.NotFound(new { error = exception.Message });
+            }
+        });
+
+        companies.MapGet("/pos/stripe/{transactionId}", async (
+            long companyId,
+            string transactionId,
+            IStripePaymentService service,
             CancellationToken cancellationToken) =>
         {
             var status = await service.GetStatusAsync(companyId, transactionId, cancellationToken);

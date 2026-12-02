@@ -33,10 +33,17 @@ interface CartLine {
   quantity: number;
 }
 
+interface PendingPaymentCart {
+  orderNumber: string;
+  lines: Array<{ productId: number; quantity: number }>;
+}
+
 const HOME_PRODUCTS_BATCH_SIZE = 4;
 const HOME_PRODUCTS_INITIAL_COUNT = 3;
 const COLLECTION_PRODUCTS_BATCH_SIZE = 8;
 const COLLECTION_PRODUCTS_INITIAL_COUNT = 8;
+const STRIPE_STATUS_POLL_INTERVAL_MS = 1500;
+const STRIPE_STATUS_POLL_MAX_ATTEMPTS = 20;
 
 type CustomerAccountMode = 'login' | 'register' | 'forgot' | 'reset';
 type CheckoutStep = 1 | 2 | 3;
@@ -81,6 +88,9 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   homeProductsVisibleCount = HOME_PRODUCTS_INITIAL_COUNT;
   collectionProductsVisibleCount = COLLECTION_PRODUCTS_INITIAL_COUNT;
   private productsObserver: IntersectionObserver | null = null;
+  private stripeStatusPollTimer: number | undefined;
+  checkingStripePayment = false;
+  private paymentReturnInProgress = false;
   accountForm = {
     displayName: '',
     email: '',
@@ -143,6 +153,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.productsObserver?.disconnect();
+    if (this.stripeStatusPollTimer !== undefined) window.clearTimeout(this.stripeStatusPollTimer);
   }
 
   private initializeStorefront(): void {
@@ -174,7 +185,9 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     }
 
     if (this.orderNumber) {
-      this.loadOrder();
+      const stripeReturn = params.has('stripe_transaction');
+      this.paymentReturnInProgress = stripeReturn || params.has('payment');
+      this.loadOrder(stripeReturn);
       return;
     }
 
@@ -406,7 +419,14 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       this.customer.customerName = this.customerSession.displayName;
       this.customer.email = this.customerSession.email;
     }
-    this.selectedPaymentMethod = this.store.cashOnDeliveryEnabled ? 'CashOnDelivery' : 'SslCommerz';
+    const availablePaymentMethods = [
+      this.store.cashOnDeliveryEnabled ? 'CashOnDelivery' : null,
+      this.store.sslCommerzEnabled ? 'SslCommerz' : null,
+      this.store.stripeEnabled ? 'Stripe' : null,
+    ].filter((method): method is string => method !== null);
+    if (!availablePaymentMethods.includes(this.selectedPaymentMethod)) {
+      this.selectedPaymentMethod = availablePaymentMethods[0] ?? '';
+    }
     this.checkoutOpen = true;
   }
 
@@ -442,6 +462,10 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     }
     if (!this.selectedPaymentMethod) {
       this.checkoutMessage = 'Please choose a payment method.';
+      return;
+    }
+    if (!this.isPaymentMethodEnabled(this.selectedPaymentMethod)) {
+      this.checkoutMessage = 'That payment method is no longer available. Choose another option.';
       return;
     }
     if (this.selectedPaymentMethod === 'SslCommerz' && !this.customer.postalCode.trim()) {
@@ -543,7 +567,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   }
 
   placeOrder(): void {
-    if (!this.store || !this.cartLines.length) return;
+    if (!this.store || !this.cartLines.length || this.submitting) return;
     const request: CreateCommerceOrder = {
       customerName: this.customer.customerName.trim(),
       email: this.customerSession?.email ?? this.customer.email.trim(),
@@ -568,6 +592,23 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       next: order => {
         this.submitting = false;
         if (order.gatewayUrl) {
+          try {
+            sessionStorage.setItem(
+              this.pendingPaymentCartKey(),
+              JSON.stringify({
+                orderNumber: order.orderNumber,
+                lines: this.cartLines.map(line => ({
+                  productId: line.product.id,
+                  quantity: line.quantity,
+                })),
+              } satisfies PendingPaymentCart),
+            );
+          } catch {
+            this.checkoutMessage = 'We could not save your bag for the payment redirect. Please try again.';
+            this.toast.error(this.checkoutMessage, { className: 'store-toast store-toast-error' });
+            this.changeDetector.markForCheck();
+            return;
+          }
           window.location.assign(order.gatewayUrl);
           return;
         }
@@ -584,20 +625,26 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       },
       error: error => {
         this.submitting = false;
-        this.toast.error(
-          apiErrorMessage(error, 'We could not submit your order. Please review the details and try again.'),
-          { className: 'store-toast store-toast-error' },
+        this.checkoutMessage = apiErrorMessage(
+          error,
+          'We could not submit your order. Please review the details and try again.',
         );
+        this.toast.error(this.checkoutMessage, { className: 'store-toast store-toast-error' });
         this.changeDetector.markForCheck();
       },
     });
   }
 
   returnToStore(): void {
+    if (this.stripeStatusPollTimer !== undefined) {
+      window.clearTimeout(this.stripeStatusPollTimer);
+      this.stripeStatusPollTimer = undefined;
+    }
+    this.checkingStripePayment = false;
     this.order = null;
     this.orderNumber = null;
     this.loading = false;
-    this.cart.clear();
+    this.paymentReturnInProgress = false;
     window.history.replaceState({}, '', `/shop/${encodeURIComponent(this.storeSlug)}`);
     this.loadStore();
   }
@@ -606,6 +653,8 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     if (order.status === 'Fulfilled') return 'Your order has been fulfilled.';
     if (order.paymentStatus === 'Paid') return 'Payment confirmed. The store is preparing your order.';
     if (order.paymentStatus === 'Due') return 'Your order is reserved. Payment will be collected on delivery.';
+    if (order.paymentStatus === 'Initiated')
+      return 'Payment is being confirmed. Do not start another payment for this order.';
     if (order.status === 'PaymentFailed') return 'The online payment did not complete. Please contact the store.';
     if (order.status === 'PaymentCancelled') return 'The online payment was cancelled.';
     if (order.status === 'PaymentReview') return 'The payment is being reviewed. Please contact the store if you need help.';
@@ -613,7 +662,9 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   }
 
   paymentMethodLabel(method: string): string {
-    return method === 'SslCommerz' ? 'SSLCOMMERZ online payment' : 'Cash on delivery';
+    if (method === 'SslCommerz') return 'SSLCOMMERZ online payment';
+    if (method === 'Stripe') return 'Stripe online payment';
+    return 'Cash on delivery';
   }
 
   private loadStore(): void {
@@ -639,17 +690,31 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     if (favicon) favicon.href = logoUrl || '/favicon.svg';
   }
 
-  private loadOrder(): void {
-    this.loading = true;
+  private loadOrder(pollStripe = false, attempt = 0): void {
+    if (!pollStripe || !this.order) this.loading = true;
     this.error = '';
+    this.checkingStripePayment = pollStripe;
     this.api.getPublicOrder(this.storeSlug, this.orderNumber!).subscribe({
       next: order => {
         this.order = order;
         this.loading = false;
+        this.restorePendingPaymentCart(order);
+        if (pollStripe &&
+            order.paymentStatus === 'Initiated' &&
+            attempt < STRIPE_STATUS_POLL_MAX_ATTEMPTS) {
+          this.stripeStatusPollTimer = window.setTimeout(
+            () => this.loadOrder(true, attempt + 1),
+            STRIPE_STATUS_POLL_INTERVAL_MS,
+          );
+        } else if (pollStripe) {
+          this.checkingStripePayment = false;
+          window.history.replaceState({}, '', window.location.pathname);
+        }
         this.changeDetector.markForCheck();
       },
       error: error => {
         this.loading = false;
+        this.checkingStripePayment = false;
         this.error = apiErrorMessage(error, 'We could not find this order.');
         this.changeDetector.markForCheck();
       },
@@ -733,6 +798,87 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     this.accountMessage = apiErrorMessage(error, fallback);
     this.changeDetector.markForCheck();
   }
+
+  private isPaymentMethodEnabled(method: string): boolean {
+    if (!this.store) return false;
+    if (method === 'CashOnDelivery') return this.store.cashOnDeliveryEnabled;
+    if (method === 'SslCommerz') return this.store.sslCommerzEnabled;
+    if (method === 'Stripe') return this.store.stripeEnabled;
+    return false;
+  }
+
+  private cartMatchesOrder(order: CommerceOrder): boolean {
+    const orderedQuantities = new Map<number, number>();
+    for (const line of order.lines) {
+      orderedQuantities.set(
+        line.productId,
+        (orderedQuantities.get(line.productId) ?? 0) + line.quantity,
+      );
+    }
+
+    return this.cart.size === orderedQuantities.size &&
+      [...orderedQuantities].every(([productId, quantity]) => this.cart.get(productId) === quantity);
+  }
+
+  private pendingPaymentCartKey(): string {
+    return `gasoft.storePendingPayment.${this.storeSlug}`;
+  }
+
+  private restorePendingPaymentCart(order: CommerceOrder): void {
+    const key = this.pendingPaymentCartKey();
+    const serialized = sessionStorage.getItem(key);
+    if (!serialized) {
+      if (this.paymentReturnInProgress &&
+          order.paymentStatus === 'Paid' &&
+          this.cartMatchesOrder(order)) {
+        this.cart.clear();
+      }
+      return;
+    }
+
+    let pending: unknown;
+    try {
+      pending = JSON.parse(serialized);
+    } catch {
+      sessionStorage.removeItem(key);
+      this.toast.error('We could not restore your saved bag after payment.', {
+        className: 'store-toast store-toast-error',
+      });
+      return;
+    }
+
+    if (!isPendingPaymentCart(pending)) {
+      sessionStorage.removeItem(key);
+      this.toast.error('We could not restore your saved bag after payment.', {
+        className: 'store-toast store-toast-error',
+      });
+      return;
+    }
+    if (pending.orderNumber !== order.orderNumber || !this.pendingCartMatchesOrder(pending, order)) return;
+
+    if (order.paymentStatus === 'Paid') {
+      if (this.cartMatchesOrder(order)) this.cart.clear();
+      sessionStorage.removeItem(key);
+      return;
+    }
+
+    for (const line of pending.lines) this.cart.set(line.productId, line.quantity);
+    if (order.paymentStatus !== 'Initiated') sessionStorage.removeItem(key);
+  }
+
+  private pendingCartMatchesOrder(pending: PendingPaymentCart, order: CommerceOrder): boolean {
+    const quantities = new Map<number, number>();
+    for (const line of pending.lines) quantities.set(line.productId, line.quantity);
+    const orderQuantities = new Map<number, number>();
+    for (const line of order.lines) {
+      orderQuantities.set(
+        line.productId,
+        (orderQuantities.get(line.productId) ?? 0) + line.quantity,
+      );
+    }
+    return quantities.size === orderQuantities.size &&
+      [...orderQuantities].every(([productId, quantity]) => quantities.get(productId) === quantity);
+  }
 }
 
 function storefrontConfigSlug(value: unknown): string | null {
@@ -742,4 +888,24 @@ function storefrontConfigSlug(value: unknown): string | null {
 
   const slug = value.storeSlug.trim();
   return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? slug : null;
+}
+
+function isPendingPaymentCart(value: unknown): value is PendingPaymentCart {
+  if (typeof value !== 'object' || value === null || !('orderNumber' in value) || !('lines' in value)) {
+    return false;
+  }
+  return typeof value.orderNumber === 'string' &&
+    Array.isArray(value.lines) &&
+    value.lines.every(line =>
+      typeof line === 'object' &&
+      line !== null &&
+      'productId' in line &&
+      typeof line.productId === 'number' &&
+      Number.isSafeInteger(line.productId) &&
+      'quantity' in line &&
+      typeof line.quantity === 'number' &&
+      Number.isSafeInteger(line.quantity) &&
+      line.productId > 0 &&
+      line.quantity > 0 &&
+      line.quantity <= 1000);
 }

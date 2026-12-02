@@ -6,7 +6,8 @@ public sealed record UpdateCommerceStoreSettingsRequest(
     string StoreSlug,
     bool IsEnabled,
     bool CashOnDeliveryEnabled,
-    bool SslCommerzEnabled);
+    bool SslCommerzEnabled,
+    bool StripeEnabled);
 
 public sealed record CommerceStoreSettingsDto(
     long CompanyId,
@@ -15,7 +16,8 @@ public sealed record CommerceStoreSettingsDto(
     string CurrencyCode,
     bool IsEnabled,
     bool CashOnDeliveryEnabled,
-    bool SslCommerzEnabled);
+    bool SslCommerzEnabled,
+    bool StripeEnabled);
 
 public sealed record PublicStoreDto(
     string StoreSlug,
@@ -23,6 +25,7 @@ public sealed record PublicStoreDto(
     string CurrencyCode,
     bool CashOnDeliveryEnabled,
     bool SslCommerzEnabled,
+    bool StripeEnabled,
     IReadOnlyList<PublicStoreProductDto> Products,
     string? LogoUrl = null);
 

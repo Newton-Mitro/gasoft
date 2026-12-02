@@ -7,6 +7,7 @@ public sealed class PosGatewayPayment : TenantOwnedEntity
     public long? EcommerceOrderId { get; set; }
     public long UserId { get; set; }
     public required string TransactionId { get; set; }
+    public string GatewayProvider { get; set; } = "SslCommerz";
     public required string Status { get; set; }
     public required string CurrencyCode { get; set; }
     public decimal Amount { get; set; }

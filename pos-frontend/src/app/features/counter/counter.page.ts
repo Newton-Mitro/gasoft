@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { forkJoin, tap } from 'rxjs';
@@ -18,6 +18,7 @@ import {
   PosSettings,
   PosTender,
   StartSslCommerzPaymentInput,
+  StartStripePaymentInput,
 } from '../../core/pos-api.service';
 import { posBranding } from '../../core/pos-branding';
 
@@ -27,14 +28,16 @@ interface CartLine {
 }
 
 interface SplitTenderLine {
-  method: PosTender['method'];
+  method: PosTender['method'] | 'Stripe';
   amount: number | null;
 }
 
 type SettingKey = keyof PosSettings;
 
-type PaymentMethod = PosTender['method'] | 'SSLCOMMERZ';
+type PaymentMethod = PosTender['method'] | 'SSLCOMMERZ' | 'Stripe';
 type PaymentMode = 'single' | 'split';
+const SSL_PENDING_ORDER_KEY = 'gasoft.pos.pending-sslcommerz';
+const STRIPE_PENDING_ORDER_KEY = 'gasoft.pos.pending-stripe';
 
 interface PendingPaymentOrder {
   transactionId: string;
@@ -76,14 +79,16 @@ const PAYMENT_METHODS: PaymentMethod[] = [
   'Mobile wallet',
   'Other',
   'SSLCOMMERZ',
+  'Stripe',
 ];
 
-const SPLIT_PAYMENT_METHODS: PosTender['method'][] = [
+const SPLIT_PAYMENT_METHODS: SplitTenderLine['method'][] = [
   'Cash',
   'Card',
   'Bank transfer',
   'Mobile wallet',
   'Other',
+  'Stripe',
 ];
 
 @Component({
@@ -91,7 +96,7 @@ const SPLIT_PAYMENT_METHODS: PosTender['method'][] = [
   imports: [FormsModule],
   templateUrl: './counter.page.html',
 })
-export class CounterPage implements OnInit {
+export class CounterPage implements OnInit, OnDestroy {
   private readonly api = inject(PosApiService);
   private readonly auth = inject(PosAuthService);
   private readonly router = inject(Router);
@@ -151,6 +156,7 @@ export class CounterPage implements OnInit {
   payerPostalCode = '';
   payerCountry = '';
   lastSale: PosSaleResult | null = null;
+  private stripePollTimer: number | undefined;
 
   ngOnInit(): void {
     const companyId = this.auth.companyId();
@@ -169,6 +175,11 @@ export class CounterPage implements OnInit {
     this.loadSettings(companyId);
     this.loadCustomers();
     this.resumeSslCommerzPayment(companyId);
+    this.resumeStripePayment(companyId);
+  }
+
+  ngOnDestroy(): void {
+    if (this.stripePollTimer !== undefined) window.clearTimeout(this.stripePollTimer);
   }
 
   retryLoad(): void {
@@ -436,8 +447,9 @@ export class CounterPage implements OnInit {
     const due = this.amountToCollect;
     const methods = this.splitTenders.map(tender => tender.method);
     return this.splitTenders.length >= 2 &&
-      this.splitTenders.length <= SPLIT_PAYMENT_METHODS.length &&
+      this.splitTenders.length <= 5 &&
       new Set(methods).size === methods.length &&
+      !(methods.includes('Card') && methods.includes('Stripe')) &&
       this.splitTenders.every(tender => Number.isFinite(tender.amount) && Number(tender.amount) > 0) &&
       Number.isFinite(due) &&
       Math.abs(this.splitTenderTotal - due) < 0.000001;
@@ -447,12 +459,26 @@ export class CounterPage implements OnInit {
     const difference = this.amountToCollect - this.splitTenderTotal;
     if (this.splitTenders.some(tender => !Number.isFinite(tender.amount) || Number(tender.amount) <= 0))
       return 'Enter a positive amount for each method.';
-    if (new Set(this.splitTenders.map(tender => tender.method)).size !== this.splitTenders.length)
+    const methods = this.splitTenders.map(tender => tender.method);
+    if (methods.includes('Card') && methods.includes('Stripe'))
+      return 'Stripe is recorded as the card tender; choose another method for the remainder.';
+    if (new Set(methods).size !== this.splitTenders.length)
       return 'Use each payment method once.';
     if (Math.abs(difference) < 0.000001) return 'Fully allocated';
     return difference > 0
       ? `Remaining ${this.formatMoney(difference)}`
       : `Over by ${this.formatMoney(Math.abs(difference))}`;
+  }
+
+  get usesStripePayment(): boolean {
+    return this.paymentMode === 'single'
+      ? this.paymentMethod === 'Stripe'
+      : this.splitTenders.some(tender => tender.method === 'Stripe');
+  }
+
+  get stripeAmountToCollect(): number {
+    if (this.paymentMode === 'single') return this.amountToCollect;
+    return Number(this.splitTenders.find(tender => tender.method === 'Stripe')?.amount ?? 0);
   }
 
   isPositiveAmount(value: number | string): boolean {
@@ -461,7 +487,10 @@ export class CounterPage implements OnInit {
 
   startSplitPayment(): void {
     if (this.paymentMode === 'split') return;
-    const firstMethod = this.paymentMethod === 'SSLCOMMERZ' ? 'Cash' : this.paymentMethod;
+    const firstMethod =
+      this.paymentMethod === 'SSLCOMMERZ' || this.paymentMethod === 'Stripe'
+        ? 'Cash'
+        : this.paymentMethod;
     const secondMethod = SPLIT_PAYMENT_METHODS.find(method => method !== firstMethod);
     if (!secondMethod) return;
     this.paymentMode = 'split';
@@ -482,7 +511,7 @@ export class CounterPage implements OnInit {
   }
 
   addSplitTender(): void {
-    if (this.splitTenders.length >= SPLIT_PAYMENT_METHODS.length) return;
+    if (this.splitTenders.length >= 5) return;
     const method = SPLIT_PAYMENT_METHODS.find(candidate =>
       !this.splitTenders.some(tender => tender.method === candidate),
     );
@@ -497,8 +526,13 @@ export class CounterPage implements OnInit {
     this.error = '';
   }
 
-  isSplitMethodInUse(method: PosTender['method'], currentIndex: number): boolean {
-    return this.splitTenders.some((tender, index) => index !== currentIndex && tender.method === method);
+  isSplitMethodInUse(method: SplitTenderLine['method'], currentIndex: number): boolean {
+    const otherMethods = this.splitTenders
+      .filter((_, index) => index !== currentIndex)
+      .map(tender => tender.method);
+    return otherMethods.includes(method) ||
+      method === 'Stripe' && otherMethods.includes('Card') ||
+      method === 'Card' && otherMethods.includes('Stripe');
   }
 
   setInstallmentPlanEnabled(enabled: boolean): void {
@@ -647,15 +681,23 @@ export class CounterPage implements OnInit {
       return;
     }
     const reference = `${localDate().replace(/-/g, '')}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-    const method: PosTender['method'] = this.paymentMethod === 'SSLCOMMERZ' ? 'Card' : this.paymentMethod;
+    const method: PosTender['method'] =
+      this.paymentMethod === 'SSLCOMMERZ' || this.paymentMethod === 'Stripe'
+        ? 'Card'
+        : this.paymentMethod;
     const tenders: PosTender[] = due <= 0
       ? []
       : this.paymentMode === 'split'
-        ? this.splitTenders.map(tender => ({
-            ...tender,
-            amount: Number(tender.amount),
-            settlementAccountId: this.accountForMethod(tender.method),
-          }))
+        ? this.splitTenders.flatMap(tender => {
+            if (tender.method === 'Stripe') return [];
+            return [{
+              method: tender.method,
+              amount: Number(tender.amount),
+              settlementAccountId: this.accountForMethod(tender.method),
+            }];
+          })
+        : this.paymentMethod === 'Stripe'
+          ? []
         : [{
             method,
             amount: due,
@@ -686,6 +728,36 @@ export class CounterPage implements OnInit {
         },
       } : {}),
     };
+    if (due > 0 && this.usesStripePayment) {
+      const request: StartStripePaymentInput = {
+        sale: payload,
+        stripeAmount: this.stripeAmountToCollect,
+        customerEmail: this.selectedCustomer?.email ?? null,
+      };
+      this.saving = true;
+      this.error = '';
+      this.api.startStripePayment(companyId, request).subscribe({
+        next: result => {
+          try {
+            this.savePendingOrder(result.transactionId, companyId, STRIPE_PENDING_ORDER_KEY);
+          } catch (error) {
+            if (!(error instanceof DOMException)) throw error;
+            this.saving = false;
+            this.error = 'Could not preserve the basket before opening the secure payment page. Please retry.';
+            this.changeDetectorRef.markForCheck();
+            return;
+          }
+          window.location.assign(result.gatewayUrl);
+        },
+        error: error => {
+          this.saving = false;
+          this.error = message(error, 'Could not start the Stripe payment.');
+          this.changeDetectorRef.markForCheck();
+        },
+      });
+      return;
+    }
+
     if (due > 0 && this.paymentMode === 'single' && this.paymentMethod === 'SSLCOMMERZ') {
       if (due < 10 || due > 500000) {
         this.error = 'SSLCOMMERZ supports payment amounts from BDT 10.00 to BDT 500,000.00.';
@@ -785,7 +857,11 @@ export class CounterPage implements OnInit {
       this.selectedCustomerId = walkInCustomer.id;
   }
 
-  private savePendingOrder(transactionId: string, companyId: number): void {
+  private savePendingOrder(
+    transactionId: string,
+    companyId: number,
+    storageKey = SSL_PENDING_ORDER_KEY,
+  ): void {
     const pending: PendingPaymentOrder = {
       transactionId,
       companyId,
@@ -799,7 +875,7 @@ export class CounterPage implements OnInit {
       installmentCount: this.installmentCount,
       installmentCadence: this.installmentCadence,
     };
-    sessionStorage.setItem('gasoft.pos.pending-sslcommerz', JSON.stringify(pending));
+    sessionStorage.setItem(storageKey, JSON.stringify(pending));
   }
 
   private resumeSslCommerzPayment(companyId: number): void {
@@ -812,12 +888,12 @@ export class CounterPage implements OnInit {
       next: result => {
         if (result.status === 'Completed' && result.sale) {
           this.removePaymentReturnQuery();
-          sessionStorage.removeItem('gasoft.pos.pending-sslcommerz');
+          sessionStorage.removeItem(SSL_PENDING_ORDER_KEY);
           this.finishSale(result.sale, companyId);
         } else if (result.status === 'Failed' || result.status === 'Cancelled') {
           this.removePaymentReturnQuery();
           this.restorePendingOrder(transactionId, companyId);
-          sessionStorage.removeItem('gasoft.pos.pending-sslcommerz');
+          sessionStorage.removeItem(SSL_PENDING_ORDER_KEY);
           this.saving = false;
           this.error = result.status === 'Cancelled'
             ? 'The online payment was cancelled. Your order is back in the basket.'
@@ -825,7 +901,7 @@ export class CounterPage implements OnInit {
           this.changeDetectorRef.markForCheck();
         } else if (result.status === 'RequiresReview') {
           this.removePaymentReturnQuery();
-          sessionStorage.removeItem('gasoft.pos.pending-sslcommerz');
+          sessionStorage.removeItem(SSL_PENDING_ORDER_KEY);
           this.saving = false;
           this.error = 'Payment was confirmed, but the sale needs administrator review. Do not retry the payment.';
           this.changeDetectorRef.markForCheck();
@@ -844,7 +920,15 @@ export class CounterPage implements OnInit {
   }
 
   private restorePendingOrder(transactionId: string, companyId: number): void {
-    const stored = sessionStorage.getItem('gasoft.pos.pending-sslcommerz');
+    this.restorePendingOrderFromStorage(transactionId, companyId, SSL_PENDING_ORDER_KEY);
+  }
+
+  private restorePendingOrderFromStorage(
+    transactionId: string,
+    companyId: number,
+    storageKey: string,
+  ): void {
+    const stored = sessionStorage.getItem(storageKey);
     if (!stored) return;
     try {
       const value: unknown = JSON.parse(stored);
@@ -867,6 +951,59 @@ export class CounterPage implements OnInit {
       else
         throw error;
     }
+  }
+
+  private resumeStripePayment(companyId: number): void {
+    const params = new URLSearchParams(window.location.search);
+    const transactionId = params.get('stripe_transaction');
+    if (!transactionId) return;
+    this.saving = true;
+    this.checkStripePaymentStatus(companyId, transactionId, 0);
+  }
+
+  private checkStripePaymentStatus(
+    companyId: number,
+    transactionId: string,
+    attempt: number,
+  ): void {
+    this.api.getStripePaymentStatus(companyId, transactionId).subscribe({
+      next: result => {
+        if (result.status === 'Completed' && result.sale) {
+          this.removePaymentReturnQuery();
+          sessionStorage.removeItem(STRIPE_PENDING_ORDER_KEY);
+          this.finishSale(result.sale, companyId);
+        } else if (result.status === 'Failed' || result.status === 'Cancelled') {
+          this.removePaymentReturnQuery();
+          this.restorePendingOrderFromStorage(transactionId, companyId, STRIPE_PENDING_ORDER_KEY);
+          sessionStorage.removeItem(STRIPE_PENDING_ORDER_KEY);
+          this.saving = false;
+          this.error = result.status === 'Cancelled'
+            ? 'The Stripe payment was cancelled. Your order is back in the basket.'
+            : 'The Stripe payment was not completed. Your order is back in the basket.';
+          this.changeDetectorRef.markForCheck();
+        } else if (result.status === 'RequiresReview') {
+          this.removePaymentReturnQuery();
+          sessionStorage.removeItem(STRIPE_PENDING_ORDER_KEY);
+          this.saving = false;
+          this.error = 'Payment was confirmed, but the sale needs administrator review. Do not retry the payment.';
+          this.changeDetectorRef.markForCheck();
+        } else if (attempt < 10) {
+          this.stripePollTimer = window.setTimeout(
+            () => this.checkStripePaymentStatus(companyId, transactionId, attempt + 1),
+            1000,
+          );
+        } else {
+          this.saving = false;
+          this.error = 'Stripe is still confirming this payment. Do not retry it; refresh this page or check with an administrator.';
+          this.changeDetectorRef.markForCheck();
+        }
+      },
+      error: error => {
+        this.saving = false;
+        this.error = message(error, 'Could not confirm the Stripe payment status.');
+        this.changeDetectorRef.markForCheck();
+      },
+    });
   }
 
   private removePaymentReturnQuery(): void {

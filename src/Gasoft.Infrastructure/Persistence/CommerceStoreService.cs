@@ -20,7 +20,8 @@ public sealed class CommerceStoreService(
     ICurrentTenant currentTenant,
     IHttpContextAccessor httpContextAccessor,
     IBillingService billing,
-    ISslCommerzPaymentService payments) : ICommerceStoreService
+    ISslCommerzPaymentService payments,
+    IStripePaymentService stripePayments) : ICommerceStoreService
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly Regex SlugPattern = new("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant);
@@ -46,6 +47,7 @@ public sealed class CommerceStoreService(
                 company.FunctionalCurrencyCode,
                 false,
                 true,
+                false,
                 false)
             : ToSettingsDto(company, settings);
     }
@@ -62,7 +64,7 @@ public sealed class CommerceStoreService(
         var errors = new Dictionary<string, string[]>();
         if (slug.Length is 0 or > 80 || !SlugPattern.IsMatch(slug))
             errors["storeSlug"] = ["Use 1–80 lowercase letters or digits separated by single hyphens."];
-        if (!request.CashOnDeliveryEnabled && !request.SslCommerzEnabled)
+        if (!request.CashOnDeliveryEnabled && !request.SslCommerzEnabled && !request.StripeEnabled)
             errors["paymentMethods"] = ["Enable at least one checkout payment method."];
         if (request.SslCommerzEnabled && company.FunctionalCurrencyCode != "BDT")
             errors["sslCommerzEnabled"] = ["SSLCOMMERZ currently supports stores with BDT functional currency."];
@@ -94,6 +96,7 @@ public sealed class CommerceStoreService(
         settings.IsEnabled = request.IsEnabled;
         settings.CashOnDeliveryEnabled = request.CashOnDeliveryEnabled;
         settings.SslCommerzEnabled = request.SslCommerzEnabled;
+        settings.StripeEnabled = request.StripeEnabled;
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -164,6 +167,7 @@ public sealed class CommerceStoreService(
             store.Company.FunctionalCurrencyCode,
             store.Settings.CashOnDeliveryEnabled,
             store.Settings.SslCommerzEnabled,
+            store.Settings.StripeEnabled,
             products,
             string.IsNullOrWhiteSpace(store.Company.LogoUrl)
                 ? null
@@ -186,9 +190,10 @@ public sealed class CommerceStoreService(
         var store = await ResolveStoreAsync(storeSlug, cancellationToken)
             ?? throw new CommerceStoreNotFoundException("This store is unavailable.");
         var paymentMethod = NormalizePaymentMethod(request.PaymentMethod);
-        if (paymentMethod is not ("CashOnDelivery" or "SslCommerz") ||
+        if (paymentMethod is not ("CashOnDelivery" or "SslCommerz" or "Stripe") ||
             paymentMethod == "CashOnDelivery" && !store.Settings.CashOnDeliveryEnabled ||
-            paymentMethod == "SslCommerz" && !store.Settings.SslCommerzEnabled)
+            paymentMethod == "SslCommerz" && !store.Settings.SslCommerzEnabled ||
+            paymentMethod == "Stripe" && !store.Settings.StripeEnabled)
             throw new CommerceOrderValidationException(new Dictionary<string, string[]>
             {
                 ["paymentMethod"] = ["Choose a payment method offered by this store."]
@@ -290,7 +295,7 @@ public sealed class CommerceStoreService(
             cancellationToken);
 
         var orderNumber = $"EC-{Guid.NewGuid():N}".ToUpperInvariant();
-        var settlementAccountId = paymentMethod == "SslCommerz"
+        var settlementAccountId = paymentMethod is "SslCommerz" or "Stripe"
             ? posSettings.CardSettlementAccountId ?? posSettings.SettlementAccountId
             : posSettings.SettlementAccountId;
         var checkout = new CheckoutPosSaleRequest(
@@ -333,9 +338,9 @@ public sealed class CommerceStoreService(
             PartyId = customer.Id,
             StoreSlug = store.Settings.StoreSlug,
             OrderNumber = orderNumber,
-            Status = paymentMethod == "SslCommerz" ? AwaitingPayment : AwaitingFulfillment,
+            Status = paymentMethod is "SslCommerz" or "Stripe" ? AwaitingPayment : AwaitingFulfillment,
             PaymentMethod = paymentMethod,
-            PaymentStatus = paymentMethod == "SslCommerz" ? "Initiated" : "Due",
+            PaymentStatus = paymentMethod is "SslCommerz" or "Stripe" ? "Initiated" : "Due",
             CustomerName = fields.Name,
             CustomerEmail = fields.Email,
             CustomerPhone = fields.Phone,
@@ -382,6 +387,29 @@ public sealed class CommerceStoreService(
                        SslCommerzPaymentValidationException or
                        SslCommerzGatewayUnavailableException or
                        SslCommerzGatewayException)
+            {
+                order.Status = "PaymentFailed";
+                order.PaymentStatus = "Failed";
+                order.UpdatedAt = DateTimeOffset.UtcNow;
+                await db.SaveChangesAsync(cancellationToken);
+                throw;
+            }
+        }
+        else if (paymentMethod == "Stripe")
+        {
+            try
+            {
+                var result = await stripePayments.StartCommerceOrderAsync(
+                    store.Company.Id,
+                    order.Id,
+                    new StartStripePaymentRequest(checkout, order.GrandTotal, fields.Email),
+                    cancellationToken);
+                gatewayUrl = result.GatewayUrl;
+            }
+            catch (Exception exception) when (exception is
+                       StripePaymentValidationException or
+                       StripeGatewayUnavailableException or
+                       StripeGatewayException)
             {
                 order.Status = "PaymentFailed";
                 order.PaymentStatus = "Failed";
@@ -474,12 +502,12 @@ public sealed class CommerceStoreService(
             {
                 ["paymentReceived"] = ["Confirm that payment was collected before fulfilling a cash-on-delivery order."]
             });
-        if (order.PaymentMethod == "SslCommerz" && order.PaymentStatus != "Paid")
+        if ((order.PaymentMethod is "SslCommerz" or "Stripe") && order.PaymentStatus != "Paid")
             throw new CommerceOrderConflictException("The online payment must be verified before fulfillment.");
 
         var checkout = JsonSerializer.Deserialize<CheckoutPosSaleRequest>(order.CheckoutRequestJson, JsonOptions)
             ?? throw new InvalidOperationException("The saved commerce checkout request is invalid.");
-        var paymentMethod = order.PaymentMethod == "SslCommerz" ? "Card" : "Cash";
+        var paymentMethod = (order.PaymentMethod is "SslCommerz" or "Stripe") ? "Card" : "Cash";
         var sale = checkout with
         {
             Tenders =
@@ -604,6 +632,7 @@ public sealed class CommerceStoreService(
         {
             "CashOnDelivery" => "CashOnDelivery",
             "SslCommerz" => "SslCommerz",
+            "Stripe" => "Stripe",
             _ => ""
         };
 
@@ -622,7 +651,8 @@ public sealed class CommerceStoreService(
             company.FunctionalCurrencyCode,
             settings.IsEnabled,
             settings.CashOnDeliveryEnabled,
-            settings.SslCommerzEnabled);
+            settings.SslCommerzEnabled,
+            settings.StripeEnabled);
 
     private static PublicCommerceOrderDto ToPublicOrderDto(
         CommerceOrder order,

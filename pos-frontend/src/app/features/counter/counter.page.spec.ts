@@ -12,6 +12,7 @@ describe('CounterPage', () => {
   let itemsResult: Subject<PosItem[]>;
   let settingsResult: Subject<PosSettings>;
   let checkoutCall: ReturnType<typeof vi.fn>;
+  let stripePaymentCall: ReturnType<typeof vi.fn>;
   let quoteCall: ReturnType<typeof vi.fn>;
   let clearConfirmation = false;
   let clearConfirmationCount = 0;
@@ -21,6 +22,7 @@ describe('CounterPage', () => {
     itemsResult = new Subject<PosItem[]>();
     settingsResult = new Subject<PosSettings>();
     checkoutCall = vi.fn(() => NEVER);
+    stripePaymentCall = vi.fn(() => NEVER);
     quoteCall = vi.fn(() => NEVER);
     clearConfirmation = false;
     clearConfirmationCount = 0;
@@ -40,6 +42,7 @@ describe('CounterPage', () => {
             loadCustomers: () => NEVER,
             quote: quoteCall,
             checkout: checkoutCall,
+            startStripePayment: stripePaymentCall,
           },
         },
         {
@@ -193,7 +196,7 @@ describe('CounterPage', () => {
     expect(quoteCall).not.toHaveBeenCalled();
   });
 
-  it('starts split payment with in-person methods only', () => {
+  it('starts split payment with register and Stripe methods, but not SSLCOMMERZ', () => {
     const page = fixture.componentInstance;
     page.quote = paymentQuote(100);
     page.paymentOpen = true;
@@ -208,6 +211,7 @@ describe('CounterPage', () => {
     ]);
     expect(fixture.nativeElement.textContent).not.toContain('SSLCOMMERZ');
     expect(fixture.nativeElement.querySelectorAll('.split-tender-row')).toHaveLength(2);
+    expect(page.splitPaymentMethods).toContain('Stripe');
   });
 
   it('submits each split tender with its settlement account', () => {
@@ -227,6 +231,38 @@ describe('CounterPage', () => {
         { method: 'Card', amount: 40, settlementAccountId: 17 },
       ],
     }));
+  });
+
+  it('charges only the Stripe portion while submitting other split tenders with the sale', () => {
+    const page = fixture.componentInstance;
+    configurePayment(page);
+    page.paymentMode = 'split';
+    page.splitTenders = [
+      { method: 'Cash', amount: 60 },
+      { method: 'Stripe', amount: 40 },
+    ];
+
+    page.chargeCustomer();
+
+    expect(stripePaymentCall).toHaveBeenCalledWith(1, expect.objectContaining({
+      stripeAmount: 40,
+      sale: expect.objectContaining({
+        tenders: [{ method: 'Cash', amount: 60, settlementAccountId: 16 }],
+      }),
+    }));
+    expect(checkoutCall).not.toHaveBeenCalled();
+  });
+
+  it('prevents combining a manual card tender with Stripe', () => {
+    const page = fixture.componentInstance;
+    page.quote = paymentQuote(100);
+    page.splitTenders = [
+      { method: 'Card', amount: 60 },
+      { method: 'Stripe', amount: 40 },
+    ];
+
+    expect(page.splitPaymentBalanced).toBe(false);
+    expect(page.splitBalanceMessage).toContain('Stripe is recorded as the card tender');
   });
 
   it('only shows installment checkout when a named customer is selected', () => {

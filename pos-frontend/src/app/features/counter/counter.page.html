@@ -309,7 +309,7 @@
               <p class="payment-exact" [hidden]="!installmentPlanEnabled">Collecting the initial amount only; the remaining balance stays on the invoice.</p>
               <div class="method-grid">
                 @for (method of paymentMethods; track method) {
-                  <button type="button" [class.method-selected]="paymentMethod === method" (click)="paymentMethod = method"><span>{{ method === 'Cash' ? '¤' : method === 'Card' ? '▤' : method === 'Bank transfer' ? '⇄' : method === 'Mobile wallet' ? '▣' : method === 'SSLCOMMERZ' ? '↗' : '•••' }}</span>{{ method }}</button>
+                  <button type="button" [class.method-selected]="paymentMethod === method" (click)="paymentMethod = method"><span>{{ method === 'Cash' ? '¤' : method === 'Card' ? '▤' : method === 'Bank transfer' ? '⇄' : method === 'Mobile wallet' ? '▣' : method === 'SSLCOMMERZ' || method === 'Stripe' ? '↗' : '•••' }}</span>{{ method }}</button>
                 }
               </div>
               @if (paymentMethod === 'SSLCOMMERZ') {
@@ -324,6 +324,12 @@
                   </div>
                   <label>Country <input type="text" name="payerCountry" [(ngModel)]="payerCountry" autocomplete="country-name" /></label>
                   <p>SSLCOMMERZ requires complete customer billing details. The final amount is charged securely on its hosted page.</p>
+                </div>
+              }
+              @if (paymentMethod === 'Stripe') {
+                <div class="gateway-customer-details">
+                  <span class="mini-label">SECURE STRIPE CHECKOUT</span>
+                  <p>Your customer will complete payment using the methods enabled for your Stripe account.</p>
                 </div>
               }
               <label class="amount-field">{{ installmentPlanEnabled ? 'Amount due now' : 'Payment amount' }}
@@ -351,14 +357,17 @@
                   </div>
                 }
               </div>
-              <button class="add-tender" type="button" [disabled]="splitTenders.length >= splitPaymentMethods.length" (click)="addSplitTender()">+ Add payment method</button>
+              <button class="add-tender" type="button" [disabled]="splitTenders.length >= 5" (click)="addSplitTender()">+ Add payment method</button>
               <div class="split-allocation" [class.split-unbalanced]="!splitPaymentBalanced">
                 <span>{{ splitBalanceMessage }}</span><strong>{{ formatMoney(splitTenderTotal) }}</strong>
               </div>
               <p class="payment-exact">Use each method once. The amounts must equal the {{ installmentPlanEnabled ? 'initial amount due' : 'total due' }}.</p>
+              @if (usesStripePayment) {
+                <p class="payment-exact">The Stripe portion is paid online through secure Stripe Checkout; other portions are recorded at the register.</p>
+              }
             }
             @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
-            <button class="primary-button charge-button" type="button" [disabled]="saving" (click)="chargeCustomer()">{{ saving ? 'Processing sale…' : paymentMode === 'single' && paymentMethod === 'SSLCOMMERZ' && isPositiveAmount(amountToCollect) ? 'Continue to SSLCOMMERZ' : isPositiveAmount(amountToCollect) ? 'Charge ' + formatMoney(amountToCollect) : 'Complete sale' }} <span>→</span></button>
+            <button class="primary-button charge-button" type="button" [disabled]="saving" (click)="chargeCustomer()">{{ saving ? 'Processing sale…' : paymentMode === 'single' && paymentMethod === 'SSLCOMMERZ' && isPositiveAmount(amountToCollect) ? 'Continue to SSLCOMMERZ' : usesStripePayment && isPositiveAmount(amountToCollect) ? 'Continue to Stripe' : isPositiveAmount(amountToCollect) ? 'Charge ' + formatMoney(amountToCollect) : 'Complete sale' }} <span>→</span></button>
             <button class="back-link" type="button" [disabled]="saving" (click)="closePayment()">Back to basket</button>
           </div>
         </div>

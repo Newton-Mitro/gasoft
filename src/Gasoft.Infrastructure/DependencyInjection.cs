@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IBillingService, BillingService>();
         services.AddScoped<IInstallmentSaleService, BillingService>();
         services.AddScoped<ISslCommerzPaymentService, SslCommerzPaymentService>();
+        services.AddScoped<IStripePaymentService, StripePaymentService>();
         services.AddScoped<ICommerceStoreService, CommerceStoreService>();
         services.AddScoped<ICommerceCustomerAccountService, CommerceCustomerAccountService>();
         services.AddScoped<IPosSettingsService, PosSettingsService>();
@@ -70,6 +71,25 @@ public static class DependencyInjection
         services.AddHttpClient<ISslCommerzGatewayClient, SslCommerzGatewayClient>(client =>
             client.Timeout = TimeSpan.FromSeconds(30))
             // The validation API requires store credentials in its query string.
+            .RemoveAllLoggers();
+        services.AddOptions<StripeOptions>()
+            .Bind(configuration.GetSection(StripeOptions.SectionName))
+            .Configure(options =>
+                options.ApiBaseUrl = configuration["Payments:Stripe:ApiBaseUrl"]
+                    ?? "http://localhost:5035")
+            .Configure(options =>
+                options.PosReturnUrl = configuration["Payments:Stripe:PosReturnUrl"]
+                    ?? configuration["App:PosUrl"]
+                    ?? "http://localhost:14300")
+            .Configure(options =>
+                options.CommerceReturnUrl = configuration["Payments:Stripe:CommerceReturnUrl"]
+                    ?? configuration["App:CommerceUrl"]
+                    ?? "http://localhost:14301");
+        services.AddHttpClient<IStripeCheckoutGatewayClient, StripeCheckoutGatewayClient>(client =>
+            {
+                client.BaseAddress = new Uri("https://api.stripe.com/v1/");
+                client.Timeout = TimeSpan.FromSeconds(30);
+            })
             .RemoveAllLoggers();
         services.AddScoped<IConsolidationService, ConsolidationService>();
         services.AddScoped<IBankReconciliationService, BankReconciliationService>();

@@ -439,11 +439,12 @@ public sealed class AppDbContext(
             entity.HasIndex(x => new { x.TenantId, x.TransactionId }).IsUnique();
             entity.HasIndex(x => new { x.TenantId, x.CompanyId, x.CreatedAt });
             entity.Property(x => x.TransactionId).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.GatewayProvider).HasMaxLength(20).HasDefaultValue("SslCommerz").IsRequired();
             entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
             entity.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
             entity.Property(x => x.Amount).HasPrecision(20, 6);
             entity.Property(x => x.CheckoutRequestJson).IsRequired();
-            entity.Property(x => x.GatewayTransactionId).HasMaxLength(50);
+            entity.Property(x => x.GatewayTransactionId).HasMaxLength(100);
             entity.HasOne<Company>()
                 .WithMany()
                 .HasForeignKey(x => new { x.TenantId, x.CompanyId })

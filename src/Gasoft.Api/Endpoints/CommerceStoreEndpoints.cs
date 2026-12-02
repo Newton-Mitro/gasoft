@@ -323,5 +323,17 @@ public static class CommerceStoreEndpoints
         {
             return Results.Problem(exception.Message, statusCode: StatusCodes.Status502BadGateway);
         }
+        catch (StripePaymentValidationException exception)
+        {
+            return Results.ValidationProblem(exception.Errors.ToDictionary());
+        }
+        catch (StripeGatewayUnavailableException exception)
+        {
+            return Results.Problem(exception.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+        catch (StripeGatewayException exception)
+        {
+            return Results.Problem(exception.Message, statusCode: StatusCodes.Status502BadGateway);
+        }
     }
 }
