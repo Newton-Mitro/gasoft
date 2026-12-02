@@ -4,16 +4,15 @@
 
 Let a company sell to a customer on an agreed payment schedule, track each due date and collection, and preserve the existing invoice, payment, and general-ledger records as the accounting source of truth.
 
-## Recommended MVP scope
+## Confirmed release scope
 
-- Start in ERP with installment plans linked to posted sales invoices.
+- Support installment plans in both ERP and POS, linked to posted sales invoices.
 - Treat the full invoice total as the sale principal. Do not create a second invoice or a second revenue journal for the plan.
-- Support an optional down payment and fixed monthly installments, with the final installment adjusted for currency rounding.
+- Support monthly and weekly schedules, an optional down payment, and currency-rounded installments with any remainder on the final installment.
 - Record collections through the existing customer payment and allocation workflow, then post them to the cash and receivable accounts.
 - Show upcoming, partially paid, overdue, and completed installments.
-- Exclude interest, late fees, automatic bank/card debits, and POS checkout from the first release.
-
-The POS checkout currently requires tenders to equal the full amount due and posts the invoice, payment, and inventory issue together. Installment checkout should be a later phase rather than weakening that paid-in-full flow.
+- Exclude interest and fees. A down payment is the only amount collected at POS checkout; an unpaid balance is not represented as a tender.
+- Require a named customer for POS installment sales. A zero down payment is supported without creating a zero-value payment.
 
 ## Existing foundation
 
@@ -61,18 +60,15 @@ Calculate paid amounts from allocations belonging to **posted** payments. Do not
 
 ## Implementation phases
 
-### 1. Confirm business rules
+### 1. Confirmed business rules
 
-Before schema work, confirm:
-
-- Whether installment sales are ERP-only initially or required at POS launch.
-- Supported cadence (monthly only for MVP, or weekly/other intervals too).
-- Whether the first due date is the sale date or a separately selected date.
-- Whether a down payment is optional and whether it is due immediately.
-- How to handle credit notes, refunds, cancellations, early payoff, and rescheduling.
-- Whether interest or fees are ever required. If yes, determine their accounting treatment before adding them.
-
-Recommended MVP: ERP-only, no interest/fees, optional down payment, monthly schedule, no automatic debit.
+- ERP and POS integration are in scope.
+- Cadence is monthly or weekly. The first due date is the sale/invoice date; monthly dates stay anchored to the original day, or to month-end when the original date is month-end.
+- A down payment is optional and due immediately. It counts as one payment in the total installment count; when no down payment is specified, the first equal installment is due on the invoice date.
+- Partial collections and early payoff are allowed. No interest or fees are charged.
+- Do not create a plan on an invoice that already has credits or refunds. If a credit or refund is posted after plan creation, preserve posted receipts and reconcile the remaining unpaid schedule to the adjusted invoice balance.
+- Rescheduling changes unpaid due dates only and preserves posted collection history. Cancelling stops future dues without deleting the plan, schedule, or posted receipts.
+- POS installment sales require a named customer. Checkout posts the invoice and inventory issue atomically with the optional down payment; the remaining receivable is tracked by the plan, never by a fake tender.
 
 ### 2. Domain, persistence, and migration
 
@@ -87,6 +83,7 @@ Recommended MVP: ERP-only, no interest/fees, optional down payment, monthly sche
 - Implement server-side paged listing and plan detail/schedule retrieval.
 - Create plans only for eligible posted invoices; make schedule creation transactional and idempotent.
 - Add a plan-specific collection operation that records a customer payment, attributes it to one or more installments, posts the journal entry, and updates plan status atomically.
+- Extend the existing POS transaction to create the plan and optional down-payment receipt atomically with the posted invoice and inventory issue.
 - Reuse existing currency, payment, invoice-balance, journal, accounting-period, and authorization validations rather than duplicating their rules.
 - Return explicit validation/conflict errors for overpayments, mismatched customers/currencies, closed periods, duplicate plan creation, and stale revisions.
 - Suggested routes: `/api/v1/companies/{companyId}/installment-sales/page`, `/installment-sales/{id}`, and `/installment-sales/{id}/collections`.
@@ -94,7 +91,7 @@ Recommended MVP: ERP-only, no interest/fees, optional down payment, monthly sche
 ### 4. ERP experience
 
 - Add an **Installment sales** index with server-side pagination, customer/invoice search, and status filters.
-- Add a create flow from an eligible posted invoice with down payment, cadence, installment count, and first due date.
+- Add a create flow from an eligible posted invoice with down payment, cadence, and total payment count. The first due date follows the invoice-date rule above.
 - Add a detail view showing invoice summary, schedule, paid/remaining totals, next due date, and overdue state.
 - Add a collection form that captures amount, payment date/method, journal, accounting period, and cash account; allow partial payment only if business rules permit it.
 - Reuse shared pagination, validation, notification, and option-data components. Do not expose editing of posted financial history.
@@ -105,12 +102,6 @@ Recommended MVP: ERP-only, no interest/fees, optional down payment, monthly sche
 - Reconcile plan outstanding totals with the invoice balance and posted payment allocations.
 - Add reminder emails only after the schedule rules and email delivery configuration are agreed; reminders must not initiate payments.
 
-### 6. POS integration (follow-up)
-
-- Design a separate POS workflow for a down payment plus receivable balance.
-- Update checkout validation and the atomic invoice/payment/inventory transaction together; do not represent the unpaid balance as a fake tender.
-- Define inventory handoff, receipt wording, customer eligibility, and installment plan creation before exposing this in the cashier flow.
-
 ## Acceptance criteria
 
 - A plan can be created only for an eligible posted invoice in the caller's tenant/company.
@@ -120,5 +111,6 @@ Recommended MVP: ERP-only, no interest/fees, optional down payment, monthly sche
 - Invoice/plan totals remain consistent after credits, refunds, cancellations, and completed plans.
 - Tenant isolation, company isolation, concurrency, month-end dates, leap years, rounding, and invalid schedule inputs have focused tests.
 - The ERP index uses server-side pagination and the detail view shows accurate upcoming and overdue states.
+- POS installment checkout posts the invoice and inventory issue, creates a schedule, and collects only the optional down payment for a named customer.
 - Existing invoice, payment, POS, and reporting behavior remains unchanged for transactions without installment plans.
 

@@ -142,13 +142,43 @@ a { color: inherit; }
 .pos-toast .hot-toast-close-btn { align-self: center; flex: 0 0 auto; margin: 0 0 0 4px; border-radius: 5px; }
 .pos-toast .hot-toast-close-btn:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
 
-.pos-swal-popup { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); }
-.pos-swal-title { color: var(--ink-strong); font-family: Manrope, ui-sans-serif, sans-serif; }
-.pos-swal-confirm, .pos-swal-cancel { padding: 10px 16px; border-radius: 7px; font: 700 12px 'DM Sans', sans-serif; }
-.pos-swal-confirm { background: var(--accent); color: #fff; }
-.pos-swal-confirm:hover { background: var(--accent-hover); }
-.pos-swal-confirm-danger { background: var(--red); }
-.pos-swal-confirm-danger:hover { background: color-mix(in srgb, var(--red) 82%, #000); }
-.pos-swal-cancel { margin-right: 8px; border: 1px solid var(--line); background: var(--surface-muted); color: var(--ink); }
-.pos-swal-cancel:hover { background: var(--surface-raised); }
-.pos-swal-confirm:focus-visible, .pos-swal-cancel:focus-visible { outline: 3px solid var(--focus-color); outline-offset: 2px; }
+.swal2-popup.pos-swal-popup {
+  --swal2-background: var(--paper);
+  --swal2-color: var(--ink);
+  --swal2-border: 1px solid var(--line);
+  --swal2-border-radius: 12px;
+  --swal2-outline: 0 0 0 3px color-mix(in srgb, var(--focus-color) 45%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.swal2-title.pos-swal-title { color: var(--ink-strong); font-family: Manrope, ui-sans-serif, sans-serif; }
+.swal2-popup.pos-swal-popup .swal2-html-container { color: var(--ink); }
+.swal2-popup.pos-swal-popup .swal2-input,
+.swal2-popup.pos-swal-popup .swal2-textarea {
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+.swal2-popup.pos-swal-popup .swal2-input:focus,
+.swal2-popup.pos-swal-popup .swal2-textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-color) 32%, transparent);
+}
+.swal2-popup.pos-swal-popup .swal2-input::placeholder,
+.swal2-popup.pos-swal-popup .swal2-textarea::placeholder { color: var(--muted); }
+.swal2-popup.pos-swal-popup .swal2-validation-message { background: var(--surface-raised); color: var(--ink); }
+.swal2-popup.pos-swal-popup .swal2-close { color: var(--muted); }
+.swal2-popup.pos-swal-popup .pos-swal-confirm,
+.swal2-popup.pos-swal-popup .pos-swal-cancel { padding: 10px 16px; border-radius: 7px; font: 700 12px 'DM Sans', sans-serif; }
+.swal2-popup.pos-swal-popup .pos-swal-confirm { background: var(--accent); color: #fff; }
+.swal2-popup.pos-swal-popup .pos-swal-confirm:hover { background: var(--accent-hover); }
+.swal2-popup.pos-swal-popup .pos-swal-confirm-danger { background: var(--red); }
+.swal2-popup.pos-swal-popup .pos-swal-confirm-danger:hover { background: color-mix(in srgb, var(--red) 82%, #000); }
+.swal2-popup.pos-swal-popup .pos-swal-cancel { margin-right: 8px; border: 1px solid var(--line); background: var(--surface-muted); color: var(--ink); }
+.swal2-popup.pos-swal-popup .pos-swal-cancel:hover { background: var(--surface-raised); }
+.swal2-popup.pos-swal-popup .pos-swal-confirm:focus-visible,
+.swal2-popup.pos-swal-popup .pos-swal-cancel:focus-visible { outline: 3px solid var(--focus-color); outline-offset: 2px; }
+html .swal2-container { --swal2-backdrop: var(--overlay-backdrop, rgb(0 0 0 / 45%)); }
+html[data-theme='dark'] .swal2-container { --swal2-backdrop: rgb(0 0 0 / 65%); }

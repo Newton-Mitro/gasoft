@@ -102,6 +102,89 @@ public sealed class BillingDocumentsWorkflowTests
         Assert.Single(await db.SalesCreditNotes.ToListAsync());
     }
 
+    [Fact]
+    public async Task CreditAndRefundReconcileUnpaidInstallmentsWithoutChangingPostedCollections()
+    {
+        await using var db = CreateContext();
+        await SeedCreditNoteInvoiceAsync(db);
+        var service = CreateService(db);
+        var plan = await service.CreateAsync(
+            56,
+            new CreateInstallmentSaleRequest(90, 0, 0, 3, "Monthly"),
+            CancellationToken.None);
+        var paidInstallment = plan.Installments[0];
+        var invoice = await db.SalesInvoices.SingleAsync(item => item.Id == 90);
+        invoice.AllocatedTotal = paidInstallment.ScheduledAmount;
+        db.Payments.Add(new Payment
+        {
+            Id = 101,
+            TenantId = 12,
+            CompanyId = 56,
+            PartyId = 80,
+            PaymentNumber = "PAY-1",
+            Direction = "Receive",
+            PaymentDate = new DateOnly(2026, 1, 15),
+            CurrencyCode = "USD",
+            ExchangeRate = 1,
+            Amount = paidInstallment.ScheduledAmount,
+            AllocatedAmount = paidInstallment.ScheduledAmount,
+            Status = "Posted"
+        });
+        db.PaymentAllocations.Add(new PaymentAllocation
+        {
+            Id = 102,
+            TenantId = 12,
+            CompanyId = 56,
+            PaymentId = 101,
+            SalesInvoiceId = 90,
+            InstallmentSaleId = plan.Id,
+            InstallmentId = paidInstallment.Id,
+            Amount = paidInstallment.ScheduledAmount
+        });
+        await db.SaveChangesAsync();
+
+        var creditNote = await service.CreateSalesCreditNoteAsync(
+            56,
+            new CreateSalesCreditNoteRequest(
+                90,
+                "CN-ADJUST",
+                new DateOnly(2026, 2, 1),
+                "Returned goods",
+                [new CreateCreditNoteLineRequest(91, 1)]),
+            CancellationToken.None);
+        await service.PostSalesCreditNoteAsync(
+            56,
+            creditNote.Id,
+            new PostSalesCreditNoteRequest(81, 82, 93, [new TaxAccountMapping(96, 94)]),
+            CancellationToken.None);
+
+        var afterCredit = await service.GetAsync(56, plan.Id, CancellationToken.None);
+        Assert.Equal(paidInstallment.ScheduledAmount, afterCredit!.PaidAmount);
+        Assert.Equal(44m, afterCredit.Installments.Sum(item => item.ScheduledAmount));
+        Assert.Equal(paidInstallment.ScheduledAmount, afterCredit.Installments[0].PaidAmount);
+
+        await service.RefundSalesCreditNoteAsync(
+            56,
+            creditNote.Id,
+            new CreateCustomerRefundRequest(
+                "REF-ADJUST",
+                new DateOnly(2026, 2, 2),
+                5m,
+                81,
+                82,
+                97),
+            CancellationToken.None);
+
+        var afterRefund = await service.GetAsync(56, plan.Id, CancellationToken.None);
+        Assert.Equal(paidInstallment.ScheduledAmount, afterRefund!.PaidAmount);
+        Assert.Equal(49m, afterRefund.Installments.Sum(item => item.ScheduledAmount));
+        Assert.Equal(paidInstallment.ScheduledAmount, afterRefund.Installments[0].PaidAmount);
+        invoice = await db.SalesInvoices.SingleAsync(item => item.Id == 90);
+        Assert.Equal(11m, invoice.CreditedTotal);
+        Assert.Equal(5m, invoice.RefundedTotal);
+        Assert.Equal(paidInstallment.ScheduledAmount, invoice.AllocatedTotal);
+    }
+
     private static BillingService CreateService(AppDbContext db) =>
         new(db, new CurrentTenantStub(12, 34), null!);
 
@@ -206,6 +289,14 @@ public sealed class BillingDocumentsWorkflowTests
                 FunctionalCurrencyCode = "USD"
             },
             new Currency { Code = "USD", Name = "US Dollar", DecimalPlaces = 2 },
+            new Party
+            {
+                Id = 80,
+                TenantId = 12,
+                PartyNo = "CUST-1",
+                DisplayName = "Customer",
+                IsCustomer = true
+            },
             new FiscalYear
             {
                 Id = 79,
@@ -282,6 +373,15 @@ public sealed class BillingDocumentsWorkflowTests
                 AccountGroupId = 94,
                 Code = "1200",
                 Name = "Receivables"
+            },
+            new ChartOfAccount
+            {
+                Id = 97,
+                TenantId = 12,
+                CompanyId = 56,
+                AccountGroupId = 94,
+                Code = "1000",
+                Name = "Cash"
             },
             new ChartOfAccount
             {

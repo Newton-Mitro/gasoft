@@ -230,7 +230,12 @@ public sealed record UpdatePaymentRequest(
     decimal ExchangeRate,
     decimal Amount);
 
-public sealed record AllocatePaymentRequest(decimal Amount, long? SalesInvoiceId, long? PurchaseBillId);
+public sealed record AllocatePaymentRequest(
+    decimal Amount,
+    long? SalesInvoiceId,
+    long? PurchaseBillId,
+    long? InstallmentSaleId = null,
+    long? InstallmentId = null);
 
 public sealed record PostPaymentRequest(
     long JournalId,
@@ -273,6 +278,11 @@ public sealed record PosSaleQuoteDto(
     decimal AmountDue,
     long PointsEarned);
 
+public sealed record InstallmentSaleTermsRequest(
+    decimal DownPaymentAmount,
+    int InstallmentCount,
+    string Cadence);
+
 public sealed record CheckoutPosSaleRequest(
     long PartyId,
     string InvoiceNumber,
@@ -295,17 +305,19 @@ public sealed record CheckoutPosSaleRequest(
     long LoyaltyLiabilityAccountId = 0,
     long LoyaltyExpenseAccountId = 0,
     IReadOnlyList<PosPaymentTenderRequest>? Tenders = null,
-    bool ApplyLoyaltyRewards = true);
+    bool ApplyLoyaltyRewards = true,
+    InstallmentSaleTermsRequest? InstallmentSale = null);
 
 public sealed record PosSaleDto(
     InvoiceDto Invoice,
-    PaymentDto Payment,
+    PaymentDto? Payment,
     IReadOnlyList<PaymentDto> Payments,
     decimal DiscountAmount,
     long PointsRedeemed,
     decimal PointsRedemptionAmount,
     long PointsEarned,
-    long PointsBalance);
+    long PointsBalance,
+    long? InstallmentSaleId = null);
 
 public sealed record SslCommerzCustomerDetails(
     string Email,

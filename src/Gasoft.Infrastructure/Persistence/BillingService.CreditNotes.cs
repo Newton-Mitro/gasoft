@@ -220,6 +220,7 @@ public sealed partial class BillingService
         db.JournalEntries.Add(journalEntry);
         invoice.CreditedTotal += note.GrandTotal;
         invoice.Revision++;
+        await ReconcileInstallmentPlanAsync(invoice, cancellationToken);
         note.Status = "Posted";
         note.ReceivableAccountId = request.ReceivableAccountId;
         note.Revision++;
@@ -257,13 +258,17 @@ public sealed partial class BillingService
         var tenantId = EnsureTenant();
         var company = await EnsureCompanyAsync(companyId, cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var note = await db.SalesCreditNotes
-            .FromSqlInterpolated($"""
+        var note = db.Database.IsNpgsql()
+            ? await db.SalesCreditNotes.FromSqlInterpolated($"""
                 SELECT * FROM "SalesCreditNotes"
                 WHERE "CompanyId" = {companyId} AND "Id" = {creditNoteId}
                 FOR UPDATE
-                """)
-            .SingleOrDefaultAsync(cancellationToken);
+                """).SingleOrDefaultAsync(
+                    item => item.CompanyId == companyId && item.Id == creditNoteId,
+                    cancellationToken)
+            : await db.SalesCreditNotes.SingleOrDefaultAsync(
+                item => item.CompanyId == companyId && item.Id == creditNoteId,
+                cancellationToken);
         if (note is null) return null;
         if (note.Status != "Posted" || note.ReceivableAccountId is null)
             throw new BillingConflictException("Only a posted credit note can be refunded.");
@@ -360,6 +365,7 @@ public sealed partial class BillingService
         db.CustomerRefunds.Add(refund);
         invoice.RefundedTotal += request.Amount;
         invoice.Revision++;
+        await ReconcileInstallmentPlanAsync(invoice, cancellationToken);
         try
         {
             await db.SaveChangesAsync(cancellationToken);

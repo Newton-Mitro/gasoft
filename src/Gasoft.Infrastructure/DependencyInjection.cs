@@ -1,4 +1,5 @@
 using Gasoft.Application.Abstractions;
+using Gasoft.Application.Billing;
 using Gasoft.Infrastructure.Assistant;
 using Gasoft.Infrastructure.Authentication;
 using Gasoft.Infrastructure.Payments;
@@ -34,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<IAccountingService, AccountingService>();
         services.AddScoped<IJournalEntryService, JournalEntryService>();
         services.AddScoped<IBillingService, BillingService>();
+        services.AddScoped<IInstallmentSaleService, BillingService>();
         services.AddScoped<ISslCommerzPaymentService, SslCommerzPaymentService>();
         services.AddScoped<ICommerceStoreService, CommerceStoreService>();
         services.AddScoped<ICommerceCustomerAccountService, CommerceCustomerAccountService>();

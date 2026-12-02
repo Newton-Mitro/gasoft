@@ -52,6 +52,8 @@ public sealed class AppDbContext(
     public DbSet<CostCenter> CostCenters => Set<CostCenter>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
+    public DbSet<InstallmentSale> InstallmentSales => Set<InstallmentSale>();
+    public DbSet<Installment> Installments => Set<Installment>();
     public DbSet<LoyaltyPointTransaction> LoyaltyPointTransactions => Set<LoyaltyPointTransaction>();
     public DbSet<SalesInvoiceLine> SalesInvoiceLines => Set<SalesInvoiceLine>();
     public DbSet<SalesQuote> SalesQuotes => Set<SalesQuote>();
@@ -1178,6 +1180,61 @@ public sealed class AppDbContext(
             entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
         });
 
+        builder.Entity<InstallmentSale>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.TenantId, x.CompanyId, x.Id });
+            entity.HasAlternateKey(x => new { x.TenantId, x.CompanyId, x.Id, x.SalesInvoiceId });
+            entity.HasIndex(x => new { x.TenantId, x.CompanyId, x.SalesInvoiceId }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.CompanyId, x.PlanNumber }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.CompanyId, x.Status, x.CreatedAt });
+            entity.Property(x => x.PlanNumber).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.Cadence).HasMaxLength(12).IsRequired();
+            entity.Property(x => x.PrincipalAmount).HasPrecision(20, 6);
+            entity.Property(x => x.DownPaymentAmount).HasPrecision(20, 6);
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Revision).IsConcurrencyToken();
+            entity.HasOne(x => x.Invoice)
+                .WithMany()
+                .HasForeignKey(x => new { x.TenantId, x.CompanyId, x.SalesInvoiceId })
+                .HasPrincipalKey(x => new { x.TenantId, x.CompanyId, x.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_InstallmentSales_Terms",
+                    "\"PrincipalAmount\" > 0 AND \"DownPaymentAmount\" >= 0 AND \"DownPaymentAmount\" <= \"PrincipalAmount\" AND \"InstallmentCount\" BETWEEN 1 AND 120 AND \"Cadence\" IN ('Monthly', 'Weekly')");
+                table.HasCheckConstraint(
+                    "CK_InstallmentSales_Status",
+                    "\"Status\" IN ('Active', 'Completed', 'Cancelled')");
+            });
+            entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
+        });
+
+        builder.Entity<Installment>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new
+            {
+                x.TenantId,
+                x.CompanyId,
+                x.InstallmentSaleId,
+                x.SalesInvoiceId,
+                x.Id
+            });
+            entity.HasIndex(x => new { x.TenantId, x.CompanyId, x.InstallmentSaleId, x.Sequence }).IsUnique();
+            entity.Property(x => x.ScheduledAmount).HasPrecision(20, 6);
+            entity.HasOne<InstallmentSale>()
+                .WithMany(x => x.Installments)
+                .HasForeignKey(x => new { x.TenantId, x.CompanyId, x.InstallmentSaleId, x.SalesInvoiceId })
+                .HasPrincipalKey(x => new { x.TenantId, x.CompanyId, x.Id, x.SalesInvoiceId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Installments_Schedule",
+                "\"Sequence\" > 0 AND \"ScheduledAmount\" > 0"));
+            entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
+        });
+
         builder.Entity<SalesCreditNote>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -1584,9 +1641,28 @@ public sealed class AppDbContext(
                 .HasForeignKey(x => new { x.TenantId, x.CompanyId, x.PurchaseBillId })
                 .HasPrincipalKey(x => new { x.TenantId, x.CompanyId, x.Id })
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Installment>()
+                .WithMany()
+                .HasForeignKey(x => new
+                {
+                    x.TenantId,
+                    x.CompanyId,
+                    x.InstallmentSaleId,
+                    x.SalesInvoiceId,
+                    InstallmentId = x.InstallmentId
+                })
+                .HasPrincipalKey(x => new
+                {
+                    x.TenantId,
+                    x.CompanyId,
+                    x.InstallmentSaleId,
+                    x.SalesInvoiceId,
+                    x.Id
+                })
+                .OnDelete(DeleteBehavior.Restrict);
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_PaymentAllocations_Target",
-                "(\"SalesInvoiceId\" IS NOT NULL AND \"PurchaseBillId\" IS NULL) OR (\"SalesInvoiceId\" IS NULL AND \"PurchaseBillId\" IS NOT NULL)"));
+                "(\"SalesInvoiceId\" IS NOT NULL AND \"PurchaseBillId\" IS NULL AND ((\"InstallmentSaleId\" IS NULL AND \"InstallmentId\" IS NULL) OR (\"InstallmentSaleId\" IS NOT NULL AND \"InstallmentId\" IS NOT NULL))) OR (\"SalesInvoiceId\" IS NULL AND \"PurchaseBillId\" IS NOT NULL AND \"InstallmentSaleId\" IS NULL AND \"InstallmentId\" IS NULL)"));
             entity.ToTable(table => table.HasCheckConstraint("CK_PaymentAllocations_Amount", "\"Amount\" > 0"));
             entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
         });

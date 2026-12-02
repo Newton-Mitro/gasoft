@@ -582,6 +582,108 @@ public sealed class ReportingService(AppDbContext db) : IReportingService
         return BuildAgingReport(companyId, currency, asOfDate, documents, allocated, credited, refunded);
     }
 
+    public async Task<InstallmentAgingReportDto?> GetInstallmentAgingAsync(
+        long companyId,
+        DateOnly asOfDate,
+        CancellationToken cancellationToken)
+    {
+        var currency = await GetCompanyCurrencyAsync(companyId, cancellationToken);
+        if (currency is null) return null;
+
+        var paidAmounts = await (
+            from allocation in db.PaymentAllocations.AsNoTracking()
+            join payment in db.Payments.AsNoTracking()
+                on new { allocation.TenantId, allocation.CompanyId, allocation.PaymentId }
+                equals new { payment.TenantId, payment.CompanyId, PaymentId = payment.Id }
+            where allocation.CompanyId == companyId &&
+                  allocation.InstallmentSaleId.HasValue &&
+                  allocation.InstallmentId.HasValue &&
+                  payment.Direction == "Receive" &&
+                  payment.Status == "Posted" &&
+                  payment.PaymentDate <= asOfDate
+            group allocation by new
+            {
+                InstallmentSaleId = allocation.InstallmentSaleId!.Value,
+                InstallmentId = allocation.InstallmentId!.Value
+            }
+            into grouped
+            select new
+            {
+                grouped.Key.InstallmentSaleId,
+                grouped.Key.InstallmentId,
+                Amount = grouped.Sum(item => item.Amount)
+            }).ToListAsync(cancellationToken);
+        var paidByInstallment = paidAmounts.ToDictionary(
+            item => (item.InstallmentSaleId, item.InstallmentId),
+            item => item.Amount);
+
+        var sourceRows = await (
+            from installment in db.Installments.AsNoTracking()
+            join plan in db.InstallmentSales.AsNoTracking()
+                on new { installment.TenantId, installment.CompanyId, Id = installment.InstallmentSaleId }
+                equals new { plan.TenantId, plan.CompanyId, Id = plan.Id }
+            join invoice in db.SalesInvoices.AsNoTracking()
+                on new { installment.TenantId, installment.CompanyId, Id = installment.SalesInvoiceId }
+                equals new { invoice.TenantId, invoice.CompanyId, Id = invoice.Id }
+            join party in db.Parties.AsNoTracking() on invoice.CustomerId equals party.Id
+            where installment.CompanyId == companyId &&
+                  plan.Status == "Active" &&
+                  invoice.Status == "Posted" &&
+                  invoice.InvoiceDate <= asOfDate
+            orderby installment.DueDate, party.DisplayName, invoice.InvoiceNumber, installment.Sequence
+            select new
+            {
+                InstallmentSaleId = plan.Id,
+                plan.PlanNumber,
+                InvoiceId = invoice.Id,
+                invoice.InvoiceNumber,
+                party.PartyNo,
+                party.DisplayName,
+                InstallmentId = installment.Id,
+                installment.Sequence,
+                installment.DueDate,
+                invoice.CurrencyCode,
+                installment.ScheduledAmount
+            }).ToListAsync(cancellationToken);
+
+        var rows = sourceRows.Select(source =>
+            {
+                var paid = paidByInstallment.GetValueOrDefault((source.InstallmentSaleId, source.InstallmentId));
+                var remaining = Math.Max(0, source.ScheduledAmount - paid);
+                var daysPastDue = Math.Max(asOfDate.DayNumber - source.DueDate.DayNumber, 0);
+                return new InstallmentAgingRowDto(
+                    source.InstallmentSaleId,
+                    source.PlanNumber,
+                    source.InvoiceId,
+                    source.InvoiceNumber,
+                    source.PartyNo,
+                    source.DisplayName,
+                    source.Sequence,
+                    source.DueDate,
+                    source.CurrencyCode,
+                    source.ScheduledAmount,
+                    paid,
+                    remaining,
+                    daysPastDue,
+                    GetAgingBucket(daysPastDue));
+            })
+            .Where(row => row.RemainingAmount > 0)
+            .ToArray();
+        var totals = rows.GroupBy(row => row.CurrencyCode)
+            .OrderBy(group => group.Key)
+            .Select(group => new AgingCurrencyTotalDto(
+                group.Key,
+                group.Where(row => row.DaysPastDue == 0).Sum(row => row.RemainingAmount),
+                group.Where(row => row.DaysPastDue is >= 1 and <= 30).Sum(row => row.RemainingAmount),
+                group.Where(row => row.DaysPastDue is >= 31 and <= 60).Sum(row => row.RemainingAmount),
+                group.Where(row => row.DaysPastDue is >= 61 and <= 90).Sum(row => row.RemainingAmount),
+                group.Where(row => row.DaysPastDue > 90).Sum(row => row.RemainingAmount),
+                group.Sum(row => row.RemainingAmount)))
+            .ToArray();
+
+        return new InstallmentAgingReportDto(companyId, currency, asOfDate, rows, totals);
+    }
+
     public async Task<AgingReportDto?> GetPayablesAgingAsync(
         long companyId,
         DateOnly asOfDate,

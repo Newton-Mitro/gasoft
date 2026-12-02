@@ -195,6 +195,13 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
     return this.formatNumber(Number(line.quantity) * Number(line.unitPrice));
   }
 
+  hasOutstandingBalance(invoice: SalesInvoice | null): boolean {
+    return invoice?.status === 'Posted' &&
+      Number(invoice.grandTotal) - Number(invoice.allocatedTotal) > 0 &&
+      Number(invoice.creditedTotal) === 0 &&
+      Number(invoice.refundedTotal) === 0;
+  }
+
   openPostForm(invoice: SalesInvoice): void {
     if (invoice.status !== 'Draft') return;
     this.postingInvoiceId = invoice.id;

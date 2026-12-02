@@ -100,9 +100,10 @@ public sealed partial class BillingService
         var quote = request.ApplyLoyaltyRewards
             ? calculation.Quote
             : calculation.Quote with { AvailablePoints = 0, PointsEarned = 0 };
-        var tenders = ResolvePosTenders(request, quote);
-        if (tenders.Sum(tender => tender.Amount) != quote.AmountDue)
-            throw Validation("tenders", "Payment amounts must equal the amount due after points are redeemed.");
+        var amountToCollect = ResolvePosAmountToCollect(request, quote, calculation.IsLoyaltyCustomer);
+        var tenders = ResolvePosTenders(request, amountToCollect);
+        if (tenders.Sum(tender => tender.Amount) != amountToCollect)
+            throw Validation("tenders", "Payment amounts must equal the amount due now.");
         foreach (var tender in tenders)
         {
             if (tender.SettlementAccountId == request.ReceivableAccountId)
@@ -139,6 +140,26 @@ public sealed partial class BillingService
             cancellationToken)
             ?? throw new KeyNotFoundException("The POS invoice could not be found for posting.");
 
+        InstallmentSale? installmentPlan = null;
+        long? downPaymentInstallmentId = null;
+        if (request.InstallmentSale is { } installmentTerms)
+        {
+            var invoiceEntity = await db.SalesInvoices.SingleAsync(
+                item => item.Id == postedInvoice.Id && item.CompanyId == companyId,
+                cancellationToken);
+            installmentPlan = await CreatePlanForInvoiceAsync(
+                companyId,
+                invoiceEntity,
+                installmentTerms.DownPaymentAmount,
+                installmentTerms.InstallmentCount,
+                installmentTerms.Cadence,
+                cancellationToken);
+            downPaymentInstallmentId = installmentPlan.Installments
+                .OrderBy(item => item.Sequence)
+                .First()
+                .Id;
+        }
+
         var postedPayments = new List<PaymentDto>();
         var paymentNumber = 0;
         foreach (var tender in tenders)
@@ -152,6 +173,8 @@ public sealed partial class BillingService
                 tender.Method,
                 tender.Amount,
                 tender.SettlementAccountId,
+                installmentPlan?.Id,
+                downPaymentInstallmentId,
                 cancellationToken));
         }
 
@@ -166,6 +189,8 @@ public sealed partial class BillingService
                 "Loyalty points",
                 quote.PointsRedemptionAmount,
                 request.LoyaltyLiabilityAccountId,
+                installmentPlan?.Id,
+                downPaymentInstallmentId,
                 cancellationToken));
             db.LoyaltyPointTransactions.Add(new LoyaltyPointTransaction
             {
@@ -233,6 +258,20 @@ public sealed partial class BillingService
                 TransactionDate = request.SaleDate
             });
         }
+        if (installmentPlan is not null)
+        {
+            var invoiceEntity = await db.SalesInvoices.SingleAsync(
+                item => item.Id == postedInvoice.Id && item.CompanyId == companyId,
+                cancellationToken);
+            if (SalesInvoiceBalance.AllocatableAmount(
+                    invoiceEntity.GrandTotal,
+                    invoiceEntity.AllocatedTotal,
+                    invoiceEntity.CreditedTotal,
+                    invoiceEntity.RefundedTotal) == 0)
+                installmentPlan.Status = "Completed";
+            installmentPlan.Revision++;
+            installmentPlan.UpdatedAt = DateTimeOffset.UtcNow;
+        }
         await db.SaveChangesAsync(cancellationToken);
 
         var movementNumber = 0;
@@ -259,13 +298,14 @@ public sealed partial class BillingService
             await transaction.CommitAsync(cancellationToken);
         return new PosSaleDto(
             postedInvoice,
-            postedPayments[0],
+            postedPayments.FirstOrDefault(),
             postedPayments,
             quote.DiscountAmount,
             quote.PointsRedeemed,
             quote.PointsRedemptionAmount,
             quote.PointsEarned,
-            request.ApplyLoyaltyRewards ? calculation.PointsBalance : 0);
+            request.ApplyLoyaltyRewards ? calculation.PointsBalance : 0,
+            installmentPlan?.Id);
     }
 
     private async Task<PaymentDto> CreateAndPostPosPaymentAsync(
@@ -276,6 +316,8 @@ public sealed partial class BillingService
         string method,
         decimal amount,
         long settlementAccountId,
+        long? installmentSaleId,
+        long? installmentId,
         CancellationToken cancellationToken)
     {
         var payment = await CreatePaymentAsync(
@@ -295,11 +337,19 @@ public sealed partial class BillingService
         paymentEntity.PaymentMethod = method;
         await db.SaveChangesAsync(cancellationToken);
 
-        var allocatedPayment = await AllocatePaymentAsync(
-            companyId,
-            payment.Id,
-            new AllocatePaymentRequest(amount, invoice.Id, null),
-            cancellationToken)
+        var allocate = installmentSaleId.HasValue
+            ? AllocatePaymentInternalAsync(
+                companyId,
+                payment.Id,
+                new AllocatePaymentRequest(amount, invoice.Id, null, installmentSaleId, installmentId),
+                true,
+                cancellationToken)
+            : AllocatePaymentAsync(
+                companyId,
+                payment.Id,
+                new AllocatePaymentRequest(amount, invoice.Id, null),
+                cancellationToken);
+        var allocatedPayment = await allocate
             ?? throw new KeyNotFoundException("The POS payment could not be found for allocation.");
         return await PostPaymentAsync(
             companyId,
@@ -313,14 +363,28 @@ public sealed partial class BillingService
             ?? throw new KeyNotFoundException("The POS payment could not be found for posting.");
     }
 
+    private static decimal ResolvePosAmountToCollect(
+        CheckoutPosSaleRequest request,
+        PosSaleQuoteDto quote,
+        bool isNamedCustomer)
+    {
+        if (request.InstallmentSale is not { } terms)
+            return quote.AmountDue;
+        if (!isNamedCustomer)
+            throw Validation("installmentSale", "Installment sales require a named customer.");
+        if (terms.DownPaymentAmount < quote.PointsRedemptionAmount)
+            throw Validation("installmentSale.downPaymentAmount", "The down payment must cover any loyalty points redeemed at checkout.");
+        return terms.DownPaymentAmount - quote.PointsRedemptionAmount;
+    }
+
     private static IReadOnlyList<PosPaymentTenderRequest> ResolvePosTenders(
         CheckoutPosSaleRequest request,
-        PosSaleQuoteDto quote)
+        decimal amountToCollect)
     {
         if (request.Tenders is null)
-            return quote.AmountDue == 0
+            return amountToCollect == 0
                 ? []
-                : [new PosPaymentTenderRequest("Cash", quote.AmountDue, request.SettlementAccountId)];
+                : [new PosPaymentTenderRequest("Cash", amountToCollect, request.SettlementAccountId)];
         if (request.Tenders.Count > 5)
             throw Validation("tenders", "A POS sale can use at most five payment methods.");
         var allowedMethods = new HashSet<string>(
@@ -342,7 +406,7 @@ public sealed partial class BillingService
         }).ToArray();
         if (normalized.Select(tender => tender.Method).Distinct(StringComparer.OrdinalIgnoreCase).Count() != normalized.Length)
             throw Validation("tenders", "Use each payment method at most once.");
-        if (quote.AmountDue > 0 && normalized.Length == 0)
+        if (amountToCollect > 0 && normalized.Length == 0)
             throw Validation("tenders", "Choose a payment method for the amount due.");
         return normalized;
     }
@@ -437,18 +501,33 @@ public sealed partial class BillingService
         return ToDto(payment);
     }
 
-    public async Task<PaymentDto?> AllocatePaymentAsync(
+    public Task<PaymentDto?> AllocatePaymentAsync(
         long companyId,
         long paymentId,
         AllocatePaymentRequest request,
+        CancellationToken cancellationToken) =>
+        AllocatePaymentInternalAsync(companyId, paymentId, request, false, cancellationToken);
+
+    private async Task<PaymentDto?> AllocatePaymentInternalAsync(
+        long companyId,
+        long paymentId,
+        AllocatePaymentRequest request,
+        bool installmentCollection,
         CancellationToken cancellationToken)
     {
         EnsureTenant();
         var hasInvoice = request.SalesInvoiceId.HasValue;
         var hasBill = request.PurchaseBillId.HasValue;
+        var hasInstallmentSale = request.InstallmentSaleId.HasValue;
+        var hasInstallment = request.InstallmentId.HasValue;
         if (hasInvoice == hasBill)
         {
             throw Validation("target", "Specify exactly one sales invoice or purchase bill.");
+        }
+        if (hasInstallmentSale != hasInstallment ||
+            (hasInstallmentSale && (!hasInvoice || !installmentCollection)))
+        {
+            throw Validation("installmentId", "Installment allocations must be recorded through the installment collection workflow.");
         }
 
         if (request.Amount <= 0 || request.Amount > MaximumAmount)
@@ -492,6 +571,35 @@ public sealed partial class BillingService
                 invoice.CurrencyCode != payment.CurrencyCode)
             {
                 throw Validation("salesInvoiceId", "Invoice must be posted and match this payment's customer and currency.");
+            }
+
+            var activePlan = await db.InstallmentSales.SingleOrDefaultAsync(
+                item => item.SalesInvoiceId == invoice.Id && item.Status == "Active",
+                cancellationToken);
+            if (activePlan is not null && !hasInstallmentSale)
+                throw Validation("salesInvoiceId", "Use the installment collection workflow for invoices with an active plan.");
+
+            if (hasInstallmentSale)
+            {
+                if (activePlan is null ||
+                    activePlan.Id != request.InstallmentSaleId ||
+                    activePlan.CompanyId != companyId)
+                    throw Validation("installmentSaleId", "The active installment plan does not belong to this invoice.");
+                var installment = await db.Installments.SingleOrDefaultAsync(
+                    item => item.Id == request.InstallmentId &&
+                            item.InstallmentSaleId == activePlan.Id &&
+                            item.SalesInvoiceId == invoice.Id &&
+                            item.CompanyId == companyId,
+                    cancellationToken);
+                if (installment is null)
+                    throw Validation("installmentId", "Choose an installment from this invoice's plan.");
+                var paidAmounts = await GetPostedInstallmentPaidAmountsAsync(
+                    [activePlan.Id],
+                    cancellationToken);
+                var installmentRemaining = installment.ScheduledAmount -
+                    paidAmounts.GetValueOrDefault((activePlan.Id, installment.Id));
+                if (request.Amount > installmentRemaining)
+                    throw Validation("amount", "Allocation cannot exceed the selected installment's remaining amount.");
             }
 
             if (request.Amount > SalesInvoiceBalance.AllocatableAmount(
@@ -542,6 +650,8 @@ public sealed partial class BillingService
             PaymentId = payment.Id,
             SalesInvoiceId = request.SalesInvoiceId,
             PurchaseBillId = request.PurchaseBillId,
+            InstallmentSaleId = request.InstallmentSaleId,
+            InstallmentId = request.InstallmentId,
             Amount = request.Amount
         });
         try

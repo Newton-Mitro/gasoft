@@ -63,6 +63,7 @@ export class Shell {
         { label: 'Customer directory', path: '/customers', icon: 'fa-users' },
         { label: 'Sales quotes', path: '/sales-quotes', icon: 'fa-file-signature' },
         { label: 'Sales invoices', path: '/sales-invoices', icon: 'fa-file-invoice-dollar' },
+        { label: 'Installment sales', path: '/installment-sales', icon: 'fa-calendar-check' },
         { label: 'Credit notes', path: '/sales-credit-notes', icon: 'fa-file-circle-minus' },
       ],
     },
@@ -146,6 +147,7 @@ export class Shell {
           icon: 'fa-hourglass-half',
         },
         { label: 'Payables aging', path: '/reports/payables-aging', icon: 'fa-hourglass-half' },
+        { label: 'Installment aging', path: '/reports/installment-aging', icon: 'fa-calendar-days' },
         {
           label: 'Consolidated trial balance',
           path: '/reports/consolidation',

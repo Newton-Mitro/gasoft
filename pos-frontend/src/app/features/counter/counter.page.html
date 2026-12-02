@@ -277,12 +277,36 @@
             <p class="customer-chip"><span class="customer-avatar">{{ selectedCustomer?.displayName?.slice(0, 1) }}</span>{{ selectedCustomer?.displayName }}</p>
           </div>
           <div class="payment-controls">
+            @if (selectedCustomer !== null && selectedCustomer.partyNo !== 'WALK-IN') {
+              <label class="installment-toggle">
+                <input type="checkbox" name="installmentPlanEnabled" [ngModel]="installmentPlanEnabled" (ngModelChange)="setInstallmentPlanEnabled($event)" />
+                <span>Offer an installment plan</span>
+              </label>
+            }
+            @if (installmentPlanEnabled) {
+              <div class="installment-terms">
+                <label>Down payment, including points
+                  <span><small>{{ currencyCode }}</small><input type="number" min="0" [max]="totals.grandTotal" step="0.01" [(ngModel)]="downPaymentAmount" name="installmentDownPayment" (ngModelChange)="syncPaymentAmount()" /></span>
+                </label>
+                <label>Total payments
+                  <input type="number" min="2" max="120" step="1" [(ngModel)]="installmentCount" name="installmentCount" />
+                </label>
+                <label>Payment cadence
+                  <select [(ngModel)]="installmentCadence" name="installmentCadence">
+                    <option value="Monthly">Monthly</option>
+                    <option value="Weekly">Weekly</option>
+                  </select>
+                </label>
+                <p>The first payment is due today; the remaining payments follow this cadence. The final amount is adjusted for rounding.</p>
+              </div>
+            }
             <div class="payment-mode-toggle" role="group" aria-label="Payment mode">
               <button type="button" [class.mode-selected]="paymentMode === 'single'" (click)="useSinglePayment()">Single payment</button>
               <button type="button" [class.mode-selected]="paymentMode === 'split'" (click)="startSplitPayment()">Split payment</button>
             </div>
             @if (paymentMode === 'single') {
               <span class="mini-label">PAYMENT METHOD</span>
+              <p class="payment-exact" [hidden]="!installmentPlanEnabled">Collecting the initial amount only; the remaining balance stays on the invoice.</p>
               <div class="method-grid">
                 @for (method of paymentMethods; track method) {
                   <button type="button" [class.method-selected]="paymentMethod === method" (click)="paymentMethod = method"><span>{{ method === 'Cash' ? '¤' : method === 'Card' ? '▤' : method === 'Bank transfer' ? '⇄' : method === 'Mobile wallet' ? '▣' : method === 'SSLCOMMERZ' ? '↗' : '•••' }}</span>{{ method }}</button>
@@ -302,10 +326,10 @@
                   <p>SSLCOMMERZ requires complete customer billing details. The final amount is charged securely on its hosted page.</p>
                 </div>
               }
-              <label class="amount-field">Payment amount
+              <label class="amount-field">{{ installmentPlanEnabled ? 'Amount due now' : 'Payment amount' }}
                 <span><small>{{ currencyCode }}</small><input type="number" min="0" step="0.01" [(ngModel)]="paymentAmount" name="paymentAmount" /></span>
               </label>
-              <p class="payment-exact">The payment amount must match the total due.</p>
+              <p class="payment-exact">The payment amount must match the {{ installmentPlanEnabled ? 'initial amount due' : 'total due' }}.</p>
             } @else {
               <span class="mini-label">SPLIT ACROSS METHODS</span>
               <div class="split-tenders">
@@ -331,10 +355,10 @@
               <div class="split-allocation" [class.split-unbalanced]="!splitPaymentBalanced">
                 <span>{{ splitBalanceMessage }}</span><strong>{{ formatMoney(splitTenderTotal) }}</strong>
               </div>
-              <p class="payment-exact">Use each method once. The amounts must equal the total due.</p>
+              <p class="payment-exact">Use each method once. The amounts must equal the {{ installmentPlanEnabled ? 'initial amount due' : 'total due' }}.</p>
             }
             @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
-            <button class="primary-button charge-button" type="button" [disabled]="saving" (click)="chargeCustomer()">{{ saving ? 'Processing sale…' : paymentMode === 'single' && paymentMethod === 'SSLCOMMERZ' ? 'Continue to SSLCOMMERZ' : isPositiveAmount(totals.amountDue) ? 'Charge ' + formatMoney(totals.amountDue) : 'Complete sale' }} <span>→</span></button>
+            <button class="primary-button charge-button" type="button" [disabled]="saving" (click)="chargeCustomer()">{{ saving ? 'Processing sale…' : paymentMode === 'single' && paymentMethod === 'SSLCOMMERZ' && isPositiveAmount(amountToCollect) ? 'Continue to SSLCOMMERZ' : isPositiveAmount(amountToCollect) ? 'Charge ' + formatMoney(amountToCollect) : 'Complete sale' }} <span>→</span></button>
             <button class="back-link" type="button" [disabled]="saving" (click)="closePayment()">Back to basket</button>
           </div>
         </div>
@@ -349,6 +373,9 @@
         <span class="mini-label">SALE COMPLETE</span>
         <h2 id="receipt-title">That's a wrap.</h2>
         <p class="receipt-number">{{ sale.invoice.invoiceNumber }}</p>
+        @if (sale.installmentSaleId) {
+          <p class="receipt-installment-note">Installment plan created. The remaining balance is tracked in ERP.</p>
+        }
         <div class="receipt-lines">
           @for (line of sale.invoice.lines; track $index) {
             <div><span>{{ line.quantity }} × {{ line.description }}</span><strong>{{ formatMoney(line.grossAmount) }}</strong></div>
@@ -357,8 +384,11 @@
             @for (payment of sale.payments; track payment.id) {
               <div class="receipt-total"><span>Paid {{ payment.paymentMethod || 'Payment' }}</span><strong>{{ formatMoney(payment.amount) }}</strong></div>
             }
-          } @else {
+          } @else if (!sale.installmentSaleId) {
             <div class="receipt-total"><span>Paid</span><strong>{{ formatMoney(sale.invoice.grandTotal) }}</strong></div>
+          }
+          @if (sale.installmentSaleId) {
+            <div class="receipt-total"><span>Balance on plan</span><strong>{{ formatMoney(installmentBalance(sale)) }}</strong></div>
           }
         </div>
         <div class="receipt-actions">

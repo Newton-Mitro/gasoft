@@ -166,6 +166,7 @@ app.MapTenantRegistrationEndpoints();
 app.MapPartyEndpoints();
 app.MapAccountingEndpoints();
 app.MapBillingEndpoints();
+app.MapInstallmentSaleEndpoints();
 app.MapSalesQuoteEndpoints();
 app.MapInventoryEndpoints();
 app.MapReportingEndpoints();

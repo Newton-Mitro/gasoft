@@ -7,6 +7,7 @@ import {
   AgingReport,
   CashFlowReport,
   CashFlowClassification,
+  InstallmentAgingReport,
   IncomeStatementReport,
   ReportFilters,
   RetainedEarningsRollForwardReport,
@@ -64,6 +65,11 @@ export class FinancialReportService {
 
   getPayablesAging(asOfDate: string): Observable<AgingReport> {
     return this.getAgingReport('reports/payables-aging', asOfDate);
+  }
+
+  getInstallmentAging(asOfDate: string): Observable<InstallmentAgingReport> {
+    const params = new HttpParams().set('asOfDate', asOfDate);
+    return this.api.get<unknown>('reports/installment-aging', true, params).pipe(map(toInstallmentAgingReport));
   }
 
   private getAgingReport(endpoint: string, asOfDate: string): Observable<AgingReport> {
@@ -244,6 +250,38 @@ function toAgingReport(value: unknown): AgingReport {
     throw new Error('The aging report response contains invalid report data.');
   }
   return value as unknown as AgingReport;
+}
+
+function toInstallmentAgingReport(value: unknown): InstallmentAgingReport {
+  if (!isRecord(value) ||
+    !isPositiveId(value['companyId']) ||
+    !isCurrencyCode(value['companyFunctionalCurrencyCode']) ||
+    !isDate(value['asOfDate']) ||
+    !Array.isArray(value['installments']) ||
+    !value['installments'].every(isInstallmentAgingRow) ||
+    !Array.isArray(value['totalsByCurrency']) ||
+    !value['totalsByCurrency'].every(isAgingCurrencyTotal)) {
+    throw new Error('The installment aging report response contains invalid report data.');
+  }
+  return value as unknown as InstallmentAgingReport;
+}
+
+function isInstallmentAgingRow(value: unknown): boolean {
+  return isRecord(value) &&
+    isPositiveId(value['installmentSaleId']) &&
+    typeof value['planNumber'] === 'string' &&
+    isPositiveId(value['salesInvoiceId']) &&
+    typeof value['invoiceNumber'] === 'string' &&
+    typeof value['partyNumber'] === 'string' &&
+    typeof value['partyName'] === 'string' &&
+    Number.isSafeInteger(value['sequence']) &&
+    isDate(value['dueDate']) &&
+    isCurrencyCode(value['currencyCode']) &&
+    isNumeric(value['scheduledAmount']) &&
+    isNumeric(value['paidAmount']) &&
+    isNumeric(value['remainingAmount']) &&
+    Number.isSafeInteger(value['daysPastDue']) &&
+    ['Current', '1-30 days', '31-60 days', '61-90 days', 'Over 90 days'].includes(String(value['agingBucket']));
 }
 
 function isAgingDocument(value: unknown): boolean {

@@ -10,6 +10,7 @@ import { SALES_INVOICES_ROUTES } from './sales-invoices/sales-invoices.routes';
 import { PURCHASE_BILLS_ROUTES } from './purchase-bills/purchase-bills.routes';
 import { PAYMENTS_ROUTES } from './payments/payments.routes';
 import { EXPENSES_ROUTES } from './expenses/expenses.routes';
+import { INSTALLMENT_SALES_ROUTES } from './installment-sales/installment-sales.routes';
 
 export const BUSINESS_OPERATIONS_ROUTES: Routes = [
   ...FIXED_ASSETS_ROUTES,
@@ -20,6 +21,7 @@ export const BUSINESS_OPERATIONS_ROUTES: Routes = [
   ...SALES_QUOTES_ROUTES,
   ...SALES_CREDIT_NOTES_ROUTES,
   ...SALES_INVOICES_ROUTES,
+  ...INSTALLMENT_SALES_ROUTES,
   ...PURCHASE_BILLS_ROUTES,
   ...PAYMENTS_ROUTES,
   ...EXPENSES_ROUTES,

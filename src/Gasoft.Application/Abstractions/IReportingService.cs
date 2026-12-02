@@ -39,6 +39,10 @@ public interface IReportingService
         long companyId,
         DateOnly asOfDate,
         CancellationToken cancellationToken);
+    Task<InstallmentAgingReportDto?> GetInstallmentAgingAsync(
+        long companyId,
+        DateOnly asOfDate,
+        CancellationToken cancellationToken);
     Task<AgingReportDto?> GetPayablesAgingAsync(
         long companyId,
         DateOnly asOfDate,

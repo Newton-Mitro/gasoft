@@ -8,5 +8,6 @@ export const REPORTS_ROUTES: Routes = [
   { path: 'reports/cash-flow', loadComponent: () => import('./cash-flow/cash-flow-page/cash-flow.page').then(module => module.CashFlowPageComponent), data: { page: 'cash-flow' } },
   { path: 'reports/receivables-aging', loadComponent: () => import('./aging/aging-report-page/aging-report.page').then(module => module.AgingReportPageComponent), data: { page: 'receivables-aging', agingKind: 'receivables' } },
   { path: 'reports/payables-aging', loadComponent: () => import('./aging/aging-report-page/aging-report.page').then(module => module.AgingReportPageComponent), data: { page: 'payables-aging', agingKind: 'payables' } },
+  { path: 'reports/installment-aging', loadComponent: () => import('./installments/installment-aging-page/installment-aging.page').then(module => module.InstallmentAgingPageComponent), data: { page: 'installment-aging' } },
   { path: 'reports/consolidation', loadComponent: () => import('./consolidation/consolidation-page/consolidation.page').then(module => module.ConsolidationPageComponent), data: { page: 'consolidation' } },
 ];

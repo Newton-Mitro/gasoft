@@ -229,6 +229,62 @@ describe('CounterPage', () => {
     }));
   });
 
+  it('only shows installment checkout when a named customer is selected', () => {
+    expect(fixture.nativeElement.querySelector('.installment-toggle')).toBeNull();
+  });
+
+  it('submits installment terms and charges only the down payment', () => {
+    const page = fixture.componentInstance;
+    configurePayment(page);
+    page.customers = [{
+      id: 9,
+      partyNo: 'C-9',
+      displayName: 'Installment customer',
+      isCustomer: true,
+    }];
+    page.selectedCustomerId = 9;
+    page.quote = paymentQuote(100);
+    page.installmentPlanEnabled = true;
+    page.downPaymentAmount = 20;
+    page.installmentCount = 4;
+    page.installmentCadence = 'Weekly';
+    page.syncPaymentAmount();
+
+    page.chargeCustomer();
+
+    expect(checkoutCall).toHaveBeenCalledWith(1, expect.objectContaining({
+      tenders: [{ method: 'Cash', amount: 20, settlementAccountId: 16 }],
+      installmentSale: {
+        downPaymentAmount: 20,
+        installmentCount: 4,
+        cadence: 'Weekly',
+      },
+    }));
+  });
+
+  it('submits a zero-down-payment installment sale without a payment tender', () => {
+    const page = fixture.componentInstance;
+    configurePayment(page);
+    page.customers = [{
+      id: 9,
+      partyNo: 'C-9',
+      displayName: 'Installment customer',
+      isCustomer: true,
+    }];
+    page.selectedCustomerId = 9;
+    page.quote = paymentQuote(100);
+    page.installmentPlanEnabled = true;
+    page.downPaymentAmount = 0;
+    page.installmentCount = 4;
+
+    page.chargeCustomer();
+
+    expect(checkoutCall).toHaveBeenCalledWith(1, expect.objectContaining({
+      tenders: [],
+      installmentSale: expect.objectContaining({ downPaymentAmount: 0 }),
+    }));
+  });
+
   it('rejects split tenders that do not exactly cover the amount due', () => {
     const page = fixture.componentInstance;
     configurePayment(page);

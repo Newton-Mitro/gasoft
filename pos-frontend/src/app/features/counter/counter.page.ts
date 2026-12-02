@@ -44,6 +44,10 @@ interface PendingPaymentOrder {
   discountValue: number;
   pointsToRedeem: number;
   selectedCustomerId: number;
+  installmentPlanEnabled?: boolean;
+  downPaymentAmount?: number;
+  installmentCount?: number;
+  installmentCadence?: 'Monthly' | 'Weekly';
 }
 
 const EMPTY_SETTINGS: PosSettings = {
@@ -132,6 +136,10 @@ export class CounterPage implements OnInit {
   pointsToRedeem = 0;
   quote: PosQuote | null = null;
   quoteLoading = false;
+  installmentPlanEnabled = false;
+  downPaymentAmount = 0;
+  installmentCount = 3;
+  installmentCadence: 'Monthly' | 'Weekly' = 'Monthly';
   paymentMode: PaymentMode = 'single';
   paymentMethod: PaymentMethod = 'Cash';
   paymentAmount = 0;
@@ -363,6 +371,25 @@ export class CounterPage implements OnInit {
     return this.cart.reduce((sum, line) => sum + line.quantity * Number(line.item.unitSellingPrice), 0);
   }
 
+  get amountToCollect(): number {
+    if (!this.quote) return 0;
+    return this.installmentPlanEnabled
+      ? Math.max(0, Number(this.downPaymentAmount) - Number(this.quote.pointsRedemptionAmount))
+      : Number(this.quote.amountDue);
+  }
+
+  get installmentPlanValid(): boolean {
+    if (!this.installmentPlanEnabled) return true;
+    return this.selectedCustomer !== null &&
+      this.selectedCustomer.partyNo !== 'WALK-IN' &&
+      Number.isFinite(this.downPaymentAmount) &&
+      this.downPaymentAmount >= Number(this.quote?.pointsRedemptionAmount ?? 0) &&
+    this.downPaymentAmount < Number(this.quote?.grandTotal ?? 0) &&
+      Number.isInteger(this.installmentCount) &&
+    this.installmentCount >= 2 &&
+      this.installmentCount <= 120;
+  }
+
   get registerSetupComplete(): boolean {
     const requiredSettings = [
       this.settings.warehouseId,
@@ -406,7 +433,7 @@ export class CounterPage implements OnInit {
   }
 
   get splitPaymentBalanced(): boolean {
-    const due = Number(this.quote?.amountDue);
+    const due = this.amountToCollect;
     const methods = this.splitTenders.map(tender => tender.method);
     return this.splitTenders.length >= 2 &&
       this.splitTenders.length <= SPLIT_PAYMENT_METHODS.length &&
@@ -417,7 +444,7 @@ export class CounterPage implements OnInit {
   }
 
   get splitBalanceMessage(): string {
-    const difference = Number(this.quote?.amountDue) - this.splitTenderTotal;
+    const difference = this.amountToCollect - this.splitTenderTotal;
     if (this.splitTenders.some(tender => !Number.isFinite(tender.amount) || Number(tender.amount) <= 0))
       return 'Enter a positive amount for each method.';
     if (new Set(this.splitTenders.map(tender => tender.method)).size !== this.splitTenders.length)
@@ -439,7 +466,7 @@ export class CounterPage implements OnInit {
     if (!secondMethod) return;
     this.paymentMode = 'split';
     this.splitTenders = [
-      { method: firstMethod, amount: Number(this.quote?.amountDue ?? 0) },
+      { method: firstMethod, amount: this.amountToCollect },
       { method: secondMethod, amount: 0 },
     ];
     this.error = '';
@@ -448,7 +475,7 @@ export class CounterPage implements OnInit {
   useSinglePayment(): void {
     const firstTender = this.splitTenders[0];
     this.paymentMethod = firstTender?.method ?? 'Cash';
-    this.paymentAmount = Number(this.quote?.amountDue ?? 0);
+    this.paymentAmount = this.amountToCollect;
     this.splitTenders = [];
     this.paymentMode = 'single';
     this.error = '';
@@ -472,6 +499,21 @@ export class CounterPage implements OnInit {
 
   isSplitMethodInUse(method: PosTender['method'], currentIndex: number): boolean {
     return this.splitTenders.some((tender, index) => index !== currentIndex && tender.method === method);
+  }
+
+  setInstallmentPlanEnabled(enabled: boolean): void {
+    this.installmentPlanEnabled = enabled;
+    if (enabled && this.paymentMode === 'split') {
+      this.paymentMode = 'single';
+      this.splitTenders = [];
+    }
+    this.syncPaymentAmount();
+  }
+
+  syncPaymentAmount(): void {
+    this.paymentAmount = this.amountToCollect;
+    if (this.paymentMode === 'split' && this.splitTenders.length)
+      this.splitTenders[0].amount = this.amountToCollect;
   }
 
   availableQuantity(itemId: number): number {
@@ -559,6 +601,10 @@ export class CounterPage implements OnInit {
     this.api.quote(companyId, this.quotePayload()).subscribe({
       next: quote => {
         this.quote = quote;
+        this.installmentPlanEnabled = false;
+        this.downPaymentAmount = 0;
+        this.installmentCount = 3;
+        this.installmentCadence = 'Monthly';
         this.paymentAmount = Number(quote.amountDue);
         this.paymentMethod = 'Cash';
         this.paymentMode = 'single';
@@ -584,7 +630,13 @@ export class CounterPage implements OnInit {
   chargeCustomer(): void {
     const companyId = this.auth.companyId();
     if (!companyId || !this.quote || this.saving) return;
-    const due = Number(this.quote.amountDue);
+    const due = this.amountToCollect;
+    if (!this.installmentPlanValid) {
+      this.error = this.selectedCustomer?.partyNo === 'WALK-IN'
+        ? 'Installment sales require a named customer.'
+        : 'Enter a down payment below the invoice total that covers points redeemed, and choose 2–120 payments.';
+      return;
+    }
     if (due > 0 && this.paymentMode === 'single' &&
         (!Number.isFinite(this.paymentAmount) || Math.abs(this.paymentAmount - due) >= 0.000001)) {
       this.error = 'Payment must match the exact amount due.';
@@ -626,8 +678,15 @@ export class CounterPage implements OnInit {
       costOfGoodsSoldAccountId: this.settings.costOfGoodsSoldAccountId!,
       loyaltyLiabilityAccountId: this.settings.loyaltyLiabilityAccountId!,
       loyaltyExpenseAccountId: this.settings.loyaltyExpenseAccountId!,
+      ...(this.installmentPlanEnabled ? {
+        installmentSale: {
+          downPaymentAmount: Number(this.downPaymentAmount),
+          installmentCount: Number(this.installmentCount),
+          cadence: this.installmentCadence,
+        },
+      } : {}),
     };
-    if (this.paymentMode === 'single' && this.paymentMethod === 'SSLCOMMERZ') {
+    if (due > 0 && this.paymentMode === 'single' && this.paymentMethod === 'SSLCOMMERZ') {
       if (due < 10 || due > 500000) {
         this.error = 'SSLCOMMERZ supports payment amounts from BDT 10.00 to BDT 500,000.00.';
         return;
@@ -713,6 +772,11 @@ export class CounterPage implements OnInit {
     return new Intl.NumberFormat(undefined, { style: 'currency', currency: this.currencyCode }).format(amount);
   }
 
+  installmentBalance(sale: PosSaleResult): number {
+    const paid = sale.payments.reduce((total, payment) => total + Number(payment.amount), 0);
+    return Math.max(0, Number(sale.invoice.grandTotal) - paid);
+  }
+
   private applyCustomers(customers: PosCustomer[], walkInCustomer: PosCustomer): void {
     this.walkInCustomer = walkInCustomer;
     this.customers = customers.filter(customer => customer.id !== walkInCustomer.id);
@@ -730,6 +794,10 @@ export class CounterPage implements OnInit {
       discountValue: this.discountValue,
       pointsToRedeem: this.pointsToRedeem,
       selectedCustomerId: this.selectedCustomerId!,
+      installmentPlanEnabled: this.installmentPlanEnabled,
+      downPaymentAmount: this.downPaymentAmount,
+      installmentCount: this.installmentCount,
+      installmentCadence: this.installmentCadence,
     };
     sessionStorage.setItem('gasoft.pos.pending-sslcommerz', JSON.stringify(pending));
   }
@@ -789,6 +857,10 @@ export class CounterPage implements OnInit {
       this.discountValue = value.discountValue;
       this.pointsToRedeem = value.pointsToRedeem;
       this.selectedCustomerId = value.selectedCustomerId;
+      this.installmentPlanEnabled = value.installmentPlanEnabled ?? false;
+      this.downPaymentAmount = value.downPaymentAmount ?? 0;
+      this.installmentCount = value.installmentCount ?? 3;
+      this.installmentCadence = value.installmentCadence ?? 'Monthly';
     } catch (error) {
       if (error instanceof SyntaxError)
         this.error = 'The saved order could not be restored after the online payment.';
@@ -807,6 +879,8 @@ export class CounterPage implements OnInit {
     this.discountType = 'None';
     this.discountValue = 0;
     this.pointsToRedeem = 0;
+    this.installmentPlanEnabled = false;
+    this.downPaymentAmount = 0;
     this.quote = null;
     this.paymentOpen = false;
     this.receiptOpen = true;
@@ -886,7 +960,14 @@ function isPendingPaymentOrder(value: unknown): value is PendingPaymentOrder {
     typeof value['discountValue'] === 'number' && Number.isFinite(value['discountValue']) &&
     typeof value['pointsToRedeem'] === 'number' && Number.isSafeInteger(value['pointsToRedeem']) &&
     typeof value['selectedCustomerId'] === 'number' && Number.isSafeInteger(value['selectedCustomerId']) &&
-    value['selectedCustomerId'] > 0;
+    value['selectedCustomerId'] > 0 &&
+    (value['installmentPlanEnabled'] === undefined || typeof value['installmentPlanEnabled'] === 'boolean') &&
+    (value['downPaymentAmount'] === undefined ||
+      typeof value['downPaymentAmount'] === 'number' && Number.isFinite(value['downPaymentAmount'])) &&
+    (value['installmentCount'] === undefined ||
+      typeof value['installmentCount'] === 'number' && Number.isInteger(value['installmentCount'])) &&
+    (value['installmentCadence'] === undefined ||
+      value['installmentCadence'] === 'Monthly' || value['installmentCadence'] === 'Weekly');
 }
 
 function isStoredCartLine(value: unknown): value is CartLine {

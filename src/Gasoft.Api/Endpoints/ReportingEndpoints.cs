@@ -148,6 +148,20 @@ public static class ReportingEndpoints
         })
         .WithName("GetReceivablesAging");
 
+        companies.MapGet("/installment-aging", async (
+            long companyId,
+            DateOnly? asOfDate,
+            IReportingService service,
+            CancellationToken cancellationToken) =>
+        {
+            var effectiveDate = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var report = await service.GetInstallmentAgingAsync(companyId, effectiveDate, cancellationToken);
+            return report is null
+                ? Results.NotFound(new { error = "Company was not found in this tenant." })
+                : Results.Ok(report);
+        })
+        .WithName("GetInstallmentAging");
+
         companies.MapGet("/payables-aging", async (
             long companyId,
             DateOnly? asOfDate,

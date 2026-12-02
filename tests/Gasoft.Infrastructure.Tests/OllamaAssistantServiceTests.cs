@@ -342,6 +342,9 @@ public sealed class OllamaAssistantServiceTests
         public Task<AgingReportDto?> GetReceivablesAgingAsync(long companyId, DateOnly asOfDate, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<InstallmentAgingReportDto?> GetInstallmentAgingAsync(long companyId, DateOnly asOfDate, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<AgingReportDto?> GetPayablesAgingAsync(long companyId, DateOnly asOfDate, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }

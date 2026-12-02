@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gasoft.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261201060658_InitialCreate")]
+    [Migration("20261202055755_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -1689,6 +1689,123 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gasoft.Domain.Entities.Installment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<long>("InstallmentSaleId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SalesInvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("ScheduledAmount")
+                        .HasPrecision(20, 6)
+                        .HasColumnType("numeric(20,6)");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "InstallmentSaleId", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("Installments", t =>
+                        {
+                            t.HasCheckConstraint("CK_Installments_Schedule", "\"Sequence\" > 0 AND \"ScheduledAmount\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Gasoft.Domain.Entities.InstallmentSale", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Cadence")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("DownPaymentAmount")
+                        .HasPrecision(20, 6)
+                        .HasColumnType("numeric(20,6)");
+
+                    b.Property<DateOnly>("FirstDueDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("InstallmentCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PlanNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal>("PrincipalAmount")
+                        .HasPrecision(20, 6)
+                        .HasColumnType("numeric(20,6)");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<long>("SalesInvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "PlanNumber")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CompanyId", "SalesInvoiceId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CompanyId", "Status", "CreatedAt");
+
+                    b.ToTable("InstallmentSales", t =>
+                        {
+                            t.HasCheckConstraint("CK_InstallmentSales_Status", "\"Status\" IN ('Active', 'Completed', 'Cancelled')");
+
+                            t.HasCheckConstraint("CK_InstallmentSales_Terms", "\"PrincipalAmount\" > 0 AND \"DownPaymentAmount\" >= 0 AND \"DownPaymentAmount\" <= \"PrincipalAmount\" AND \"InstallmentCount\" BETWEEN 1 AND 120 AND \"Cadence\" IN ('Monthly', 'Weekly')");
+                        });
+                });
+
             modelBuilder.Entity("Gasoft.Domain.Entities.InventoryCount", b =>
                 {
                     b.Property<long>("Id")
@@ -2445,6 +2562,12 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("InstallmentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("InstallmentSaleId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("PaymentId")
                         .HasColumnType("bigint");
 
@@ -2465,11 +2588,13 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "SalesInvoiceId");
 
+                    b.HasIndex("TenantId", "CompanyId", "InstallmentSaleId", "SalesInvoiceId", "InstallmentId");
+
                     b.ToTable("PaymentAllocations", t =>
                         {
                             t.HasCheckConstraint("CK_PaymentAllocations_Amount", "\"Amount\" > 0");
 
-                            t.HasCheckConstraint("CK_PaymentAllocations_Target", "(\"SalesInvoiceId\" IS NOT NULL AND \"PurchaseBillId\" IS NULL) OR (\"SalesInvoiceId\" IS NULL AND \"PurchaseBillId\" IS NOT NULL)");
+                            t.HasCheckConstraint("CK_PaymentAllocations_Target", "(\"SalesInvoiceId\" IS NOT NULL AND \"PurchaseBillId\" IS NULL AND ((\"InstallmentSaleId\" IS NULL AND \"InstallmentId\" IS NULL) OR (\"InstallmentSaleId\" IS NOT NULL AND \"InstallmentId\" IS NOT NULL))) OR (\"SalesInvoiceId\" IS NULL AND \"PurchaseBillId\" IS NOT NULL AND \"InstallmentSaleId\" IS NULL AND \"InstallmentId\" IS NULL)");
                         });
                 });
 
@@ -6067,6 +6192,28 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Gasoft.Domain.Entities.Installment", b =>
+                {
+                    b.HasOne("Gasoft.Domain.Entities.InstallmentSale", null)
+                        .WithMany("Installments")
+                        .HasForeignKey("TenantId", "CompanyId", "InstallmentSaleId", "SalesInvoiceId")
+                        .HasPrincipalKey("TenantId", "CompanyId", "Id", "SalesInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gasoft.Domain.Entities.InstallmentSale", b =>
+                {
+                    b.HasOne("Gasoft.Domain.Entities.SalesInvoice", "Invoice")
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CompanyId", "SalesInvoiceId")
+                        .HasPrincipalKey("TenantId", "CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Invoice");
+                });
+
             modelBuilder.Entity("Gasoft.Domain.Entities.InventoryCount", b =>
                 {
                     b.HasOne("Gasoft.Domain.Entities.JournalEntry", null)
@@ -6328,6 +6475,12 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "CompanyId", "SalesInvoiceId")
                         .HasPrincipalKey("TenantId", "CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Gasoft.Domain.Entities.Installment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CompanyId", "InstallmentSaleId", "SalesInvoiceId", "InstallmentId")
+                        .HasPrincipalKey("TenantId", "CompanyId", "InstallmentSaleId", "SalesInvoiceId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -6794,6 +6947,11 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Gasoft.Domain.Entities.ExpenseReport", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Gasoft.Domain.Entities.InstallmentSale", b =>
+                {
+                    b.Navigation("Installments");
                 });
 
             modelBuilder.Entity("Gasoft.Domain.Entities.JournalEntry", b =>

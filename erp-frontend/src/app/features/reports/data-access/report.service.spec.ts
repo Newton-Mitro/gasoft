@@ -125,6 +125,54 @@ describe('FinancialReportService', () => {
     ]);
   });
 
+  it('loads and validates installment aging with a company-scoped as-of date', () => {
+    const calls: unknown[][] = [];
+    const report = {
+      companyId: 3,
+      companyFunctionalCurrencyCode: 'USD',
+      asOfDate: '2026-11-16',
+      installments: [{
+        installmentSaleId: 9,
+        planNumber: 'PLAN-9',
+        salesInvoiceId: 8,
+        invoiceNumber: 'INV-8',
+        partyNumber: 'C-8',
+        partyName: 'Customer',
+        sequence: 1,
+        dueDate: '2026-10-31',
+        currencyCode: 'EUR',
+        scheduledAmount: 125,
+        paidAmount: 50,
+        remainingAmount: 75,
+        daysPastDue: 16,
+        agingBucket: '1-30 days',
+      }],
+      totalsByCurrency: [{
+        currencyCode: 'EUR',
+        current: 0,
+        days1To30: 75,
+        days31To60: 0,
+        days61To90: 0,
+        over90Days: 0,
+        total: 75,
+      }],
+    };
+    const api = {
+      get: (endpoint: string, companyScoped: boolean, params: { toString(): string }) => {
+        calls.push([endpoint, companyScoped, params.toString()]);
+        return of(report);
+      },
+    } as unknown as ApiService;
+
+    new FinancialReportService(api).getInstallmentAging('2026-11-16').subscribe(result => {
+      expect(result.installments[0]?.remainingAmount).toBe(75);
+    });
+
+    expect(calls).toEqual([
+      ['reports/installment-aging', true, 'asOfDate=2026-11-16'],
+    ]);
+  });
+
   it('loads cash flow with company-scoped date filters', () => {
     const calls: unknown[][] = [];
     const cashFlowReport = {

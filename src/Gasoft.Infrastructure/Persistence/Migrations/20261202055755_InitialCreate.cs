@@ -2206,6 +2206,41 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "InstallmentSales",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                    SalesInvoiceId = table.Column<long>(type: "bigint", nullable: false),
+                    PlanNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    Cadence = table.Column<string>(type: "character varying(12)", maxLength: 12, nullable: false),
+                    InstallmentCount = table.Column<int>(type: "integer", nullable: false),
+                    FirstDueDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    PrincipalAmount = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
+                    DownPaymentAmount = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
+                    Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    Revision = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    TenantId = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_InstallmentSales", x => x.Id);
+                    table.UniqueConstraint("AK_InstallmentSales_TenantId_CompanyId_Id", x => new { x.TenantId, x.CompanyId, x.Id });
+                    table.UniqueConstraint("AK_InstallmentSales_TenantId_CompanyId_Id_SalesInvoiceId", x => new { x.TenantId, x.CompanyId, x.Id, x.SalesInvoiceId });
+                    table.CheckConstraint("CK_InstallmentSales_Status", "\"Status\" IN ('Active', 'Completed', 'Cancelled')");
+                    table.CheckConstraint("CK_InstallmentSales_Terms", "\"PrincipalAmount\" > 0 AND \"DownPaymentAmount\" >= 0 AND \"DownPaymentAmount\" <= \"PrincipalAmount\" AND \"InstallmentCount\" BETWEEN 1 AND 120 AND \"Cadence\" IN ('Monthly', 'Weekly')");
+                    table.ForeignKey(
+                        name: "FK_InstallmentSales_SalesInvoices_TenantId_CompanyId_SalesInvo~",
+                        columns: x => new { x.TenantId, x.CompanyId, x.SalesInvoiceId },
+                        principalTable: "SalesInvoices",
+                        principalColumns: new[] { "TenantId", "CompanyId", "Id" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "LoyaltyPointTransactions",
                 columns: table => new
                 {
@@ -2238,44 +2273,6 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_LoyaltyPointTransactions_SalesInvoices_TenantId_CompanyId_S~",
-                        columns: x => new { x.TenantId, x.CompanyId, x.SalesInvoiceId },
-                        principalTable: "SalesInvoices",
-                        principalColumns: new[] { "TenantId", "CompanyId", "Id" },
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "PaymentAllocations",
-                columns: table => new
-                {
-                    Id = table.Column<long>(type: "bigint", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
-                    PaymentId = table.Column<long>(type: "bigint", nullable: false),
-                    SalesInvoiceId = table.Column<long>(type: "bigint", nullable: true),
-                    PurchaseBillId = table.Column<long>(type: "bigint", nullable: true),
-                    Amount = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
-                    TenantId = table.Column<long>(type: "bigint", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_PaymentAllocations", x => x.Id);
-                    table.CheckConstraint("CK_PaymentAllocations_Amount", "\"Amount\" > 0");
-                    table.CheckConstraint("CK_PaymentAllocations_Target", "(\"SalesInvoiceId\" IS NOT NULL AND \"PurchaseBillId\" IS NULL) OR (\"SalesInvoiceId\" IS NULL AND \"PurchaseBillId\" IS NOT NULL)");
-                    table.ForeignKey(
-                        name: "FK_PaymentAllocations_Payments_TenantId_CompanyId_PaymentId",
-                        columns: x => new { x.TenantId, x.CompanyId, x.PaymentId },
-                        principalTable: "Payments",
-                        principalColumns: new[] { "TenantId", "CompanyId", "Id" },
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_PaymentAllocations_PurchaseBills_TenantId_CompanyId_Purchas~",
-                        columns: x => new { x.TenantId, x.CompanyId, x.PurchaseBillId },
-                        principalTable: "PurchaseBills",
-                        principalColumns: new[] { "TenantId", "CompanyId", "Id" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_PaymentAllocations_SalesInvoices_TenantId_CompanyId_SalesIn~",
                         columns: x => new { x.TenantId, x.CompanyId, x.SalesInvoiceId },
                         principalTable: "SalesInvoices",
                         principalColumns: new[] { "TenantId", "CompanyId", "Id" },
@@ -2508,6 +2505,33 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "Installments",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                    InstallmentSaleId = table.Column<long>(type: "bigint", nullable: false),
+                    SalesInvoiceId = table.Column<long>(type: "bigint", nullable: false),
+                    Sequence = table.Column<int>(type: "integer", nullable: false),
+                    DueDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    ScheduledAmount = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
+                    TenantId = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Installments", x => x.Id);
+                    table.UniqueConstraint("AK_Installments_TenantId_CompanyId_InstallmentSaleId_SalesInvo~", x => new { x.TenantId, x.CompanyId, x.InstallmentSaleId, x.SalesInvoiceId, x.Id });
+                    table.CheckConstraint("CK_Installments_Schedule", "\"Sequence\" > 0 AND \"ScheduledAmount\" > 0");
+                    table.ForeignKey(
+                        name: "FK_Installments_InstallmentSales_TenantId_CompanyId_Installmen~",
+                        columns: x => new { x.TenantId, x.CompanyId, x.InstallmentSaleId, x.SalesInvoiceId },
+                        principalTable: "InstallmentSales",
+                        principalColumns: new[] { "TenantId", "CompanyId", "Id", "SalesInvoiceId" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "CustomerRefunds",
                 columns: table => new
                 {
@@ -2632,6 +2656,52 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         column: x => x.TaxCodeId,
                         principalTable: "TaxCodes",
                         principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PaymentAllocations",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                    PaymentId = table.Column<long>(type: "bigint", nullable: false),
+                    SalesInvoiceId = table.Column<long>(type: "bigint", nullable: true),
+                    PurchaseBillId = table.Column<long>(type: "bigint", nullable: true),
+                    InstallmentSaleId = table.Column<long>(type: "bigint", nullable: true),
+                    InstallmentId = table.Column<long>(type: "bigint", nullable: true),
+                    Amount = table.Column<decimal>(type: "numeric(20,6)", precision: 20, scale: 6, nullable: false),
+                    TenantId = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PaymentAllocations", x => x.Id);
+                    table.CheckConstraint("CK_PaymentAllocations_Amount", "\"Amount\" > 0");
+                    table.CheckConstraint("CK_PaymentAllocations_Target", "(\"SalesInvoiceId\" IS NOT NULL AND \"PurchaseBillId\" IS NULL AND ((\"InstallmentSaleId\" IS NULL AND \"InstallmentId\" IS NULL) OR (\"InstallmentSaleId\" IS NOT NULL AND \"InstallmentId\" IS NOT NULL))) OR (\"SalesInvoiceId\" IS NULL AND \"PurchaseBillId\" IS NOT NULL AND \"InstallmentSaleId\" IS NULL AND \"InstallmentId\" IS NULL)");
+                    table.ForeignKey(
+                        name: "FK_PaymentAllocations_Installments_TenantId_CompanyId_Installm~",
+                        columns: x => new { x.TenantId, x.CompanyId, x.InstallmentSaleId, x.SalesInvoiceId, x.InstallmentId },
+                        principalTable: "Installments",
+                        principalColumns: new[] { "TenantId", "CompanyId", "InstallmentSaleId", "SalesInvoiceId", "Id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PaymentAllocations_Payments_TenantId_CompanyId_PaymentId",
+                        columns: x => new { x.TenantId, x.CompanyId, x.PaymentId },
+                        principalTable: "Payments",
+                        principalColumns: new[] { "TenantId", "CompanyId", "Id" },
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_PaymentAllocations_PurchaseBills_TenantId_CompanyId_Purchas~",
+                        columns: x => new { x.TenantId, x.CompanyId, x.PurchaseBillId },
+                        principalTable: "PurchaseBills",
+                        principalColumns: new[] { "TenantId", "CompanyId", "Id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PaymentAllocations_SalesInvoices_TenantId_CompanyId_SalesIn~",
+                        columns: x => new { x.TenantId, x.CompanyId, x.SalesInvoiceId },
+                        principalTable: "SalesInvoices",
+                        principalColumns: new[] { "TenantId", "CompanyId", "Id" },
                         onDelete: ReferentialAction.Restrict);
                 });
 
@@ -3333,6 +3403,29 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 columns: new[] { "TenantId", "CompanyId", "DisposalJournalEntryId" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_Installments_TenantId_CompanyId_InstallmentSaleId_Sequence",
+                table: "Installments",
+                columns: new[] { "TenantId", "CompanyId", "InstallmentSaleId", "Sequence" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_InstallmentSales_TenantId_CompanyId_PlanNumber",
+                table: "InstallmentSales",
+                columns: new[] { "TenantId", "CompanyId", "PlanNumber" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_InstallmentSales_TenantId_CompanyId_SalesInvoiceId",
+                table: "InstallmentSales",
+                columns: new[] { "TenantId", "CompanyId", "SalesInvoiceId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_InstallmentSales_TenantId_CompanyId_Status_CreatedAt",
+                table: "InstallmentSales",
+                columns: new[] { "TenantId", "CompanyId", "Status", "CreatedAt" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_InventoryCountLines_TenantId_CompanyId_InventoryCountId",
                 table: "InventoryCountLines",
                 columns: new[] { "TenantId", "CompanyId", "InventoryCountId" });
@@ -3489,6 +3582,11 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 name: "IX_PartyAddresses_TenantId_PartyId",
                 table: "PartyAddresses",
                 columns: new[] { "TenantId", "PartyId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PaymentAllocations_TenantId_CompanyId_InstallmentSaleId_Sal~",
+                table: "PaymentAllocations",
+                columns: new[] { "TenantId", "CompanyId", "InstallmentSaleId", "SalesInvoiceId", "InstallmentId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_PaymentAllocations_TenantId_CompanyId_PaymentId",
@@ -3970,6 +4068,9 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 name: "Notifications");
 
             migrationBuilder.DropTable(
+                name: "Installments");
+
+            migrationBuilder.DropTable(
                 name: "Payments");
 
             migrationBuilder.DropTable(
@@ -4006,10 +4107,10 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 name: "WarehouseLocations");
 
             migrationBuilder.DropTable(
-                name: "TaxCodes");
+                name: "InstallmentSales");
 
             migrationBuilder.DropTable(
-                name: "SalesInvoices");
+                name: "TaxCodes");
 
             migrationBuilder.DropTable(
                 name: "ChartOfAccounts");
@@ -4021,13 +4122,13 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 name: "PurchaseOrders");
 
             migrationBuilder.DropTable(
+                name: "SalesInvoices");
+
+            migrationBuilder.DropTable(
                 name: "TaxCategories");
 
             migrationBuilder.DropTable(
                 name: "TaxJurisdictions");
-
-            migrationBuilder.DropTable(
-                name: "JournalEntries");
 
             migrationBuilder.DropTable(
                 name: "AccountGroups");
@@ -4039,10 +4140,13 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                 name: "UnitsOfMeasure");
 
             migrationBuilder.DropTable(
-                name: "Parties");
+                name: "Warehouses");
 
             migrationBuilder.DropTable(
-                name: "Warehouses");
+                name: "JournalEntries");
+
+            migrationBuilder.DropTable(
+                name: "Parties");
 
             migrationBuilder.DropTable(
                 name: "AccountingPeriods");

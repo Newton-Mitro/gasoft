@@ -1,0 +1,367 @@
+@if (detailId !== null) {
+  <div class="page-heading">
+    <div>
+      <a class="back-link" [routerLink]="indexPath">← Installment sales</a>
+      <p class="eyebrow">SALES &amp; RECEIVABLES</p>
+      <h1><i class="page-heading-icon fa-solid fa-calendar-check" aria-hidden="true"></i>
+        {{ detail ? detail.planNumber : 'Installment plan' }}
+      </h1>
+      <p class="page-description">Review the payment schedule, record collections, and manage future due dates.</p>
+    </div>
+    <div class="heading-actions">
+      @if (detail?.status === 'Active') {
+        <button class="button secondary" type="button" [disabled]="saving" (click)="openReschedule()">Reschedule unpaid dues</button>
+        <button class="button secondary danger-button" type="button" [disabled]="saving" (click)="cancelPlan()">Cancel plan</button>
+        <button class="button primary" type="button" [disabled]="saving" (click)="openCollection()">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> Record collection
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (error) {
+    <div class="alert error" role="alert">{{ error }}</div>
+  }
+  @if (loading) {
+    <div class="loading-card"><span class="spinner"></span> Loading installment plan…</div>
+  } @else if (detail) {
+    <section class="summary-grid">
+      <article class="summary-card">
+        <span>Customer</span>
+        <strong>{{ detail.customerName }}</strong>
+        <small>Invoice {{ detail.invoiceNumber }}</small>
+      </article>
+      <article class="summary-card">
+        <span>Plan balance</span>
+        <strong>{{ formatAmount(detail.remainingAmount, detail.currencyCode) }}</strong>
+        <small>{{ formatAmount(detail.paidAmount, detail.currencyCode) }} collected</small>
+      </article>
+      <article class="summary-card">
+        <span>Original amount</span>
+        <strong>{{ formatAmount(detail.principalAmount, detail.currencyCode) }}</strong>
+        <small>{{ detail.installmentCount }} {{ detail.cadence.toLowerCase() }} payments</small>
+      </article>
+      <article class="summary-card">
+        <span>Plan status</span>
+        <strong><span class="status-tag" [class.posted]="detail.status === 'Completed'">{{ detail.status }}</span></strong>
+        <small>Next due {{ formatDate(nextDueDate) }}</small>
+      </article>
+    </section>
+
+    @if (detailAction === 'collection' && detail.status === 'Active') {
+      <section class="panel action-panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">PAYMENT RECEIPT</p>
+            <h2>Record collection</h2>
+            <p>Select any unpaid installment(s). Partial and early payments are supported.</p>
+          </div>
+          <button type="button" class="icon-button" aria-label="Close collection form" (click)="detailAction = null">×</button>
+        </div>
+        @if (optionsLoading) {
+          <div class="loading-card"><span class="spinner"></span> Loading posting options…</div>
+        } @else {
+          <form (ngSubmit)="collectPayment()">
+            <div class="form-grid">
+              <label>Payment number
+                <input name="paymentNumber" [(ngModel)]="paymentNumber" required maxlength="40" />
+              </label>
+              <label>Payment date
+                <input name="paymentDate" type="date" [(ngModel)]="paymentDate" required />
+              </label>
+              <label>Payment method
+                <select name="paymentMethod" [(ngModel)]="paymentMethod">
+                  @for (method of ['Cash', 'Card', 'Bank transfer', 'Mobile wallet', 'Other']; track method) {
+                    <option [value]="method">{{ method }}</option>
+                  }
+                </select>
+              </label>
+              <label>Journal
+                <select name="journalId" [(ngModel)]="journalId" required>
+                  <option value="">Select a journal</option>
+                  @for (option of journals; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+                </select>
+              </label>
+              <label>Accounting period
+                <select name="accountingPeriodId" [(ngModel)]="accountingPeriodId" required>
+                  <option value="">Select an open period</option>
+                  @for (option of periods; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+                </select>
+              </label>
+              <label>Cash / bank account
+                <select name="cashAccountId" [(ngModel)]="cashAccountId" required>
+                  <option value="">Select an asset account</option>
+                  @for (option of assetAccounts; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+                </select>
+              </label>
+              <label>Receivable control account
+                <select name="controlAccountId" [(ngModel)]="controlAccountId" required>
+                  <option value="">Select a control account</option>
+                  @for (option of assetAccounts; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+                </select>
+              </label>
+            </div>
+            <div class="collection-rows">
+              <div class="collection-row collection-header"><span>Due</span><span>Scheduled</span><span>Remaining</span><span>Collect now</span></div>
+              @for (installment of detail.installments; track installment.id) {
+                @if (installment.remainingAmount > 0) {
+                  <label class="collection-row">
+                    <span>{{ installment.sequence }} · {{ formatDate(installment.dueDate) }}</span>
+                    <span>{{ formatAmount(installment.scheduledAmount, detail.currencyCode) }}</span>
+                    <span>{{ formatAmount(installment.remainingAmount, detail.currencyCode) }}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      [max]="installment.remainingAmount"
+                      [name]="'amount-' + installment.id"
+                      [(ngModel)]="collectionAmounts[installment.id]"
+                      [attr.aria-label]="'Collection amount for installment ' + installment.sequence"
+                    />
+                  </label>
+                }
+              }
+            </div>
+            <p class="form-note">The receipt and its allocations are posted together. Amounts cannot exceed each installment’s remaining balance.</p>
+            <div class="form-actions">
+              <button type="button" class="button secondary" [disabled]="saving" (click)="detailAction = null">Close</button>
+              <button type="submit" class="button primary" [disabled]="saving || optionsLoading">
+                {{ saving ? 'Posting…' : 'Post collection' }}
+              </button>
+            </div>
+          </form>
+        }
+      </section>
+    }
+
+    @if (detailAction === 'reschedule' && detail.status === 'Active') {
+      <section class="panel action-panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">SCHEDULE UPDATE</p>
+            <h2>Reschedule unpaid installments</h2>
+            <p>Paid rows remain unchanged; due dates must stay in sequence and cannot precede the invoice date.</p>
+          </div>
+          <button type="button" class="icon-button" aria-label="Close reschedule form" (click)="detailAction = null">×</button>
+        </div>
+        <div class="schedule-edit-list">
+          @for (installment of detail.installments; track installment.id) {
+            @if (canReschedule(installment)) {
+              <label>
+                <span>Payment {{ installment.sequence }}</span>
+                <strong>{{ formatAmount(installment.remainingAmount, detail.currencyCode) }}</strong>
+                <input
+                  type="date"
+                  [name]="'due-date-' + installment.id"
+                  [(ngModel)]="rescheduleDates[installment.id]"
+                />
+              </label>
+            }
+          }
+        </div>
+        <div class="form-actions">
+          <button type="button" class="button secondary" [disabled]="saving" (click)="detailAction = null">Close</button>
+          <button type="button" class="button primary" [disabled]="saving" (click)="saveSchedule()">
+            {{ saving ? 'Saving…' : 'Save schedule' }}
+          </button>
+        </div>
+      </section>
+    }
+
+    <section class="panel schedule-panel">
+      <div class="table-header">
+        <div>
+          <h2>Payment schedule</h2>
+          <span>{{ detail.installments.length }} scheduled payments · first due {{ formatDate(detail.firstDueDate) }}</span>
+        </div>
+        <span class="table-badge">{{ detail.cadence }} · {{ detail.status }}</span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Due date</th><th>Scheduled amount</th><th>Paid</th><th>Remaining</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            @for (installment of detail.installments; track installment.id) {
+              <tr>
+                <td>{{ installment.sequence }}</td>
+                <td>{{ formatDate(installment.dueDate) }}</td>
+                <td>{{ formatAmount(installment.scheduledAmount, detail.currencyCode) }}</td>
+                <td>{{ formatAmount(installment.paidAmount, detail.currencyCode) }}</td>
+                <td>{{ formatAmount(installment.remainingAmount, detail.currencyCode) }}</td>
+                <td><span class="status-tag" [class.posted]="installment.state === 'Paid'">{{ installment.state }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+} @else {
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SALES &amp; RECEIVABLES</p>
+      <h1><i class="page-heading-icon fa-solid fa-calendar-check" aria-hidden="true"></i>Installment sales</h1>
+      <p class="page-description">Schedule invoice balances, track due payments, and record customer collections.</p>
+    </div>
+    <button class="button primary" type="button" (click)="openCreate()">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> Create installment plan
+    </button>
+  </div>
+
+  @if (error) {
+    <div class="alert error" role="alert">{{ error }}</div>
+  }
+
+  @if (showCreate) {
+    <section class="panel action-panel">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">NEW PAYMENT PLAN</p>
+          <h2>Create from posted invoice</h2>
+          <p>Only posted invoices with an outstanding balance and no credits or refunds are eligible.</p>
+        </div>
+        <button type="button" class="icon-button" aria-label="Close create form" (click)="closeCreate()">×</button>
+      </div>
+      <form class="eligible-search" (ngSubmit)="applyEligibleSearch()">
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input name="eligibleSearch" [(ngModel)]="eligibleSearch" placeholder="Search invoice or customer" />
+        </label>
+        <button type="submit" class="button secondary">Search invoices</button>
+      </form>
+      @if (eligibleLoading) {
+        <div class="loading-card"><span class="spinner"></span> Loading eligible invoices…</div>
+      } @else if (eligibleInvoices.length) {
+        <div class="table-scroll eligible-table">
+          <table>
+            <thead><tr><th>Invoice</th><th>Customer</th><th>Invoice date</th><th>Total</th><th>Outstanding</th><th></th></tr></thead>
+            <tbody>
+              @for (invoice of eligibleInvoices; track invoice.id) {
+                <tr [class.selected-row]="selectedInvoice?.id === invoice.id">
+                  <td>{{ invoice.invoiceNumber }}</td>
+                  <td>{{ invoice.customerName }}</td>
+                  <td>{{ formatDate(invoice.invoiceDate) }}</td>
+                  <td>{{ formatAmount(invoice.grandTotal, invoice.currencyCode) }}</td>
+                  <td>{{ formatAmount(invoice.outstandingAmount, invoice.currencyCode) }}</td>
+                  <td>
+                    <button class="button secondary table-action" type="button" (click)="selectInvoice(invoice)">
+                      {{ selectedInvoice?.id === invoice.id ? 'Selected' : 'Select' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination
+          [loading]="eligibleLoading"
+          [page]="eligiblePage"
+          [pageSize]="eligiblePageSize"
+          [totalCount]="eligibleTotalCount"
+          [totalPages]="eligibleTotalPages"
+          (pageChange)="onEligiblePageChange($event)"
+        />
+      } @else {
+        <div class="empty-state compact-empty">
+          <h3>No eligible invoices</h3>
+          <p>Post an invoice with a remaining balance, then create its payment plan here.</p>
+        </div>
+      }
+      @if (selectedInvoice) {
+        <div class="create-fields">
+          <div class="selected-invoice">
+            <span>Selected invoice</span>
+            <strong>{{ selectedInvoice.invoiceNumber }} · {{ selectedInvoice.customerName }}</strong>
+            <small>{{ formatAmount(selectedInvoice.outstandingAmount, selectedInvoice.currencyCode) }} outstanding</small>
+          </div>
+          <label>Down payment
+            <input name="downPaymentAmount" type="number" min="0" [max]="selectedInvoice.outstandingAmount" step="0.01" [(ngModel)]="downPaymentAmount" />
+          </label>
+          <label>Total payments
+            <input name="installmentCount" type="number" min="2" max="120" step="1" [(ngModel)]="installmentCount" />
+          </label>
+          <label>Payment frequency
+            <select name="cadence" [(ngModel)]="cadence">
+              <option value="Monthly">Monthly</option>
+              <option value="Weekly">Weekly</option>
+            </select>
+          </label>
+        </div>
+        <p class="form-note">Payment count includes the down payment. The first payment is due on the invoice date; no interest or fees are added.</p>
+        <div class="form-actions">
+          <button type="button" class="button secondary" [disabled]="saving" (click)="closeCreate()">Close</button>
+          <button type="button" class="button primary" [disabled]="saving" (click)="createPlan()">
+            {{ saving ? 'Creating…' : 'Create plan' }}
+          </button>
+        </div>
+      }
+    </section>
+  }
+
+  <section class="panel filter-panel">
+    <form class="filter-form" (ngSubmit)="applyFilters()">
+      <label class="search-box">
+        <span aria-hidden="true">⌕</span>
+        <input name="search" [(ngModel)]="search" placeholder="Search plan, invoice, or customer" />
+      </label>
+      <select aria-label="Filter by plan status" name="statusFilter" [(ngModel)]="statusFilter">
+        <option value="">All statuses</option>
+        <option value="Active">Active</option>
+        <option value="Completed">Completed</option>
+        <option value="Cancelled">Cancelled</option>
+      </select>
+      <button class="button secondary" type="submit">Apply filters</button>
+    </form>
+  </section>
+  @if (loading) {
+    <div class="loading-card"><span class="spinner"></span> Loading installment plans…</div>
+  } @else {
+    <section class="panel table-panel">
+      <div class="table-header">
+        <div><h2>Installment plans</h2><span>{{ totalCount }} {{ totalCount === 1 ? 'plan' : 'plans' }}</span></div>
+        <span class="table-badge">Server-paged</span>
+      </div>
+      @if (!rows.length) {
+        <div class="empty-state">
+          <span class="empty-icon"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span>
+          <h3>No installment plans found</h3>
+          <p>Start from a posted invoice with an outstanding balance.</p>
+          <button class="button secondary" type="button" (click)="openCreate()">Create a plan</button>
+        </div>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Plan</th><th>Invoice</th><th>Customer</th><th>Principal</th><th>Paid</th><th>Remaining</th><th>Next due</th><th>Overdue</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+              @for (plan of rows; track plan.id) {
+                <tr>
+                  <td><strong>{{ plan.planNumber }}</strong><small class="row-subtitle">{{ plan.installmentCount }} {{ plan.cadence.toLowerCase() }}</small></td>
+                  <td>{{ plan.invoiceNumber }}</td>
+                  <td>{{ plan.customerName }}</td>
+                  <td>{{ formatAmount(plan.principalAmount, plan.currencyCode) }}</td>
+                  <td>{{ formatAmount(plan.paidAmount, plan.currencyCode) }}</td>
+                  <td>{{ formatAmount(plan.remainingAmount, plan.currencyCode) }}</td>
+                  <td>{{ formatDate(plan.nextDueDate) }}</td>
+                  <td [class.overdue-amount]="plan.overdueAmount > 0">{{ formatAmount(plan.overdueAmount, plan.currencyCode) }}</td>
+                  <td><span class="status-tag" [class.posted]="plan.status === 'Completed'">{{ plan.status }}</span></td>
+                  <td><a class="button secondary table-action" [routerLink]="[indexPath, plan.id]">View</a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <app-pagination
+        [loading]="loading"
+        [page]="page"
+        [pageSize]="pageSize"
+        [totalCount]="totalCount"
+        [totalPages]="totalPages"
+        (pageChange)="onPageChange($event)"
+      />
+    </section>
+  }
+}

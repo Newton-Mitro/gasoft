@@ -240,12 +240,16 @@ export class CommerceDashboard implements OnInit {
         this.saving = false;
         this.customerDialog = false;
         this.customerForm = { displayName: '', email: '', phone: '' };
-        this.toast.success('Customer added to Gasoft.');
+        this.toast.success('Customer added to Gasoft.', {
+          className: 'app-toast app-toast-success',
+        });
         this.changeDetector.markForCheck();
       },
       error: error => {
         this.saving = false;
-        this.toast.error(apiErrorMessage(error, 'Could not create this customer.'));
+        this.toast.error(apiErrorMessage(error, 'Could not create this customer.'), {
+          className: 'app-toast app-toast-error',
+        });
         this.changeDetector.markForCheck();
       },
     });
@@ -265,12 +269,16 @@ export class CommerceDashboard implements OnInit {
           sslCommerzEnabled: settings.sslCommerzEnabled,
         };
         this.saving = false;
-        this.toast.success(settings.isEnabled ? 'Your public store is published.' : 'Store settings saved.');
+        this.toast.success(settings.isEnabled ? 'Your public store is published.' : 'Store settings saved.', {
+          className: 'app-toast app-toast-success',
+        });
         this.changeDetector.markForCheck();
       },
       error: error => {
         this.saving = false;
-        this.toast.error(apiErrorMessage(error, 'Could not save your store settings.'));
+        this.toast.error(apiErrorMessage(error, 'Could not save your store settings.'), {
+          className: 'app-toast app-toast-error',
+        });
         this.changeDetector.markForCheck();
       },
     });
@@ -288,13 +296,17 @@ export class CommerceDashboard implements OnInit {
     this.api.fulfillCommerceOrder(companyId, order.id, isCashOnDelivery).subscribe({
       next: () => {
         this.saving = false;
-        this.toast.success('Order fulfilled and recorded in Gasoft.');
+        this.toast.success('Order fulfilled and recorded in Gasoft.', {
+          className: 'app-toast app-toast-success',
+        });
         this.loadCompany(companyId);
         this.changeDetector.markForCheck();
       },
       error: error => {
         this.saving = false;
-        this.toast.error(apiErrorMessage(error, 'Could not fulfill this order.'));
+        this.toast.error(apiErrorMessage(error, 'Could not fulfill this order.'), {
+          className: 'app-toast app-toast-error',
+        });
         this.changeDetector.markForCheck();
       },
     });

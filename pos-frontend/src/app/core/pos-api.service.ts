@@ -118,6 +118,7 @@ export interface PosSaleResult {
   pointsRedemptionAmount: number | string;
   pointsEarned: number;
   pointsBalance: number;
+  installmentSaleId?: number | null;
 }
 
 export interface SslCommerzCustomerDetails {
@@ -164,6 +165,13 @@ export interface PosSaleInput extends PosQuoteInput {
   costOfGoodsSoldAccountId: number;
   loyaltyLiabilityAccountId: number;
   loyaltyExpenseAccountId: number;
+  installmentSale?: PosInstallmentSaleTerms;
+}
+
+export interface PosInstallmentSaleTerms {
+  downPaymentAmount: number;
+  installmentCount: number;
+  cadence: 'Monthly' | 'Weekly';
 }
 
 @Injectable({ providedIn: 'root' })

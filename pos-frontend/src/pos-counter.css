@@ -200,6 +200,15 @@ kbd { padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; backg
 .customer-chip { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; color: var(--muted); font-size: 9px; font-weight: 600; }
 .customer-avatar { display: grid; width: 23px; height: 23px; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-size: 9px; font-weight: 800; }
 .payment-controls { display: flex; flex-direction: column; }
+.installment-toggle { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink-strong); font-size: 10px; font-weight: 700; }
+.installment-toggle input { width: 15px; height: 15px; accent-color: var(--accent); }
+.installment-terms { display: grid; grid-template-columns: 1.2fr .8fr 1fr; gap: 9px; margin: 0 0 13px; padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-muted); }
+.installment-terms label { display: grid; min-width: 0; gap: 5px; color: var(--muted); font-size: 8px; font-weight: 700; }
+.installment-terms input, .installment-terms select { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--ink-strong); font: inherit; }
+.installment-terms label > span { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); }
+.installment-terms label > span small { flex: 0 0 auto; color: var(--muted); font-size: 8px; }
+.installment-terms label > span input { height: 32px; padding: 0; border: 0; outline: 0; background: transparent; font-size: 10px; }
+.installment-terms p { grid-column: 1 / -1; margin: 0; color: var(--subtle); font-size: 8px; line-height: 1.5; }
 .payment-mode-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 13px; padding: 4px; border-radius: 7px; background: var(--surface-muted); }
 .payment-mode-toggle button { min-height: 34px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 9px; font-weight: 700; }
 .payment-mode-toggle button.mode-selected { background: var(--paper); color: var(--ink-strong); box-shadow: var(--shadow); }
@@ -241,6 +250,7 @@ kbd { padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; backg
 .receipt-stamp { display: grid; width: 52px; height: 52px; place-items: center; margin: 2px auto 14px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-size: 25px; }
 .receipt-dialog h2 { margin-top: 8px; }
 .receipt-number { margin: 0 0 18px; color: var(--muted); font-size: 9px; letter-spacing: .05em; }
+.receipt-installment-note { margin: -8px 0 15px; color: var(--accent-text); font-size: 9px; line-height: 1.5; }
 .receipt-lines { display: grid; gap: 10px; max-height: 220px; overflow-y: auto; padding: 14px 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); text-align: left; }
 .receipt-lines > div { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 9px; }
 .receipt-lines strong { flex: 0 0 auto; color: var(--ink); font-size: 9px; }
@@ -593,6 +603,8 @@ html[data-theme='dark'] .art-disc {
   .setup-grid { grid-template-columns: 1fr; gap: 10px; }
   .dialog-footer { align-items: stretch; flex-direction: column; }
   .payment-layout { grid-template-columns: 1fr; gap: 14px; }
+  .installment-terms { grid-template-columns: 1fr 1fr; }
+  .installment-terms label:first-child { grid-column: 1 / -1; }
   .product-detail-content { grid-template-columns: 1fr; gap: 14px; }
   .product-detail-image, .product-detail-image img { min-height: 220px; max-height: 300px; }
   .payment-summary { padding: 13px; }

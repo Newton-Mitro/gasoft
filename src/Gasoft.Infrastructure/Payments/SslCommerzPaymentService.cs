@@ -87,9 +87,37 @@ public sealed class SslCommerzPaymentService(
                 saleRequest.DiscountValue,
                 saleRequest.PointsToRedeem),
             cancellationToken);
-        if (quote.AmountDue is < 10 or > 500000)
+        var amountToCollect = quote.AmountDue;
+        if (saleRequest.InstallmentSale is { } installmentTerms)
+        {
+            if (party.PartyNo == "WALK-IN")
+                errors["sale.installmentSale"] = ["Installment sales require a named customer."];
+            if (installmentTerms.DownPaymentAmount < quote.PointsRedemptionAmount)
+                errors["sale.installmentSale.downPaymentAmount"] =
+                    ["The down payment must cover any loyalty points redeemed at checkout."];
+            amountToCollect = Math.Max(0, installmentTerms.DownPaymentAmount - quote.PointsRedemptionAmount);
+            try
+            {
+                var decimalPlaces = await db.Currencies
+                    .Where(currency => currency.Code == currencyCode)
+                    .Select(currency => (int)currency.DecimalPlaces)
+                    .SingleAsync(cancellationToken);
+                _ = InstallmentScheduleBuilder.Build(
+                    quote.GrandTotal,
+                    installmentTerms.DownPaymentAmount,
+                    installmentTerms.InstallmentCount,
+                    installmentTerms.Cadence,
+                    saleRequest.SaleDate,
+                    decimalPlaces);
+            }
+            catch (ArgumentException exception)
+            {
+                errors["sale.installmentSale"] = [exception.Message];
+            }
+        }
+        if (amountToCollect is < 10 or > 500000)
             errors["sale.amountDue"] = ["SSLCOMMERZ supports payment amounts from BDT 10.00 to BDT 500,000.00."];
-        if (decimal.Round(quote.AmountDue, 2) != quote.AmountDue)
+        if (decimal.Round(amountToCollect, 2) != amountToCollect)
             errors["sale.amountDue"] = ["SSLCOMMERZ supports amounts with up to two decimal places."];
 
         var settings = await db.PosSettings.AsNoTracking()
@@ -107,7 +135,7 @@ public sealed class SslCommerzPaymentService(
             PaymentNumber = $"SSL-{transactionId}",
             CurrencyCode = currencyCode,
             SettlementAccountId = settlementAccountId!.Value,
-            Tenders = [new PosPaymentTenderRequest("Card", quote.AmountDue, settlementAccountId.Value)]
+            Tenders = [new PosPaymentTenderRequest("Card", amountToCollect, settlementAccountId.Value)]
         };
         var now = DateTimeOffset.UtcNow;
         var payment = new PosGatewayPayment
@@ -119,7 +147,7 @@ public sealed class SslCommerzPaymentService(
             TransactionId = transactionId,
             Status = "Initiated",
             CurrencyCode = "BDT",
-            Amount = quote.AmountDue,
+            Amount = amountToCollect,
             CheckoutRequestJson = JsonSerializer.Serialize(checkoutRequest, JsonOptions),
             CreatedAt = now,
             UpdatedAt = now

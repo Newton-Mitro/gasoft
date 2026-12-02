@@ -9,6 +9,13 @@
       @if (currentInvoice?.status === 'Draft') {
         <a class="button secondary" [routerLink]="[indexPath, currentInvoice.id, 'edit']">Edit draft</a>
       }
+      @if (hasOutstandingBalance(currentInvoice)) {
+        <a
+          class="button secondary"
+          [routerLink]="'/installment-sales'"
+          [queryParams]="{ create: '1', invoiceNumber: currentInvoice?.invoiceNumber ?? '' }"
+        >Create installment plan</a>
+      }
       <a class="button secondary" [routerLink]="indexPath">Back to sales invoices</a>
     </div>
   </div>

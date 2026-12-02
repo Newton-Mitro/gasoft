@@ -1,0 +1,91 @@
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">FINANCIAL REPORTS</p>
+    <h1><i class="page-heading-icon fa-solid fa-calendar-days" aria-hidden="true"></i>Installment aging</h1>
+    <p class="page-description">
+      Review outstanding installments for active plans without adding to receivables or sales totals.
+    </p>
+  </div>
+</div>
+
+<section class="aging-filter panel">
+  <label>
+    <span>Age outstanding installments as of</span>
+    <app-input type="date" name="asOfDate" [(ngModel)]="asOfDate" (ngModelChange)="onDateChange()" />
+  </label>
+  <p>Current active schedules are aged using posted collections dated on or before this day.</p>
+</section>
+
+@if (loading) {
+  <div class="loading-card"><span class="spinner"></span> Loading installment aging…</div>
+} @else if (report) {
+  @if (report.totalsByCurrency.length) {
+    <section class="aging-summary" aria-label="Installment totals by currency">
+      @for (totals of report.totalsByCurrency; track totals.currencyCode) {
+        <article class="currency-card panel">
+          <div class="currency-heading">
+            <h2>{{ totals.currencyCode }}</h2>
+            <strong>{{ formatAmount(totals.total, totals.currencyCode) }}</strong>
+          </div>
+          <dl>
+            <div><dt>Not yet overdue</dt><dd>{{ formatAmount(totals.current, totals.currencyCode) }}</dd></div>
+            <div><dt>1–30 days overdue</dt><dd>{{ formatAmount(totals.days1To30, totals.currencyCode) }}</dd></div>
+            <div><dt>31–60 days overdue</dt><dd>{{ formatAmount(totals.days31To60, totals.currencyCode) }}</dd></div>
+            <div><dt>61–90 days overdue</dt><dd>{{ formatAmount(totals.days61To90, totals.currencyCode) }}</dd></div>
+            <div><dt>Over 90 days overdue</dt><dd>{{ formatAmount(totals.over90Days, totals.currencyCode) }}</dd></div>
+          </dl>
+        </article>
+      }
+    </section>
+  }
+
+  <section class="table-panel panel">
+    <div class="table-header">
+      <div>
+        <h2>Outstanding installments</h2>
+        <span>{{ report.installments.length }} open {{ report.installments.length === 1 ? 'installment' : 'installments' }} · As of {{ report.asOfDate }}</span>
+      </div>
+      <span class="table-badge">{{ report.companyFunctionalCurrencyCode }} functional currency</span>
+    </div>
+    @if (!report.installments.length) {
+      <div class="empty-state">
+        <span class="empty-icon"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span>
+        <h3>No outstanding installments</h3>
+        <p>There are no unpaid installments in active plans as of this date.</p>
+      </div>
+    } @else {
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Plan / invoice</th>
+              <th>Installment</th>
+              <th>Due date</th>
+              <th>Currency</th>
+              <th>Scheduled</th>
+              <th>Paid</th>
+              <th>Remaining</th>
+              <th>Aging</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of report.installments; track row.installmentSaleId + ':' + row.sequence) {
+              <tr>
+                <td><strong>{{ row.partyName }}</strong><small>{{ row.partyNumber }}</small></td>
+                <td><strong>{{ row.planNumber }}</strong><small>{{ row.invoiceNumber }}</small></td>
+                <td>#{{ row.sequence }}</td>
+                <td>{{ row.dueDate }}</td>
+                <td>{{ row.currencyCode }}</td>
+                <td class="amount">{{ formatAmount(row.scheduledAmount, row.currencyCode) }}</td>
+                <td class="amount">{{ formatAmount(row.paidAmount, row.currencyCode) }}</td>
+                <td class="amount outstanding">{{ formatAmount(row.remainingAmount, row.currencyCode) }}</td>
+                <td><span class="aging-tag" [class.overdue]="row.daysPastDue > 0">{{ row.agingBucket }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

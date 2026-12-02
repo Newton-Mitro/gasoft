@@ -166,6 +166,29 @@ public sealed record AgingReportDto(
     IReadOnlyList<AgingDocumentDto> Documents,
     IReadOnlyList<AgingCurrencyTotalDto> TotalsByCurrency);
 
+public sealed record InstallmentAgingRowDto(
+    long InstallmentSaleId,
+    string PlanNumber,
+    long SalesInvoiceId,
+    string InvoiceNumber,
+    string PartyNumber,
+    string PartyName,
+    int Sequence,
+    DateOnly DueDate,
+    string CurrencyCode,
+    decimal ScheduledAmount,
+    decimal PaidAmount,
+    decimal RemainingAmount,
+    int DaysPastDue,
+    string AgingBucket);
+
+public sealed record InstallmentAgingReportDto(
+    long CompanyId,
+    string CompanyFunctionalCurrencyCode,
+    DateOnly AsOfDate,
+    IReadOnlyList<InstallmentAgingRowDto> Installments,
+    IReadOnlyList<AgingCurrencyTotalDto> TotalsByCurrency);
+
 public sealed class ReportValidationException(IReadOnlyDictionary<string, string[]> errors)
     : Exception("The report request is invalid.")
 {

@@ -152,6 +152,31 @@ export interface AgingReport {
   totalsByCurrency: AgingCurrencyTotal[];
 }
 
+export interface InstallmentAgingRow {
+  installmentSaleId: number;
+  planNumber: string;
+  salesInvoiceId: number;
+  invoiceNumber: string;
+  partyNumber: string;
+  partyName: string;
+  sequence: number;
+  dueDate: string;
+  currencyCode: string;
+  scheduledAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  daysPastDue: number;
+  agingBucket: AgingDocument['agingBucket'];
+}
+
+export interface InstallmentAgingReport {
+  companyId: number;
+  companyFunctionalCurrencyCode: string;
+  asOfDate: string;
+  installments: InstallmentAgingRow[];
+  totalsByCurrency: AgingCurrencyTotal[];
+}
+
 export interface RetainedEarningsRollForwardReport {
   companyId: number;
   currencyCode: string;
