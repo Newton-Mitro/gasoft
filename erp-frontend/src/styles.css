@@ -3302,7 +3302,7 @@ html[data-accent] :is(.content-area, .auth-page) :is(.alert.error, .alert.succes
   }
 
   :root .app-shell .topbar .topbar-right {
-    gap: 0;
+    gap: 6px;
   }
 
   :root .app-shell .topbar .status-pill {
@@ -4947,4 +4947,120 @@ tbody tr:hover { background: #fbfcfb; }
 @media (max-width: 700px) {
   :scope.commerce-dashboard-scope .page-heading h1 { font-size: clamp(20px, 6vw, 23px); }
 }
+}
+
+:root .app-shell .sidebar {
+  background:
+    radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 36%),
+    linear-gradient(180deg, var(--accent-dark), color-mix(in srgb, var(--accent-dark) 88%, #07140f));
+  border-right: 1px solid var(--sidebar-border);
+  box-shadow: 8px 0 28px color-mix(in srgb, var(--accent-dark) 18%, transparent);
+}
+
+:root .app-shell .sidebar-brand {
+  border-bottom: 1px solid var(--sidebar-border);
+}
+
+:root .app-shell .sidebar nav {
+  overflow-x: hidden;
+  scrollbar-color: color-mix(in srgb, var(--sidebar-muted) 55%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+:root .app-shell .sidebar nav::-webkit-scrollbar { width: 5px; }
+:root .app-shell .sidebar nav::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--sidebar-muted) 45%, transparent);
+}
+
+:root .app-shell .nav-section { margin-bottom: 17px; }
+:root .app-shell .nav-heading {
+  margin-bottom: 8px;
+  color: var(--sidebar-muted);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+:root .app-shell .sidebar .nav-link {
+  position: relative;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--sidebar-text);
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+:root .app-shell .sidebar .nav-link:hover {
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--sidebar-text);
+}
+
+:root .app-shell .sidebar .nav-link.active {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--sidebar-border));
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent) 13%, transparent));
+  color: var(--sidebar-text);
+  box-shadow: inset 3px 0 var(--accent), 0 4px 12px color-mix(in srgb, var(--accent-dark) 18%, transparent);
+}
+
+:root .app-shell .sidebar .nav-link:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+
+:root .app-shell .sidebar .nav-icon {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--sidebar-muted);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+:root .app-shell .sidebar .nav-link.active .nav-icon {
+  background: color-mix(in srgb, var(--accent) 27%, transparent);
+  color: var(--sidebar-text);
+  opacity: 1;
+}
+
+:root .app-shell .sidebar-bottom {
+  padding: 12px 6px 0;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, #000 5%, transparent));
+}
+
+:root .app-shell .sidebar-bottom .profile-button {
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+:root .app-shell .sidebar-bottom .profile-button:hover,
+:root .app-shell .sidebar-bottom .profile-button.profile-active {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--sidebar-border));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+:root .app-shell .sidebar .profile-avatar {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--sidebar-border));
+  box-shadow: 0 3px 9px color-mix(in srgb, #000 12%, transparent);
+}
+
+:root .app-shell .sidebar .logout-button {
+  min-height: 34px;
+  align-items: center;
+  margin-top: 5px;
+  border-radius: 8px;
+  color: var(--sidebar-muted);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+:root .app-shell .sidebar .logout-button:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--sidebar-text);
 }

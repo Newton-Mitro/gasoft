@@ -13,8 +13,144 @@ import { appBrandingConfig } from '../../../../app-branding.config';
   selector: 'app-login-page',
   imports: [FormsModule, RouterLink, FieldValidationDirective, InputComponent],
   styles: [`
+    .auth-page {
+      grid-template-columns: minmax(0, 1.05fr) minmax(420px, 0.95fr);
+    }
+
+    .auth-brand {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 84% 86%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 43%),
+        linear-gradient(145deg, var(--accent-dark), color-mix(in srgb, var(--accent-dark) 84%, #06120d));
+    }
+
+    .auth-brand::before {
+      position: absolute;
+      right: -120px;
+      bottom: 8px;
+      width: 350px;
+      aspect-ratio: 1;
+      border: 1px solid color-mix(in srgb, #fff 16%, transparent);
+      border-radius: 50%;
+      box-shadow:
+        0 0 0 24px color-mix(in srgb, #fff 5%, transparent),
+        0 0 0 48px color-mix(in srgb, #fff 3%, transparent);
+      content: '';
+      pointer-events: none;
+    }
+
+    .auth-brand > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .brand-copy {
+      max-width: 460px;
+      margin: auto 0 0;
+      padding: 38px 0 0;
+    }
+
+    .brand-copy h1 {
+      font-size: clamp(40px, 4.7vw, 58px);
+      letter-spacing: -2px;
+      line-height: 1.02;
+    }
+
+    .brand-copy h1 em {
+      color: color-mix(in srgb, #f7f5e9 82%, var(--accent) 18%);
+      font-style: normal;
+    }
+
+    .brand-copy .eyebrow {
+      color: color-mix(in srgb, #f7f5e9 78%, var(--accent) 22%);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .17em;
+    }
+
+    .auth-card > .eyebrow {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .15em;
+    }
+
+    .brand-copy > p:last-child {
+      max-width: 360px;
+    }
+
+    .brand-art {
+      position: relative;
+      height: 165px;
+      margin-top: 21px;
+    }
+
+    .art-disc {
+      position: absolute;
+      top: 12px;
+      left: 9%;
+      width: 132px;
+      height: 132px;
+      border: 1px solid color-mix(in srgb, #fff 18%, transparent);
+      border-radius: 50%;
+      box-shadow:
+        0 0 0 20px color-mix(in srgb, #fff 5%, transparent),
+        0 0 0 42px color-mix(in srgb, #fff 3%, transparent);
+    }
+
+    .art-ticket {
+      position: absolute;
+      z-index: 1;
+      top: 7px;
+      right: 12%;
+      display: grid;
+      width: min(270px, 72%);
+      gap: 10px;
+      padding: 18px;
+      transform: rotate(-5deg);
+      border: 1px solid color-mix(in srgb, var(--accent) 22%, #fff);
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--surface) 20%, #fff 80%);
+      color: var(--accent-dark);
+      box-shadow: 0 22px 45px rgb(0 0 0 / 20%);
+    }
+
+    .art-ticket span,
+    .art-ticket small {
+      color: color-mix(in srgb, var(--accent-dark) 70%, #78847c 30%);
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .art-ticket strong {
+      color: var(--accent-dark);
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -0.5px;
+    }
+
+    .art-ticket small {
+      padding-top: 10px;
+      border-top: 1px dashed color-mix(in srgb, var(--accent-dark) 24%, #fff);
+    }
+
+    .art-spark {
+      position: absolute;
+      bottom: 0;
+      left: 22%;
+      color: color-mix(in srgb, #f7f5e9 78%, var(--accent) 22%);
+      font-size: 34px;
+    }
+
     .auth-form-wrap {
       position: relative;
+      padding: 30px clamp(32px, 6vw, 88px);
+      background:
+        radial-gradient(ellipse at 82% 9%, color-mix(in srgb, var(--accent-soft) 58%, transparent), transparent 43%),
+        var(--app-bg);
     }
 
     .appearance-menu {
@@ -95,20 +231,122 @@ import { appBrandingConfig } from '../../../../app-branding.config';
     }
 
     .auth-card {
-      width: min(100%, 440px);
+      width: min(100%, 410px);
     }
 
     .auth-card h2 {
       margin-bottom: 8px;
-      font-size: 30px;
-      letter-spacing: -0.9px;
+      font-size: clamp(32px, 3.8vw, 40px);
+      letter-spacing: -1.5px;
+      line-height: 1.08;
     }
 
     .auth-intro {
-      margin: 0 0 24px;
+      margin: 0 0 27px;
       color: var(--text-muted);
       font-size: 13px;
       line-height: 1.6;
+    }
+
+    .auth-step {
+      margin-bottom: 28px;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .auth-step span {
+      color: var(--accent-text);
+    }
+
+    .auth-card > label {
+      font-size: 11px;
+    }
+
+    .auth-card input {
+      height: 48px;
+      border-radius: 8px;
+    }
+
+    .auth-forgot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: -2px 0 20px;
+      font-size: 10px;
+    }
+
+    .auth-security {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+    }
+
+    .auth-card .button.primary.full {
+      height: 50px;
+      margin-top: 0;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    @media (max-width: 850px) {
+      .auth-page {
+        grid-template-columns: 1fr;
+      }
+
+      .auth-brand {
+        min-height: 220px;
+        padding: 23px 7%;
+      }
+
+      .brand-copy {
+        margin: 27px 0 15px;
+        padding: 0;
+      }
+
+      .brand-copy h1 {
+        font-size: 31px;
+        letter-spacing: -1px;
+      }
+
+      .brand-art {
+        display: none;
+      }
+
+      .brand-foot {
+        display: none;
+      }
+
+      .auth-form-wrap {
+        min-height: auto;
+        padding: 38px 24px 50px;
+      }
+
+      .auth-card h2 {
+        font-size: 32px;
+      }
+    }
+
+    @media (max-width: 500px) {
+      .auth-brand {
+        min-height: 190px;
+      }
+
+      .brand-copy {
+        margin-top: 24px;
+      }
+
+      .brand-copy h1 {
+        font-size: 27px;
+      }
+
+      .auth-card h2 {
+        font-size: 28px;
+      }
     }
 
     .workspace-list {
@@ -250,8 +488,17 @@ import { appBrandingConfig } from '../../../../app-branding.config';
         <a class="brand" routerLink="/login"><img class="brand-logo" src="/logo.png" [alt]="appName + ' logo'" /> {{ appName }}</a>
         <div class="brand-copy">
           <p class="eyebrow">FINANCE, IN FOCUS</p>
-          <h1>Good decisions<br />start with clear books.</h1>
+          <h1>Good decisions.<br /><em>Clear books.</em></h1>
           <p>One calm place to manage your accounts, operations, and reporting.</p>
+        </div>
+        <div class="brand-art" aria-hidden="true">
+          <div class="art-disc"></div>
+          <div class="art-ticket">
+            <span>YOUR WORKSPACE</span>
+            <strong>Everything in view</strong>
+            <small>SALES · INVENTORY · REPORTS</small>
+          </div>
+          <div class="art-spark">✳</div>
         </div>
         <span class="brand-foot">Secure workspace for your business</span>
       </section>
@@ -285,16 +532,18 @@ import { appBrandingConfig } from '../../../../app-branding.config';
           </div>
         </details>
         <form class="auth-card" (ngSubmit)="submit()">
-          <p class="eyebrow">WELCOME BACK</p>
-          <h2>{{ availableWorkspaces ? 'Choose a workspace' : 'Sign in to ' + appName }}</h2>
+          <div class="auth-step"><span>{{ availableWorkspaces ? '02' : '01' }}</span> / 02</div>
+          <p class="eyebrow">{{ availableWorkspaces ? 'CHOOSE YOUR WORKSPACE' : 'WORKSPACE SIGN IN' }}</p>
+          <h2>{{ availableWorkspaces ? 'Choose a workspace' : 'Welcome back.' }}</h2>
           <p class="auth-intro">
-            {{ availableWorkspaces ? 'Select the workspace you want to open.' : 'Enter your email and password to continue.' }}
+            {{ availableWorkspaces ? 'Select the workspace you want to open.' : 'Sign in to open your business workspace.' }}
           </p>
           @if (error) { <div class="alert error" role="alert">{{ error }}</div> }
           @if (!availableWorkspaces) {
             <label>Email address<app-input name="email" type="email" [(ngModel)]="email" autocomplete="email" required /></label>
             <label>Password<app-input name="password" type="password" [(ngModel)]="password" autocomplete="current-password" required /></label>
             <p class="auth-forgot">
+              <span class="auth-security"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Access is protected</span>
               <a routerLink="/forgot-password">Forgot password?</a>
             </p>
             <button class="button primary full" [disabled]="busy">{{ busy ? 'Signing in…' : 'Continue' }}</button>

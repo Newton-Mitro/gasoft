@@ -353,6 +353,18 @@
 }
 
 @media (max-width: 520px) {
+  .assistant-trigger {
+    width: 34px;
+    min-height: 34px;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+  }
+
+  .assistant-trigger span {
+    display: none;
+  }
+
   .assistant-panel {
     right: 8px;
     bottom: 8px;

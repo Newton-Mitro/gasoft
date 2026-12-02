@@ -64,8 +64,17 @@
       </div>
       <div class="item-image-fields">
         <label class="field-label" for="item-image-upload">Product image</label>
-        <input id="item-image-upload" type="file" accept="image/jpeg,image/png,image/webp" (change)="onImageSelected($event)" />
-        <small>JPEG, PNG, or WebP · up to 5 MB</small>
+        <label class="button secondary item-image-picker">
+          Choose image
+          <input
+            id="item-image-upload"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-describedby="item-image-hint"
+            (change)="onImageSelected($event)"
+          />
+        </label>
+        <small id="item-image-hint">JPEG, PNG, or WebP · up to 5 MB</small>
         @if (imageError) {
           <p class="alert error">{{ imageError }}</p>
         }

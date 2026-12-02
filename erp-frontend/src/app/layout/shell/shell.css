@@ -431,27 +431,77 @@
   z-index: 10;
 }
 .theme-controls {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 40;
   display: grid;
-  gap: 9px;
-  padding: 0 8px 12px;
+  width: min(240px, calc(100vw - 24px));
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--surface-shadow), 0 12px 30px rgb(15 23 42 / 12%);
+  color: var(--text-strong);
+}
+.topbar-appearance {
+  position: relative;
+  flex: 0 0 auto;
+}
+.topbar-appearance > summary {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+.topbar-appearance > summary::-webkit-details-marker {
+  display: none;
+}
+.topbar-appearance > summary:hover,
+.topbar-appearance[open] > summary {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.topbar-appearance > summary:focus-visible,
+.theme-controls select:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--focus-color) 35%, transparent);
+  outline-offset: 2px;
+}
+.topbar-appearance svg {
+  width: 18px;
+  height: 18px;
+}
+.theme-controls > p {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 700;
 }
 .theme-controls label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  color: #bfd0c9;
-  font-size: 10px;
+  display: grid;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
 }
 .theme-controls select {
-  width: 112px;
-  min-height: 29px;
-  padding: 0 7px;
-  border: 1px solid #ffffff30;
-  border-radius: 6px;
-  background: #ffffff12;
-  color: #fff;
-  font-size: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 12px;
 }
 .theme-controls select option {
   background: #fff;
@@ -693,7 +743,6 @@
 .sidebar .company-switcher,
 .sidebar .sidebar-bottom,
 .sidebar .profile-button,
-.sidebar .theme-controls select,
 .sidebar .company-loading {
   border-color: var(--sidebar-border);
 }

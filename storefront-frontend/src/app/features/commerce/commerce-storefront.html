@@ -131,15 +131,18 @@
               <h1 id="account-page-title">Welcome, {{ customerSession.displayName }}.</h1>
               <p>Manage your profile and keep track of your orders from {{ store.storeName }}.</p>
             </header>
-            <div class="account-page-nav" aria-label="Account pages">
+            <nav class="account-page-nav" aria-label="Account pages">
+              <a [routerLink]="accountRoute" aria-current="page">Overview <span>→</span></a>
               <a [routerLink]="profileRoute">Profile <span>→</span></a>
               <a [routerLink]="ordersRoute">Order history <span>→</span></a>
+            </nav>
+            <div class="account-overview-card">
+              <div class="account-profile account-overview-profile">
+                <span class="account-avatar">{{ customerSession.displayName.charAt(0).toUpperCase() }}</span>
+                <span><strong>{{ customerSession.displayName }}</strong><small>{{ customerSession.email }}</small></span>
+              </div>
+              <button class="account-switch account-signout" type="button" (click)="logoutCustomer()">Sign out</button>
             </div>
-            <div class="account-profile account-overview-profile">
-              <span class="account-avatar">{{ customerSession.displayName.charAt(0).toUpperCase() }}</span>
-              <span><strong>{{ customerSession.displayName }}</strong><small>{{ customerSession.email }}</small></span>
-            </div>
-            <button class="account-switch account-signout" type="button" (click)="logoutCustomer()">Sign out</button>
           } @else if (page === 'account') {
             <div class="account-auth-layout">
               <aside class="account-auth-intro">
@@ -297,7 +300,7 @@
         @if (selectedProduct; as product) {
           <nav class="product-detail-breadcrumb" aria-label="Breadcrumb">
             <a [routerLink]="collectionRoute">← Back to collection</a>
-            <span>{{ store.storeName }}</span>
+            <span>SOLD BY {{ store.storeName }}</span>
           </nav>
           <section class="store-product-detail" aria-labelledby="product-detail-title">
             <div class="store-product-detail-image">
@@ -308,9 +311,12 @@
               }
             </div>
             <div class="store-product-detail-info">
-              <span class="store-eyebrow">{{ product.categoryName }} · {{ product.sku }} · {{ product.unitCode }}</span>
+              <span class="store-eyebrow">{{ product.categoryName }}</span>
               <h1 id="product-detail-title">{{ product.name }}</h1>
-              <strong class="store-product-detail-price">{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong>
+              <div class="product-detail-price-row">
+                <strong class="store-product-detail-price">{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong>
+                <span>Per {{ product.unitCode }}</span>
+              </div>
               <p>{{ product.description || 'No description is available for this product yet.' }}</p>
               <dl>
                 <div><dt>SKU</dt><dd>{{ product.sku }}</dd></div>
@@ -331,10 +337,11 @@
         }
       } @else if (page === 'cart') {
         <section class="store-cart-page" aria-labelledby="cart-title">
-          <div class="store-page-heading">
+          <div class="store-page-heading store-cart-heading">
             <span class="store-eyebrow">YOUR EDIT</span>
             <h1 id="cart-title">Shopping bag</h1>
             <p>{{ cartCount }} item{{ cartCount === 1 ? '' : 's' }} selected from {{ store.storeName }}.</p>
+            <span class="store-cart-count" aria-hidden="true">{{ cartCount }}</span>
           </div>
           @if (cartLines.length) {
             <div class="store-cart-layout">
@@ -366,7 +373,10 @@
                 }
               </div>
               <aside class="store-cart-summary">
-                <span class="store-eyebrow">ORDER SUMMARY</span>
+                <div class="store-cart-summary-heading">
+                  <span class="store-eyebrow">YOUR ORDER</span>
+                  <h2>Order summary</h2>
+                </div>
                 <div><span>Subtotal</span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
                 <p>Taxes and delivery are confirmed at checkout.</p>
                 <button class="store-button" type="button" (click)="beginCheckout()">Continue to checkout <span>→</span></button>
@@ -375,7 +385,13 @@
             </div>
           } @else {
             <div class="store-cart-empty">
-              <span aria-hidden="true">◇</span>
+              <span class="store-cart-empty-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+                  <path d="M5.5 8.5h13l1.2 11H4.3l1.2-11Z" />
+                  <path d="M9 9V6.8a3 3 0 0 1 6 0V9" />
+                </svg>
+              </span>
+              <span class="store-eyebrow">ROOM FOR SOMETHING LOVELY</span>
               <h2>Your bag is taking a breather.</h2>
               <p>Find something lovely and it will be waiting here.</p>
               <a class="store-button" [routerLink]="collectionRoute">Explore the collection <span>→</span></a>
@@ -390,7 +406,14 @@
             <p>{{ store.storeName }} brings together useful, well-considered finds for the everyday. We believe shopping should feel simple, clear, and personal.</p>
             <a class="store-button" [routerLink]="collectionRoute">Meet the collection <span>→</span></a>
           </div>
-          <div class="store-about-art" aria-hidden="true"><span>{{ storeBrandInitial }}</span><small>THE EVERYDAY EDIT · {{ store.storeName | uppercase }}</small></div>
+          <div class="store-about-art" aria-hidden="true">
+            @if (store?.logoUrl) {
+              <img class="store-about-logo" [src]="store.logoUrl" alt="" />
+            } @else {
+              <span>{{ storeBrandInitial }}</span>
+            }
+            <small>THE EVERYDAY EDIT · {{ store.storeName | uppercase }}</small>
+          </div>
           <div class="store-about-values">
             <article><span>01</span><h2>Considered choices</h2><p>A focused collection that makes it easier to find something useful and well suited to your day.</p></article>
             <article><span>02</span><h2>Clear from the start</h2><p>Product details and local pricing stay together, so you can shop with confidence.</p></article>
@@ -549,7 +572,10 @@
         <a [routerLink]="aboutRoute">Our story</a>
         <a [routerLink]="cartRoute">Shopping bag ({{ cartCount }})</a>
       </nav>
-      <span>Storefront powered by Finora Commerce</span>
+      <span class="store-footer-credit">
+        <span>POWERED BY</span>
+        <strong>Finora Commerce</strong>
+      </span>
     </footer>
 
     @if (checkoutOpen) {
@@ -606,9 +632,6 @@
                   }
                 </section>
                 <div class="checkout-total"><span>Estimated total <small>Taxes are calculated at checkout</small></span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                <div class="checkout-navigation">
-                  <button type="button" class="store-button checkout-next" (click)="goToCheckoutStep(2)">Continue to delivery <span>→</span></button>
-                </div>
               </section>
             }
 
@@ -627,10 +650,6 @@
                 @if (checkoutMessage) {
                   <p class="checkout-validation-message" role="alert">{{ checkoutMessage }}</p>
                 }
-                <div class="checkout-navigation">
-                  <button type="button" class="checkout-back" (click)="goToCheckoutStep(1)">← Back to bag</button>
-                  <button type="button" class="store-button checkout-next" (click)="continueToPayment(checkoutForm)">Continue to payment <span>→</span></button>
-                </div>
               </section>
             }
 
@@ -661,12 +680,25 @@
                   <p class="checkout-validation-message" role="alert">{{ checkoutMessage }}</p>
                 }
                 <div class="checkout-total"><span>Estimated total <small>Taxes are calculated at checkout</small></span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                <div class="checkout-navigation">
-                  <button type="button" class="checkout-back" (click)="goToCheckoutStep(2)">← Back to delivery</button>
-                  <button type="submit" class="store-button place-order" [disabled]="submitting">{{ submitting ? 'Placing your order…' : selectedPaymentMethod === 'SslCommerz' ? 'Continue to secure payment' : 'Place order' }} <span>→</span></button>
-                </div>
                 <p class="checkout-secure">Your order will be saved securely in Gasoft.</p>
               </section>
+            }
+            @if (checkoutStep === 1) {
+              <div class="checkout-navigation">
+                <button type="button" class="store-button checkout-next" (click)="goToCheckoutStep(2)">Continue to delivery <span>→</span></button>
+              </div>
+            }
+            @if (checkoutStep === 2) {
+              <div class="checkout-navigation">
+                <button type="button" class="checkout-back" (click)="goToCheckoutStep(1)">← Back to bag</button>
+                <button type="button" class="store-button checkout-next" (click)="continueToPayment(checkoutForm)">Continue to payment <span>→</span></button>
+              </div>
+            }
+            @if (checkoutStep === 3) {
+              <div class="checkout-navigation">
+                <button type="button" class="checkout-back" (click)="goToCheckoutStep(2)">← Back to delivery</button>
+                <button type="submit" class="store-button place-order" [disabled]="submitting">{{ submitting ? 'Placing your order…' : selectedPaymentMethod === 'SslCommerz' ? 'Continue to secure payment' : 'Place order' }} <span>→</span></button>
+              </div>
             }
           </form>
         </section>
