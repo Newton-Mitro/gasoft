@@ -12,24 +12,41 @@ public sealed partial class BillingService
         PosSaleQuoteRequest request,
         CancellationToken cancellationToken)
     {
+        if (!request.PartyId.HasValue)
+            throw Validation("partyId", "Choose a customer in this tenant.");
         return (await CalculatePosSaleAsync(companyId, request, cancellationToken)).Quote;
+    }
+
+    public async Task<PosSaleQuoteDto> GetCommerceSaleQuoteAsync(
+        long companyId,
+        PosSaleQuoteRequest request,
+        CancellationToken cancellationToken)
+    {
+        return (await CalculatePosSaleAsync(
+            companyId,
+            request,
+            cancellationToken,
+            resolveCanadianPosTaxCodes: false)).Quote;
     }
 
     private async Task<PosSaleCalculation> CalculatePosSaleAsync(
         long companyId,
         PosSaleQuoteRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool resolveCanadianPosTaxCodes = true)
     {
         if (request.Lines is null || request.Lines.Count is < 1 or > 100)
             throw Validation("lines", "A POS sale must contain 1–100 lines.");
         var company = await EnsureCompanyAsync(companyId, cancellationToken);
         request = request with
         {
-            Lines = await ResolveCanadianPosTaxCodesAsync(
-                company,
-                request.Lines,
-                request.SaleDate,
-                cancellationToken)
+            Lines = resolveCanadianPosTaxCodes
+                ? await ResolveCanadianPosTaxCodesAsync(
+                    company,
+                    request.Lines,
+                    request.SaleDate,
+                    cancellationToken)
+                : request.Lines
         };
         if (!string.Equals(
                 request.CurrencyCode,
@@ -40,10 +57,12 @@ public sealed partial class BillingService
         if (request.PointsToRedeem < 0)
             throw Validation("pointsToRedeem", "Points to redeem cannot be negative.");
 
-        var party = await db.Parties.SingleOrDefaultAsync(
-            item => item.Id == request.PartyId && item.IsCustomer,
-            cancellationToken);
-        if (party is null)
+        var party = request.PartyId.HasValue
+            ? await db.Parties.SingleOrDefaultAsync(
+                item => item.Id == request.PartyId && item.IsCustomer,
+                cancellationToken)
+            : null;
+        if (request.PartyId.HasValue && party is null)
             throw Validation("partyId", "Choose a customer in this tenant.");
 
         var itemIds = request.Lines.Select(line => line.ItemId).Distinct().ToArray();
@@ -126,11 +145,10 @@ public sealed partial class BillingService
         if (grandTotal <= 0)
             throw Validation("discountValue", "The sale total must remain greater than zero.");
 
-        var availablePoints = await GetLoyaltyPointBalanceAsync(
-            companyId,
-            request.PartyId,
-            cancellationToken);
-        if (request.PointsToRedeem > 0 && party.PartyNo == "WALK-IN")
+        var availablePoints = party is null
+            ? 0
+            : await GetLoyaltyPointBalanceAsync(companyId, party.Id, cancellationToken);
+        if (request.PointsToRedeem > 0 && (party is null || party.PartyNo == "WALK-IN"))
             throw Validation("pointsToRedeem", "Loyalty points are available only for named customers.");
         if (request.PointsToRedeem > availablePoints)
             throw Validation("pointsToRedeem", $"Only {availablePoints} points are available for this customer.");
@@ -145,7 +163,7 @@ public sealed partial class BillingService
             throw Validation("pointsToRedeem", "Redeemed points cannot exceed the sale total.");
 
         var eligibleSalesAmount = Math.Max(0, netTotal - pointsValue);
-        var pointsEarned = party.PartyNo == "WALK-IN"
+        var pointsEarned = party is null || party.PartyNo == "WALK-IN"
             ? 0
             : decimal.ToInt64(decimal.Floor(eligibleSalesAmount));
         var pointsBalance = availablePoints - request.PointsToRedeem + pointsEarned;
@@ -164,7 +182,11 @@ public sealed partial class BillingService
                 .GroupBy(component => new { component.TaxCodeId, component.Code, component.TaxType, component.RatePercent })
                 .Select(group => group.First() with { Amount = group.Sum(component => component.Amount) })
                 .ToArray());
-        return new PosSaleCalculation(quote, discountedRequests, party.PartyNo != "WALK-IN", pointsBalance);
+        return new PosSaleCalculation(
+            quote,
+            discountedRequests,
+            party is not null && party.PartyNo != "WALK-IN",
+            pointsBalance);
     }
 
     private async Task<IReadOnlyList<PosSaleLineRequest>> ResolveCanadianPosTaxCodesAsync(

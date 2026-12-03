@@ -16,6 +16,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HotToastService } from '@ngxpert/hot-toast';
 import {
   CommerceApiService,
+  CommerceCheckoutQuote,
   CommerceOrder,
   CreateCommerceOrder,
   PublicStore,
@@ -107,6 +108,10 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   couponAppliedCode: string | null = null;
   couponDiscount = 0;
   checkingCoupon = false;
+  checkoutQuote: CommerceCheckoutQuote | null = null;
+  checkoutQuoteLoading = false;
+  checkoutQuoteError = false;
+  private checkoutQuoteRequestId = 0;
   variantProduct: StoreProduct | null = null;
   variantSelection: Record<string, string> = {};
   customer = {
@@ -463,6 +468,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
 
   beginCheckout(): void {
     if (!this.cartCount || !this.store) return;
+    this.invalidateCheckoutQuote();
     this.checkoutStep = 1;
     this.checkoutMessage = '';
     this.couponMessage = '';
@@ -490,18 +496,11 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       : [{ name: 'Standard delivery', charge: 0 }];
   }
 
-  get selectedDeliveryCharge(): number {
-    return this.availableDeliveryMethods.find(method => method.name === this.selectedDeliveryMethod)?.charge ?? 0;
-  }
-
-  get estimatedTotal(): number {
-    return Math.max(0, this.cartSubtotal - this.couponDiscount + this.selectedDeliveryCharge);
-  }
-
   applyCoupon(): void {
     if (!this.store || !this.couponCode.trim() || !this.selectedDeliveryMethod || this.checkingCoupon) return;
     this.checkingCoupon = true;
     this.couponMessage = '';
+    this.invalidateCheckoutQuote();
     this.api.validateCoupon(this.storeSlug, {
       code: this.couponCode.trim(),
       subtotal: this.cartSubtotal,
@@ -518,6 +517,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
           this.couponDiscount = result.discountAmount;
           this.couponMessage = `${result.code} applied.`;
         }
+        this.refreshCheckoutQuote();
         this.changeDetector.markForCheck();
       },
       error: error => {
@@ -525,6 +525,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
         this.couponAppliedCode = null;
         this.couponDiscount = 0;
         this.couponMessage = apiErrorMessage(error, 'Could not validate this coupon.');
+        this.refreshCheckoutQuote();
         this.changeDetector.markForCheck();
       },
     });
@@ -534,9 +535,53 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     this.couponAppliedCode = null;
     this.couponDiscount = 0;
     this.couponMessage = '';
+    this.invalidateCheckoutQuote();
+  }
+
+  private invalidateCheckoutQuote(): void {
+    this.checkoutQuoteRequestId++;
+    this.checkoutQuote = null;
+    this.checkoutQuoteLoading = false;
+    this.checkoutQuoteError = false;
+  }
+
+  refreshCheckoutQuote(): void {
+    if (!this.store || !this.cartLines.length || !this.selectedDeliveryMethod) return;
+    const requestId = ++this.checkoutQuoteRequestId;
+    this.checkoutQuote = null;
+    this.checkoutQuoteLoading = true;
+    this.checkoutQuoteError = false;
+    this.checkoutMessage = '';
+    this.api.getCheckoutQuote(this.storeSlug, {
+      countryCode: this.customer.countryCode.trim().toUpperCase(),
+      region: this.customer.region.trim() || null,
+      deliveryMethod: this.selectedDeliveryMethod,
+      couponCode: this.couponAppliedCode,
+      lines: this.cartLines.map(line => ({
+        productId: line.product.id,
+        quantity: line.quantity,
+        variantOptions: line.variantOptions,
+      })),
+    }).subscribe({
+      next: quote => {
+        if (requestId !== this.checkoutQuoteRequestId) return;
+        this.checkoutQuoteLoading = false;
+        this.checkoutQuoteError = false;
+        this.checkoutQuote = quote;
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        if (requestId !== this.checkoutQuoteRequestId) return;
+        this.checkoutQuoteLoading = false;
+        this.checkoutQuoteError = true;
+        this.checkoutMessage = apiErrorMessage(error, 'We could not calculate tax and delivery for this address.');
+        this.changeDetector.markForCheck();
+      },
+    });
   }
 
   goToCheckoutStep(step: CheckoutStep): void {
+    if (step !== 3) this.invalidateCheckoutQuote();
     this.checkoutStep = step;
     this.checkoutMessage = '';
   }
@@ -554,6 +599,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     }
 
     this.goToCheckoutStep(3);
+    this.refreshCheckoutQuote();
   }
 
   submitCheckout(form: NgForm): void {
@@ -581,6 +627,15 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     }
     if (this.selectedPaymentMethod === 'SslCommerz' && !this.customer.postalCode.trim()) {
       this.checkoutMessage = 'A postal code is required for online payment. Go back to delivery to add it.';
+      return;
+    }
+    if (this.checkoutQuoteLoading) {
+      this.checkoutMessage = 'Please wait while we confirm tax and delivery for your address.';
+      return;
+    }
+    if (!this.checkoutQuote) {
+      this.checkoutMessage = 'Calculate the tax and delivery total before placing your order.';
+      this.refreshCheckoutQuote();
       return;
     }
 
@@ -679,6 +734,12 @@ export class CommerceStorefront implements OnInit, OnDestroy {
 
   placeOrder(): void {
     if (!this.store || !this.cartLines.length || this.submitting) return;
+    const checkoutQuote = this.checkoutQuote;
+    if (!checkoutQuote) {
+      this.checkoutMessage = 'Calculate the tax and delivery total before placing your order.';
+      this.refreshCheckoutQuote();
+      return;
+    }
     const request: CreateCommerceOrder = {
       customerName: this.customer.customerName.trim(),
       email: this.customerSession?.email ?? this.customer.email.trim(),
@@ -692,6 +753,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       paymentMethod: this.selectedPaymentMethod,
       deliveryMethod: this.selectedDeliveryMethod,
       couponCode: this.couponAppliedCode,
+      expectedGrandTotal: checkoutQuote.grandTotal,
       lines: this.cartLines.map(line => ({
         productId: line.product.id,
         quantity: line.quantity,
@@ -744,6 +806,8 @@ export class CommerceStorefront implements OnInit, OnDestroy {
           error,
           'We could not submit your order. Please review the details and try again.',
         );
+        this.checkoutQuote = null;
+        this.checkoutQuoteError = true;
         this.toast.error(this.checkoutMessage, { className: 'store-toast store-toast-error' });
         this.changeDetector.markForCheck();
       },

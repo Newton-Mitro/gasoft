@@ -62,6 +62,7 @@ describe('CommerceStorefront checkout', () => {
     getPublicStore: ReturnType<typeof vi.fn>;
     getPublicOrder: ReturnType<typeof vi.fn>;
     createPublicOrder: ReturnType<typeof vi.fn>;
+    getCheckoutQuote: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -72,6 +73,7 @@ describe('CommerceStorefront checkout', () => {
       getPublicStore: vi.fn(),
       getPublicOrder: vi.fn(),
       createPublicOrder: vi.fn(),
+      getCheckoutQuote: vi.fn(),
     };
     TestBed.configureTestingModule({
       imports: [CommerceStorefront],
@@ -107,6 +109,45 @@ describe('CommerceStorefront checkout', () => {
 
     expect(page.checkoutStep).toBe(3);
     expect(page.checkoutMessage).toBe('');
+  });
+
+  it('loads a server-calculated tax quote before showing payment review', () => {
+    page.storeSlug = 'apple';
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: createProducts(1),
+    };
+    page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
+    page.selectedDeliveryMethod = 'Standard delivery';
+    page.customer.countryCode = 'ca';
+    page.customer.region = 'ON';
+    api.getCheckoutQuote.mockReturnValue(of({
+      currencyCode: 'CAD',
+      subtotal: 10,
+      discountTotal: 0,
+      shippingTotal: 0,
+      taxTotal: 1.3,
+      grandTotal: 11.3,
+      deliveryMethod: 'Standard delivery',
+      couponCode: null,
+      taxComponents: [{ taxCodeId: 2001, code: 'HST-ON', taxType: 'HST', ratePercent: 13, amount: 1.3 }],
+    }));
+
+    page.continueToPayment(new NgForm([], []));
+
+    expect(api.getCheckoutQuote).toHaveBeenCalledWith('apple', expect.objectContaining({
+      countryCode: 'CA',
+      region: 'ON',
+      deliveryMethod: 'Standard delivery',
+      lines: [{ productId: 1, quantity: 1, variantOptions: {} }],
+    }));
+    expect(page.checkoutQuote?.grandTotal).toBe(11.3);
+    expect(page.checkoutStep).toBe(3);
   });
 
   it('requires a postal code before submitting an online payment', () => {
@@ -162,6 +203,17 @@ describe('CommerceStorefront checkout', () => {
     page.checkoutOpen = true;
     page.checkoutStep = 3;
     page.selectedPaymentMethod = 'Stripe';
+    page.checkoutQuote = {
+      currencyCode: 'CAD',
+      subtotal: 10,
+      discountTotal: 0,
+      shippingTotal: 0,
+      taxTotal: 0,
+      grandTotal: 10,
+      deliveryMethod: 'Standard delivery',
+      couponCode: null,
+      taxComponents: [],
+    };
     api.createPublicOrder.mockReturnValue(throwError(() => new Error('Stripe unavailable')));
 
     page.submitCheckout(new NgForm([], []));
@@ -169,6 +221,10 @@ describe('CommerceStorefront checkout', () => {
     expect(page.checkoutMessage).toContain('could not submit your order');
     expect(page.checkoutOpen).toBe(true);
     expect(page.submitting).toBe(false);
+    expect(api.createPublicOrder).toHaveBeenCalledWith(
+      'apple',
+      expect.objectContaining({ expectedGrandTotal: 10 }),
+    );
   });
 
   it('preserves the cart when a hosted payment is cancelled', () => {

@@ -418,6 +418,21 @@ public sealed class PosCheckoutTests
             new CurrentTenantStub(12, 34),
             DispatchProxy.Create<IInventoryService, UnusedInventoryService>());
 
+        var commerceQuote = await service.GetCommerceSaleQuoteAsync(
+            56,
+            new PosSaleQuoteRequest(
+                null,
+                new DateOnly(2026, 11, 29),
+                "USD",
+                1,
+                [new PosSaleLineRequest(90, "Taxed item", 111, 2201, 1, 10, [2201])],
+                "None",
+                0,
+                0),
+            CancellationToken.None);
+        Assert.Equal(0.5m, commerceQuote.TaxTotal);
+        Assert.Equal(0, commerceQuote.AvailablePoints);
+
         var quote = await service.GetPosSaleQuoteAsync(
             56,
             new PosSaleQuoteRequest(
@@ -494,6 +509,30 @@ public sealed class PosCheckoutTests
         Assert.Contains(
             db.JournalEntries.SelectMany(entry => entry.Lines),
             line => line.AccountId == 120 && line.Credit == 0.7m);
+
+        var commerceSale = await checkoutService.CheckoutCommerceSaleAsync(
+            56,
+            new CheckoutPosSaleRequest(
+                78,
+                "WEB-INV-CA",
+                "WEB-PAY-CA",
+                new DateOnly(2026, 11, 29),
+                "USD",
+                1,
+                [new PosSaleLineRequest(90, "Taxed item", 111, 2201, 1, 10, [2201])],
+                501,
+                130,
+                131,
+                112,
+                [],
+                113,
+                117,
+                118,
+                Tenders: [new PosPaymentTenderRequest("Cash", 10.5m, 113)],
+                ApplyLoyaltyRewards: false),
+            CancellationToken.None);
+
+        Assert.Equal(0.5m, commerceSale.Invoice.TaxTotal);
     }
 
     [Fact]

@@ -38,6 +38,33 @@ public static class CommerceStoreEndpoints
         })
         .WithName("GetPublicStoreLogo");
 
+        publicStore.MapPost("/quote", async (
+            string storeSlug,
+            CommerceCheckoutQuoteRequest request,
+            ICommerceStoreService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                return Results.Ok(await service.GetCheckoutQuoteAsync(storeSlug, request, cancellationToken));
+            }
+            catch (CommerceOrderValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors);
+            }
+            catch (BillingValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors);
+            }
+            catch (CommerceStoreNotFoundException)
+            {
+                return Results.NotFound();
+            }
+        })
+        .AddEndpointFilterFactory(RequestShapeValidationEndpointFilter.Create)
+        .RequireRateLimiting("public-store-checkout")
+        .WithName("GetPublicCommerceCheckoutQuote");
+
         publicStore.MapPost("/orders", (
             string storeSlug,
             CreateCommerceOrderRequest request,
@@ -358,6 +385,10 @@ public static class CommerceStoreEndpoints
                 order);
         }
         catch (CommerceOrderValidationException exception)
+        {
+            return Results.ValidationProblem(exception.Errors);
+        }
+        catch (BillingValidationException exception)
         {
             return Results.ValidationProblem(exception.Errors);
         }

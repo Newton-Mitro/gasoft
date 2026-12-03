@@ -234,68 +234,6 @@ public sealed class CommerceStoreService(
             {
                 ["deliveryMethod"] = ["Choose a delivery method offered by this store."]
             });
-        SetSystemPrincipal(store.Company.TenantId);
-
-        var posSettings = await db.PosSettings.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.CompanyId == store.Company.Id, cancellationToken)
-            ?? throw new CommerceStoreNotFoundException("This store is not ready to accept orders.");
-        var items = await (
-            from item in db.Items
-            join price in db.CompanyItemPrices
-                on new { item.TenantId, ItemId = item.Id, CompanyId = store.Company.Id }
-                equals new { price.TenantId, price.ItemId, price.CompanyId }
-            join unit in db.UnitsOfMeasure on item.BaseUnitCode equals unit.Code
-            where item.TenantId == store.Company.TenantId &&
-                  price.CurrencyCode == store.Company.FunctionalCurrencyCode &&
-                  price.UnitSellingPrice.HasValue
-            select new
-            {
-                Item = item,
-                Price = price.UnitSellingPrice!.Value,
-                UnitDecimalPlaces = unit.DecimalPlaces
-            })
-            .Where(item => requestedLines.Select(line => line.ProductId).Distinct().Contains(item.Item.Id))
-            .ToDictionaryAsync(item => item.Item.Id, cancellationToken);
-
-        if (items.Count != requestedLines.Select(line => line.ProductId).Distinct().Count())
-            throw new CommerceOrderValidationException(new Dictionary<string, string[]>
-            {
-                ["lines"] = ["One or more products are no longer available."]
-            });
-        var saleDate = DateOnly.FromDateTime(DateTime.UtcNow);
-        var taxCodeIdsByProduct = new Dictionary<long, long[]>();
-        foreach (var item in items.Values)
-        {
-            if (!taxCodeIdsByProduct.ContainsKey(item.Item.Id))
-                taxCodeIdsByProduct[item.Item.Id] = await ResolveTaxCodeIdsAsync(
-                    store.Company,
-                    item.Item.TaxCategoryId,
-                    fields.CountryCode,
-                    fields.Region,
-                    saleDate,
-                    cancellationToken);
-        }
-        var validatedOptions = new Dictionary<CreateCommerceOrderLineRequest, IReadOnlyDictionary<string, string>>();
-        var variantKeys = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var line in requestedLines)
-        {
-            var item = items[line.ProductId];
-            if (line.Quantity <= 0 || line.Quantity > 10_000 ||
-                decimal.Round(line.Quantity, item.UnitDecimalPlaces) != line.Quantity)
-                throw new CommerceOrderValidationException(new Dictionary<string, string[]>
-                {
-                    ["lines"] = [$"Enter a valid quantity for {item.Item.Name}."]
-                });
-            var selection = ValidateVariantSelection(line.VariantOptions, item.Item.VariantOptionsJson, item.Item.Name);
-            validatedOptions.Add(line, selection);
-            var selectionKey = $"{line.ProductId}:{JsonSerializer.Serialize(selection.OrderBy(pair => pair.Key), JsonOptions)}";
-            if (!variantKeys.Add(selectionKey))
-                throw new CommerceOrderValidationException(new Dictionary<string, string[]>
-                {
-                    ["lines"] = ["Choose each product and variant combination only once."]
-                });
-        }
-
         await using var transaction = db.Database.IsNpgsql()
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
@@ -305,44 +243,29 @@ public sealed class CommerceStoreService(
                 $"SELECT 1 FROM \"CommerceStoreSettings\" WHERE \"TenantId\" = {store.Company.TenantId} AND \"CompanyId\" = {store.Company.Id} FOR UPDATE",
                 cancellationToken);
         }
-        var lineDtos = requestedLines.Select(line =>
-        {
-            var product = items[line.ProductId];
-            return new CommerceOrderLineDto(
-                line.ProductId,
-                product.Item.Sku,
-                product.Item.Name,
-                line.Quantity,
-                product.Price,
-                product.Price * line.Quantity,
-                validatedOptions[line]);
-        }).ToArray();
-        var merchandiseSubtotal = lineDtos.Sum(line => line.Total);
-        var coupon = FindCoupon(store.Settings, request.CouponCode);
-        var discountTotal = CalculateCouponDiscount(
-            coupon,
-            merchandiseSubtotal,
-            store.Company.FunctionalCurrencyCode);
-        if (coupon is not null && coupon.UsageLimit.HasValue)
-        {
-            var usageCount = await db.CommerceOrders.IgnoreQueryFilters().CountAsync(
-                order => order.TenantId == store.Company.TenantId &&
-                         order.CompanyId == store.Company.Id &&
-                         order.CouponCode == coupon.Code &&
-                         order.Status != "PaymentFailed" &&
-                         order.Status != "PaymentCancelled",
-                cancellationToken);
-            if (usageCount >= coupon.UsageLimit.Value)
-                throw CouponValidationError("This coupon has reached its usage limit.");
-        }
-        var saleLines = BuildCheckoutSaleLines(
+        var prepared = await PrepareCheckoutAsync(
+            store,
             requestedLines,
-            lineDtos,
-            validatedOptions,
-            taxCodeIdsByProduct,
-            posSettings,
-            deliveryMethod.Charge,
-            merchandiseSubtotal);
+            fields.CountryCode,
+            fields.Region,
+            deliveryMethod,
+            request.CouponCode,
+            cancellationToken);
+        var posSettings = prepared.PosSettings;
+        var saleDate = prepared.SaleDate;
+        deliveryMethod = prepared.DeliveryMethod;
+        var lineDtos = prepared.Lines;
+        var merchandiseSubtotal = prepared.Subtotal;
+        var coupon = prepared.Coupon;
+        var discountTotal = prepared.DiscountTotal;
+        var saleLines = prepared.SaleLines;
+        var quote = prepared.Quote;
+        if (request.ExpectedGrandTotal.HasValue && request.ExpectedGrandTotal.Value != quote.GrandTotal)
+            throw new CommerceOrderValidationException(new Dictionary<string, string[]>
+            {
+                ["quote"] = ["The checkout total changed. Refresh the quote before placing your order."]
+            });
+
         var customer = await db.Parties.FirstOrDefaultAsync(
             party => party.IsCustomer && party.Email != null &&
                      party.Email.ToLower() == fields.Email.ToLower(),
@@ -363,19 +286,6 @@ public sealed class CommerceStoreService(
             db.Parties.Add(customer);
             await db.SaveChangesAsync(cancellationToken);
         }
-
-        var quote = await billing.GetPosSaleQuoteAsync(
-            store.Company.Id,
-            new PosSaleQuoteRequest(
-                customer.Id,
-                saleDate,
-                store.Company.FunctionalCurrencyCode,
-                1,
-                saleLines,
-                discountTotal > 0 ? "Fixed" : "None",
-                discountTotal,
-                0),
-            cancellationToken);
 
         var orderNumber = $"EC-{Guid.NewGuid():N}".ToUpperInvariant();
         var settlementAccountId = paymentMethod is "SslCommerz" or "Stripe"
@@ -520,6 +430,47 @@ public sealed class CommerceStoreService(
         return ToPublicOrderDto(order, lineDtos, gatewayUrl);
     }
 
+    public async Task<CommerceCheckoutQuoteDto> GetCheckoutQuoteAsync(
+        string storeSlug,
+        CommerceCheckoutQuoteRequest request,
+        CancellationToken cancellationToken)
+    {
+        var store = await ResolveStoreAsync(storeSlug, cancellationToken)
+            ?? throw new CommerceStoreNotFoundException("This store is unavailable.");
+        var destination = ValidateTaxDestination(request.CountryCode, request.Region);
+        var requestedLines = ValidateLines(request.Lines);
+        var deliveryMethod = GetDeliveryMethods(store.Settings)
+            .SingleOrDefault(method => string.Equals(
+                method.Name,
+                request.DeliveryMethod?.Trim(),
+                StringComparison.OrdinalIgnoreCase));
+        if (deliveryMethod is null)
+            throw new CommerceOrderValidationException(new Dictionary<string, string[]>
+            {
+                ["deliveryMethod"] = ["Choose a delivery method offered by this store."]
+            });
+
+        var prepared = await PrepareCheckoutAsync(
+            store,
+            requestedLines,
+            destination.CountryCode,
+            destination.Region,
+            deliveryMethod,
+            request.CouponCode,
+            cancellationToken);
+
+        return new CommerceCheckoutQuoteDto(
+            store.Company.FunctionalCurrencyCode,
+            prepared.Subtotal,
+            prepared.DiscountTotal,
+            prepared.DeliveryMethod.Charge,
+            prepared.Quote.TaxTotal,
+            prepared.Quote.GrandTotal,
+            prepared.DeliveryMethod.Name,
+            prepared.Coupon?.Code,
+            prepared.Quote.TaxComponents ?? []);
+    }
+
     public async Task<PublicCommerceOrderDto?> GetPublicOrderAsync(
         string storeSlug,
         string orderNumber,
@@ -593,6 +544,23 @@ public sealed class CommerceStoreService(
                 return new CommerceCouponValidationDto(false, "This coupon has reached its usage limit.", null, 0);
         }
         return new CommerceCouponValidationDto(true, null, coupon.Code, discount);
+    }
+
+    private async Task EnsureCouponUsageAvailableAsync(
+        ResolvedStore store,
+        CommerceCouponDto? coupon,
+        CancellationToken cancellationToken)
+    {
+        if (coupon?.UsageLimit is not { } usageLimit) return;
+        var usageCount = await db.CommerceOrders.IgnoreQueryFilters().CountAsync(
+            order => order.TenantId == store.Company.TenantId &&
+                     order.CompanyId == store.Company.Id &&
+                     order.CouponCode == coupon.Code &&
+                     order.Status != "PaymentFailed" &&
+                     order.Status != "PaymentCancelled",
+            cancellationToken);
+        if (usageCount >= usageLimit)
+            throw CouponValidationError("This coupon has reached its usage limit.");
     }
 
     public async Task<IReadOnlyList<CommerceOrderAdminDto>> GetOrdersAsync(
@@ -676,7 +644,7 @@ public sealed class CommerceStoreService(
                     checkout.SettlementAccountId)
             ]
         };
-        var result = await billing.CheckoutPosSaleAsync(companyId, sale, cancellationToken);
+        var result = await billing.CheckoutCommerceSaleAsync(companyId, sale, cancellationToken);
         order.SalesInvoiceId = result.Invoice.Id;
         order.Status = Processing;
         order.PaymentStatus = "Paid";
@@ -823,6 +791,25 @@ public sealed class CommerceStoreService(
         var postalCode = Optional(request.PostalCode, 20, "postalCode", errors);
         if (errors.Count != 0) throw new CommerceOrderValidationException(errors);
         return new ValidatedCustomer(name, email, phone, line1, line2, city, region, postalCode, country);
+    }
+
+    private static (string CountryCode, string? Region) ValidateTaxDestination(
+        string? countryCode,
+        string? regionCode)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var country = Required(countryCode, 2, "countryCode", errors).ToUpperInvariant();
+        if (country.Length != 2 || country.Any(character => !char.IsAsciiLetter(character)))
+            errors["countryCode"] = ["Enter a two-letter country code."];
+        var region = Optional(regionCode, 100, "region", errors);
+        if (country == "CA")
+        {
+            region = NormalizeCanadianRegion(region);
+            if (region is null)
+                errors["region"] = ["Choose a valid Canadian province or territory for tax calculation."];
+        }
+        if (errors.Count != 0) throw new CommerceOrderValidationException(errors);
+        return (country, region);
     }
 
     private async Task<long[]> ResolveTaxCodeIdsAsync(
@@ -1276,7 +1263,138 @@ public sealed class CommerceStoreService(
         JsonSerializer.Deserialize<List<CommerceOrderLineDto>>(json, JsonOptions)
         ?? throw new InvalidOperationException("The saved commerce order lines are invalid.");
 
+    private async Task<PreparedCheckout> PrepareCheckoutAsync(
+        ResolvedStore store,
+        IReadOnlyList<CreateCommerceOrderLineRequest> requestedLines,
+        string destinationCountryCode,
+        string? destinationRegionCode,
+        CommerceDeliveryMethodDto deliveryMethod,
+        string? couponCode,
+        CancellationToken cancellationToken)
+    {
+        SetSystemPrincipal(store.Company.TenantId);
+        var posSettings = await db.PosSettings.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.CompanyId == store.Company.Id, cancellationToken)
+            ?? throw new CommerceStoreNotFoundException("This store is not ready to accept orders.");
+        var items = await (
+            from item in db.Items
+            join price in db.CompanyItemPrices
+                on new { item.TenantId, ItemId = item.Id, CompanyId = store.Company.Id }
+                equals new { price.TenantId, price.ItemId, price.CompanyId }
+            join unit in db.UnitsOfMeasure on item.BaseUnitCode equals unit.Code
+            where item.TenantId == store.Company.TenantId &&
+                  price.CurrencyCode == store.Company.FunctionalCurrencyCode &&
+                  price.UnitSellingPrice.HasValue
+            select new
+            {
+                Item = item,
+                Price = price.UnitSellingPrice!.Value,
+                UnitDecimalPlaces = unit.DecimalPlaces
+            })
+            .Where(item => requestedLines.Select(line => line.ProductId).Distinct().Contains(item.Item.Id))
+            .ToDictionaryAsync(item => item.Item.Id, cancellationToken);
+
+        if (items.Count != requestedLines.Select(line => line.ProductId).Distinct().Count())
+            throw new CommerceOrderValidationException(new Dictionary<string, string[]>
+            {
+                ["lines"] = ["One or more products are no longer available."]
+            });
+
+        var saleDate = DateOnly.FromDateTime(DateTime.UtcNow);
+        var taxCodeIdsByProduct = new Dictionary<long, long[]>();
+        foreach (var item in items.Values)
+        {
+            taxCodeIdsByProduct[item.Item.Id] = await ResolveTaxCodeIdsAsync(
+                store.Company,
+                item.Item.TaxCategoryId,
+                destinationCountryCode,
+                destinationRegionCode,
+                saleDate,
+                cancellationToken);
+        }
+
+        var validatedOptions = new Dictionary<CreateCommerceOrderLineRequest, IReadOnlyDictionary<string, string>>();
+        var variantKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var line in requestedLines)
+        {
+            var item = items[line.ProductId];
+            if (line.Quantity <= 0 || line.Quantity > 10_000 ||
+                decimal.Round(line.Quantity, item.UnitDecimalPlaces) != line.Quantity)
+                throw new CommerceOrderValidationException(new Dictionary<string, string[]>
+                {
+                    ["lines"] = [$"Enter a valid quantity for {item.Item.Name}."]
+                });
+            var selection = ValidateVariantSelection(line.VariantOptions, item.Item.VariantOptionsJson, item.Item.Name);
+            validatedOptions.Add(line, selection);
+            var selectionKey = $"{line.ProductId}:{JsonSerializer.Serialize(selection.OrderBy(pair => pair.Key), JsonOptions)}";
+            if (!variantKeys.Add(selectionKey))
+                throw new CommerceOrderValidationException(new Dictionary<string, string[]>
+                {
+                    ["lines"] = ["Choose each product and variant combination only once."]
+                });
+        }
+
+        var lines = requestedLines.Select(line =>
+        {
+            var product = items[line.ProductId];
+            return new CommerceOrderLineDto(
+                line.ProductId,
+                product.Item.Sku,
+                product.Item.Name,
+                line.Quantity,
+                product.Price,
+                product.Price * line.Quantity,
+                validatedOptions[line]);
+        }).ToArray();
+        var subtotal = lines.Sum(line => line.Total);
+        var coupon = FindCoupon(store.Settings, couponCode);
+        var discountTotal = CalculateCouponDiscount(coupon, subtotal, store.Company.FunctionalCurrencyCode);
+        await EnsureCouponUsageAvailableAsync(store, coupon, cancellationToken);
+        var saleLines = BuildCheckoutSaleLines(
+            requestedLines,
+            lines,
+            validatedOptions,
+            taxCodeIdsByProduct,
+            posSettings,
+            deliveryMethod.Charge,
+            subtotal);
+        var quote = await billing.GetCommerceSaleQuoteAsync(
+            store.Company.Id,
+            new PosSaleQuoteRequest(
+                null,
+                saleDate,
+                store.Company.FunctionalCurrencyCode,
+                1,
+                saleLines,
+                discountTotal > 0 ? "Fixed" : "None",
+                discountTotal,
+                0),
+            cancellationToken);
+
+        return new PreparedCheckout(
+            saleDate,
+            posSettings,
+            deliveryMethod,
+            coupon,
+            lines,
+            subtotal,
+            discountTotal,
+            saleLines,
+            quote);
+    }
+
     private sealed record ResolvedStore(Company Company, CommerceStoreSettings Settings);
+
+    private sealed record PreparedCheckout(
+        DateOnly SaleDate,
+        PosSettings PosSettings,
+        CommerceDeliveryMethodDto DeliveryMethod,
+        CommerceCouponDto? Coupon,
+        IReadOnlyList<CommerceOrderLineDto> Lines,
+        decimal Subtotal,
+        decimal DiscountTotal,
+        PosSaleLineRequest[] SaleLines,
+        PosSaleQuoteDto Quote);
 
     private sealed record ValidatedCustomer(
         string Name,

@@ -73,12 +73,31 @@ public sealed record CreateCommerceOrderRequest(
     string? PaymentMethod,
     IReadOnlyList<CreateCommerceOrderLineRequest>? Lines,
     string? DeliveryMethod = null,
-    string? CouponCode = null);
+    string? CouponCode = null,
+    decimal? ExpectedGrandTotal = null);
 
 public sealed record CreateCommerceOrderLineRequest(
     long ProductId,
     decimal Quantity,
     IReadOnlyDictionary<string, string>? VariantOptions = null);
+
+public sealed record CommerceCheckoutQuoteRequest(
+    string? CountryCode,
+    string? Region,
+    string? DeliveryMethod,
+    string? CouponCode,
+    IReadOnlyList<CreateCommerceOrderLineRequest>? Lines);
+
+public sealed record CommerceCheckoutQuoteDto(
+    string CurrencyCode,
+    decimal Subtotal,
+    decimal DiscountTotal,
+    decimal ShippingTotal,
+    decimal TaxTotal,
+    decimal GrandTotal,
+    string DeliveryMethod,
+    string? CouponCode,
+    IReadOnlyList<TaxComponentDto> TaxComponents);
 
 public sealed record RegisterStoreCustomerRequest(string? DisplayName, string? Email, string? Password);
 

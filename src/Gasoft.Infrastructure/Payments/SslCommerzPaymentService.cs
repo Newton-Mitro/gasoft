@@ -51,13 +51,19 @@ public sealed class SslCommerzPaymentService(
         var userId = currentTenant.UserId ?? (commerceOrderId.HasValue
             ? 0
             : throw new UnauthorizedAccessException("A user-scoped access token is required."));
-        if (commerceOrderId.HasValue &&
-            !await db.CommerceOrders.AnyAsync(
+        decimal? commerceOrderGrandTotal = null;
+        if (commerceOrderId.HasValue)
+        {
+            commerceOrderGrandTotal = await db.CommerceOrders
+                .Where(
                 item => item.Id == commerceOrderId.Value &&
                         item.CompanyId == companyId &&
-                        item.Status == "PendingPayment",
-                cancellationToken))
-            throw new KeyNotFoundException("The commerce order is not awaiting online payment.");
+                        item.Status == "PendingPayment")
+                .Select(item => (decimal?)item.GrandTotal)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (!commerceOrderGrandTotal.HasValue)
+                throw new KeyNotFoundException("The commerce order is not awaiting online payment.");
+        }
         var saleRequest = request.Sale
             ?? throw new SslCommerzPaymentValidationException(
                 new Dictionary<string, string[]> { ["sale"] = ["A POS sale is required."] });
@@ -75,18 +81,20 @@ public sealed class SslCommerzPaymentService(
             ?? throw new KeyNotFoundException("Choose a customer in this tenant.");
 
         var customer = ValidateCustomer(request.Customer ?? new("", "", "", "", "", ""), party, errors);
-        var quote = await billing.GetPosSaleQuoteAsync(
-            companyId,
-            new PosSaleQuoteRequest(
-                saleRequest.PartyId,
-                saleRequest.SaleDate,
-                currencyCode,
-                saleRequest.ExchangeRate,
-                saleRequest.Lines,
-                saleRequest.DiscountType,
-                saleRequest.DiscountValue,
-                saleRequest.PointsToRedeem),
-            cancellationToken);
+        var quoteRequest = new PosSaleQuoteRequest(
+            saleRequest.PartyId,
+            saleRequest.SaleDate,
+            currencyCode,
+            saleRequest.ExchangeRate,
+            saleRequest.Lines,
+            saleRequest.DiscountType,
+            saleRequest.DiscountValue,
+            saleRequest.PointsToRedeem);
+        var quote = commerceOrderId.HasValue
+            ? await billing.GetCommerceSaleQuoteAsync(companyId, quoteRequest, cancellationToken)
+            : await billing.GetPosSaleQuoteAsync(companyId, quoteRequest, cancellationToken);
+        if (commerceOrderGrandTotal.HasValue && quote.GrandTotal != commerceOrderGrandTotal.Value)
+            errors["sale"] = ["The checkout total changed. Refresh the quote before starting payment."];
         var amountToCollect = quote.AmountDue;
         if (saleRequest.InstallmentSale is { } installmentTerms)
         {

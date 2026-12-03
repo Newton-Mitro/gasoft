@@ -57,142 +57,170 @@
   }
   @if (!loading && rows.length) {
     <section class="tax-code-list" aria-label="Configured tax codes">
+      <header class="library-heading">
+        <div>
+          <p class="library-eyebrow">COMPANY TAX SETUP</p>
+          <h2>Configured tax codes</h2>
+          <p>Manage tax treatment and effective rates for each jurisdiction.</p>
+        </div>
+        <div class="code-count" aria-label="{{ totalCount }} tax codes">
+          <strong>{{ totalCount }}</strong>
+          <span>{{ totalCount === 1 ? 'tax code' : 'tax codes' }}</span>
+        </div>
+      </header>
       <div class="tax-code-rows">
         @for (code of rows; track code.id) {
           <article class="tax-code-card panel">
-          <div class="tax-code-header">
-            <div class="tax-code-title">
-              <span class="tax-code-symbol" aria-hidden="true">%</span>
-              <div>
-                <h2>{{ code.code }}</h2>
-                <p>
-                  {{ code.jurisdictionCode }} · {{ code.countryCode }}
-                  <span aria-hidden="true">·</span> {{ code.categoryName }}
-                  <span aria-hidden="true">·</span> {{ code.taxType }}
-                </p>
-              </div>
-            </div>
-            <div class="tax-code-actions">
-              <a class="button secondary table-action" [routerLink]="[indexPath, code.id, 'edit']"
-                >Edit</a
-              >
-              <button
-                class="button secondary table-action"
-                type="button"
-                [disabled]="saving"
-                (click)="toggleRates(code)"
-              >
-                {{ activeTaxCodeId === code.id ? 'Hide rates' : 'Manage rates' }}
-              </button>
-              <button
-                class="button secondary table-action danger-action"
-                type="button"
-                [disabled]="saving"
-                (click)="deleteCode(code)"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-          <div class="tax-code-summary">
-            <span>{{ code.rates.length }} {{ code.rates.length === 1 ? 'rate' : 'rates' }}</span>
-            @if (!code.rates.length) {
-              <span class="rate-warning">No rate configured</span>
-            }
-          </div>
-          @if (activeTaxCodeId === code.id) {
-            <div class="rate-management">
-              <div class="rate-heading">
-                <div>
-                  <h3>Effective rates</h3>
-                  <p>Rates apply by document date. Periods for a tax code cannot overlap.</p>
+            <div class="tax-code-header">
+              <div class="tax-code-title">
+                <span class="tax-code-symbol" aria-hidden="true">
+                  <i class="fa-solid fa-percent"></i>
+                </span>
+                <div class="tax-code-identity">
+                  <div class="tax-code-name">
+                    <h3>{{ code.code }}</h3>
+                    <span class="tax-type-chip">{{ code.taxType }}</span>
+                  </div>
+                  <div class="tax-code-meta">
+                    <span class="jurisdiction-chip">{{ code.jurisdictionCode }}</span>
+                    <span>{{ code.countryCode }}</span>
+                    <span class="meta-divider" aria-hidden="true"></span>
+                    <span>{{ code.categoryName }}</span>
+                  </div>
                 </div>
-                <button class="button secondary" type="button" (click)="beginRateEdit()">
-                  <i class="fa-solid fa-plus" aria-hidden="true"></i> Add rate
+              </div>
+              <div class="tax-code-actions">
+                <a class="button secondary table-action" [routerLink]="[indexPath, code.id, 'edit']">
+                  <i class="fa-solid fa-pen" aria-hidden="true"></i> Edit
+                </a>
+                <button
+                  class="button secondary table-action rate-toggle"
+                  type="button"
+                  [disabled]="saving"
+                  (click)="toggleRates(code)"
+                >
+                  <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+                  {{ activeTaxCodeId === code.id ? 'Hide rates' : 'Manage rates' }}
+                </button>
+                <button
+                  class="button secondary table-action danger-action"
+                  type="button"
+                  [disabled]="saving"
+                  (click)="deleteCode(code)"
+                >
+                  <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete
                 </button>
               </div>
-              @if (rateError) {
-                <div class="alert error" role="alert">{{ rateError }}</div>
-              }
+            </div>
+            <div class="tax-code-summary">
+              <div class="rate-count">
+                <span class="rate-count-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span>
+                <strong>{{ code.rates.length }}</strong>
+                <span>{{ code.rates.length === 1 ? 'effective rate' : 'effective rates' }}</span>
+              </div>
               @if (!code.rates.length) {
-                <p class="no-rates">
-                  Add an effective rate before using this tax code on invoices or bills.
-                </p>
+                <span class="rate-warning">
+                  <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Rate required
+                </span>
               } @else {
-                <div class="table-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Rate</th>
-                        <th>Valid from</th>
-                        <th>Valid to</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (rate of code.rates; track rate.id) {
-                        <tr>
-                          <td>{{ rate.ratePercent }}%</td>
-                          <td>{{ rate.validFrom }}</td>
-                          <td>{{ rate.validTo || 'No end date' }}</td>
-                          <td class="action-cell">
-                            <button
-                              class="button secondary table-action"
-                              type="button"
-                              (click)="editRate(rate)"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              class="button secondary table-action danger-action"
-                              type="button"
-                              [disabled]="saving"
-                              (click)="deleteRate(code, rate)"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
+                <span class="rate-status">
+                  <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Rate history configured
+                </span>
               }
-              <form class="rate-form" (ngSubmit)="saveRate(code)">
-                <h4>{{ editingRateId === null ? 'Add effective rate' : 'Edit effective rate' }}</h4>
-                <label>
-                  <span>Rate (%)</span>
-                  <app-input
-                    name="ratePercent"
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.000001"
-                    required
-                    [(ngModel)]="ratePercent"
-                  />
-                </label>
-                <label>
-                  <span>Valid from</span>
-                  <app-input name="validFrom" type="date" required [(ngModel)]="validFrom" />
-                </label>
-                <label>
-                  <span>Valid to <small>(optional)</small></span>
-                  <app-input name="validTo" type="date" [(ngModel)]="validTo" />
-                </label>
-                <div class="rate-form-actions">
-                  @if (editingRateId !== null) {
-                    <button class="button secondary" type="button" (click)="beginRateEdit()">
-                      Cancel edit
-                    </button>
-                  }
-                  <button class="button primary" type="submit" [disabled]="saving">
-                    {{ saving ? 'Saving…' : editingRateId === null ? 'Add rate' : 'Save rate' }}
+            </div>
+            @if (activeTaxCodeId === code.id) {
+              <div class="rate-management">
+                <div class="rate-heading">
+                  <div>
+                    <h3>Effective rates</h3>
+                    <p>Rates apply by document date. Periods for a tax code cannot overlap.</p>
+                  </div>
+                  <button class="button secondary" type="button" (click)="beginRateEdit()">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i> Add rate
                   </button>
                 </div>
-              </form>
-            </div>
-          }
+                @if (rateError) {
+                  <div class="alert error" role="alert">{{ rateError }}</div>
+                }
+                @if (!code.rates.length) {
+                  <p class="no-rates">
+                    Add an effective rate before using this tax code on invoices or bills.
+                  </p>
+                } @else {
+                  <div class="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Rate</th>
+                          <th>Valid from</th>
+                          <th>Valid to</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (rate of code.rates; track rate.id) {
+                          <tr>
+                            <td><strong class="rate-value">{{ rate.ratePercent }}%</strong></td>
+                            <td>{{ rate.validFrom }}</td>
+                            <td>{{ rate.validTo || 'No end date' }}</td>
+                            <td class="action-cell">
+                              <button
+                                class="button secondary table-action"
+                                type="button"
+                                (click)="editRate(rate)"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                class="button secondary table-action danger-action"
+                                type="button"
+                                [disabled]="saving"
+                                (click)="deleteRate(code, rate)"
+                              >
+                                Delete
+                              </button>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+                <form class="rate-form" (ngSubmit)="saveRate(code)">
+                  <h4>{{ editingRateId === null ? 'Add effective rate' : 'Edit effective rate' }}</h4>
+                  <label>
+                    <span>Rate (%)</span>
+                    <app-input
+                      name="ratePercent"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.000001"
+                      required
+                      [(ngModel)]="ratePercent"
+                    />
+                  </label>
+                  <label>
+                    <span>Valid from</span>
+                    <app-input name="validFrom" type="date" required [(ngModel)]="validFrom" />
+                  </label>
+                  <label>
+                    <span>Valid to <small>(optional)</small></span>
+                    <app-input name="validTo" type="date" [(ngModel)]="validTo" />
+                  </label>
+                  <div class="rate-form-actions">
+                    @if (editingRateId !== null) {
+                      <button class="button secondary" type="button" (click)="beginRateEdit()">
+                        Cancel edit
+                      </button>
+                    }
+                    <button class="button primary" type="submit" [disabled]="saving">
+                      {{ saving ? 'Saving…' : editingRateId === null ? 'Add rate' : 'Save rate' }}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            }
           </article>
         }
       </div>

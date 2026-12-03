@@ -73,10 +73,23 @@ public sealed partial class BillingService
         return ToDto(payment);
     }
 
-    public async Task<PosSaleDto> CheckoutPosSaleAsync(
+    public Task<PosSaleDto> CheckoutPosSaleAsync(
         long companyId,
         CheckoutPosSaleRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        CheckoutSaleAsync(companyId, request, cancellationToken, useSuppliedTaxCodes: false);
+
+    public Task<PosSaleDto> CheckoutCommerceSaleAsync(
+        long companyId,
+        CheckoutPosSaleRequest request,
+        CancellationToken cancellationToken) =>
+        CheckoutSaleAsync(companyId, request, cancellationToken, useSuppliedTaxCodes: true);
+
+    private async Task<PosSaleDto> CheckoutSaleAsync(
+        long companyId,
+        CheckoutPosSaleRequest request,
+        CancellationToken cancellationToken,
+        bool useSuppliedTaxCodes)
     {
         if (request.Lines is null || request.Lines.Count is < 1 or > 100)
             throw Validation("lines", "A POS sale must contain 1–100 lines.");
@@ -90,11 +103,13 @@ public sealed partial class BillingService
                 cancellationToken);
         }
         var company = await EnsureCompanyAsync(companyId, cancellationToken);
-        var resolvedLines = await ResolveCanadianPosTaxCodesAsync(
-            company,
-            request.Lines,
-            request.SaleDate,
-            cancellationToken);
+        var resolvedLines = useSuppliedTaxCodes
+            ? request.Lines
+            : await ResolveCanadianPosTaxCodesAsync(
+                company,
+                request.Lines,
+                request.SaleDate,
+                cancellationToken);
         request = request with { Lines = resolvedLines };
         if (IsCanadianCompany(company))
         {
@@ -112,7 +127,11 @@ public sealed partial class BillingService
             request.DiscountType,
             request.DiscountValue,
             request.PointsToRedeem);
-        var calculation = await CalculatePosSaleAsync(companyId, quoteRequest, cancellationToken);
+        var calculation = await CalculatePosSaleAsync(
+            companyId,
+            quoteRequest,
+            cancellationToken,
+            resolveCanadianPosTaxCodes: !useSuppliedTaxCodes);
         var quote = request.ApplyLoyaltyRewards
             ? calculation.Quote
             : calculation.Quote with { AvailablePoints = 0, PointsEarned = 0 };

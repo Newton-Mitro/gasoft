@@ -16,6 +16,10 @@ public interface ICommerceStoreService
         string storeSlug,
         CreateCommerceOrderRequest request,
         CancellationToken cancellationToken);
+    Task<CommerceCheckoutQuoteDto> GetCheckoutQuoteAsync(
+        string storeSlug,
+        CommerceCheckoutQuoteRequest request,
+        CancellationToken cancellationToken);
     Task<PublicCommerceOrderDto?> GetPublicOrderAsync(
         string storeSlug,
         string orderNumber,

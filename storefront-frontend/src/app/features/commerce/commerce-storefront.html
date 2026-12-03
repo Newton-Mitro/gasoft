@@ -669,7 +669,7 @@
                     </div>
                   }
                 </section>
-                <div class="checkout-total"><span>Estimated subtotal <small>Tax and final total are calculated when you place the order</small></span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                <div class="checkout-total"><span>Subtotal <small>Delivery and tax are calculated after you enter your address</small></span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
               </section>
             }
 
@@ -736,12 +736,30 @@
                   <p class="checkout-validation-message" role="alert">{{ checkoutMessage }}</p>
                 }
                 <div class="checkout-price-breakdown">
-                  <div><span>Subtotal</span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                  <div><span>Discount</span><strong>−{{ couponDiscount | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                  <div><span>Delivery · {{ selectedDeliveryMethod }}</span><strong>{{ selectedDeliveryCharge | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                  @if (checkoutQuote; as quote) {
+                    <div><span>Subtotal</span><strong>{{ quote.subtotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                    <div><span>Discount@if (quote.couponCode) { · {{ quote.couponCode }} }</span><strong>−{{ quote.discountTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                    <div><span>Delivery · {{ quote.deliveryMethod }}</span><strong>{{ quote.shippingTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                    <div><span>Tax</span><strong>{{ quote.taxTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                    @for (component of quote.taxComponents; track component.taxCodeId) {
+                      <div><span>{{ component.code }} ({{ component.ratePercent }}%)</span><strong>{{ component.amount | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                    }
+                  } @else {
+                    <div><span>Subtotal</span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                    @if (checkoutQuoteLoading) {
+                      <p role="status">Calculating tax and delivery for your address…</p>
+                    } @else {
+                      <p>A server-calculated quote is required before payment can continue.</p>
+                    }
+                  }
                 </div>
-                <div class="checkout-total"><span>Estimated total <small>Tax and exact total are calculated when you place the order</small></span><strong>{{ estimatedTotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                <p class="checkout-secure">Your order will be saved securely in Gasoft. @if (selectedPaymentMethod === 'Stripe' || selectedPaymentMethod === 'SslCommerz') { The secure payment page shows your final amount before you authorize payment. }</p>
+                @if (checkoutQuote; as quote) {
+                  <div class="checkout-total"><span>Order total <small>Tax is based on your delivery destination</small></span><strong>{{ quote.grandTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                }
+                @if (checkoutQuoteError && !checkoutQuoteLoading) {
+                  <button type="button" class="checkout-edit" (click)="refreshCheckoutQuote()">Recalculate tax and total</button>
+                }
+                <p class="checkout-secure">Your order will be saved securely in Gasoft. The server confirms this total again when you place your order.</p>
               </section>
             }
             @if (checkoutStep === 1) {
@@ -758,7 +776,7 @@
             @if (checkoutStep === 3) {
               <div class="checkout-navigation">
                 <button type="button" class="checkout-back" (click)="goToCheckoutStep(2)">← Back to delivery</button>
-                <button type="submit" class="store-button place-order" [disabled]="submitting">{{ submitting ? 'Placing your order…' : selectedPaymentMethod === 'SslCommerz' ? 'Continue to secure payment' : selectedPaymentMethod === 'Stripe' ? 'Continue to Stripe' : 'Place order' }} <span>→</span></button>
+                <button type="submit" class="store-button place-order" [disabled]="submitting || checkoutQuoteLoading || !checkoutQuote">{{ submitting ? 'Placing your order…' : selectedPaymentMethod === 'SslCommerz' ? 'Continue to secure payment' : selectedPaymentMethod === 'Stripe' ? 'Continue to Stripe' : 'Place order' }} <span>→</span></button>
               </div>
             }
           </form>

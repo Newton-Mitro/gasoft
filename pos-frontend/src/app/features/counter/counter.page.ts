@@ -1095,6 +1095,14 @@ function message(error: unknown, fallback: string): string {
     if (body && typeof body === 'object') {
       if ('detail' in body && typeof body.detail === 'string') return body.detail;
       if ('message' in body && typeof body.message === 'string') return body.message;
+      if ('errors' in body && body.errors && typeof body.errors === 'object') {
+        const validationMessages = Object.values(body.errors).flatMap(value =>
+          Array.isArray(value)
+            ? value.filter((entry): entry is string => typeof entry === 'string')
+            : typeof value === 'string' ? [value] : [],
+        );
+        if (validationMessages.length) return validationMessages.join(' ');
+      }
       if ('title' in body && typeof body.title === 'string') return body.title;
     }
   }

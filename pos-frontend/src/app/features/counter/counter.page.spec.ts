@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { NEVER, Subject, of } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { PosAuthService } from '../../core/pos-auth.service';
 import { PosApiService, PosItem, PosQuote, PosSettings } from '../../core/pos-api.service';
@@ -196,6 +196,25 @@ describe('CounterPage', () => {
 
     expect(page.error).toContain('ERP Settings > POS Register');
     expect(quoteCall).not.toHaveBeenCalled();
+  });
+
+  it('shows validation details returned by the POS quote endpoint', () => {
+    const page = fixture.componentInstance;
+    configurePayment(page);
+    page.balances = [{ itemId: 1, warehouseId: 1, quantity: 10 }];
+    quoteCall.mockReturnValue(throwError(() => ({
+      error: {
+        title: 'One or more validation errors occurred.',
+        errors: { lines: ['Tax code 2001 requires an active company registration.'] },
+      },
+    })));
+
+    page.takePayment();
+    fixture.detectChanges();
+
+    expect(page.error).toBe('Tax code 2001 requires an active company registration.');
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
+      .toContain('active company registration');
   });
 
   it('starts split payment with register and Stripe methods, but not SSLCOMMERZ', () => {

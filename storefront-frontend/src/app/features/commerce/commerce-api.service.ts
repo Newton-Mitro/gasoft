@@ -53,6 +53,26 @@ export interface CommerceTaxComponent {
   amount: number;
 }
 
+export interface CommerceCheckoutQuote {
+  currencyCode: string;
+  subtotal: number;
+  discountTotal: number;
+  shippingTotal: number;
+  taxTotal: number;
+  grandTotal: number;
+  deliveryMethod: string;
+  couponCode: string | null;
+  taxComponents: CommerceTaxComponent[];
+}
+
+export interface CommerceCheckoutQuoteRequest {
+  countryCode: string;
+  region: string | null;
+  deliveryMethod: string;
+  couponCode: string | null;
+  lines: CreateCommerceOrder['lines'];
+}
+
 export interface CommerceOrder {
   id?: number;
   storeSlug?: string;
@@ -98,6 +118,7 @@ export interface CreateCommerceOrder {
   paymentMethod: string;
   deliveryMethod: string;
   couponCode: string | null;
+  expectedGrandTotal?: number;
   lines: Array<{ productId: number; quantity: number; variantOptions: Record<string, string> }>;
 }
 
@@ -138,6 +159,13 @@ export class CommerceApiService {
 
   createPublicOrder(slug: string, order: CreateCommerceOrder): Observable<CommerceOrder> {
     return this.http.post<CommerceOrder>(`/api/v1/public/stores/${encodeURIComponent(slug)}/orders`, order);
+  }
+
+  getCheckoutQuote(slug: string, request: CommerceCheckoutQuoteRequest): Observable<CommerceCheckoutQuote> {
+    return this.http.post<CommerceCheckoutQuote>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/quote`,
+      request,
+    );
   }
 
   validateCoupon(

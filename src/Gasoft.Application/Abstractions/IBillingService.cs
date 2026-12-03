@@ -30,5 +30,7 @@ public interface IBillingService
     Task<PaymentDto?> AllocatePaymentAsync(long companyId, long paymentId, AllocatePaymentRequest request, CancellationToken cancellationToken);
     Task<PaymentDto?> PostPaymentAsync(long companyId, long paymentId, PostPaymentRequest request, CancellationToken cancellationToken);
     Task<PosSaleQuoteDto> GetPosSaleQuoteAsync(long companyId, PosSaleQuoteRequest request, CancellationToken cancellationToken);
+    Task<PosSaleQuoteDto> GetCommerceSaleQuoteAsync(long companyId, PosSaleQuoteRequest request, CancellationToken cancellationToken);
     Task<PosSaleDto> CheckoutPosSaleAsync(long companyId, CheckoutPosSaleRequest request, CancellationToken cancellationToken);
+    Task<PosSaleDto> CheckoutCommerceSaleAsync(long companyId, CheckoutPosSaleRequest request, CancellationToken cancellationToken);
 }

@@ -268,7 +268,7 @@ public sealed record PosPaymentTenderRequest(
     long SettlementAccountId);
 
 public sealed record PosSaleQuoteRequest(
-    long PartyId,
+    long? PartyId,
     DateOnly SaleDate,
     string CurrencyCode,
     decimal ExchangeRate,

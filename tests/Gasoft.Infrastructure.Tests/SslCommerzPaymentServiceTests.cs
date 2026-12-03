@@ -455,6 +455,9 @@ public sealed class SslCommerzPaymentServiceTests
             if (targetMethod?.Name == nameof(IBillingService.GetPosSaleQuoteAsync))
                 return Task.FromResult(Quote
                     ?? throw new InvalidOperationException("The quote test result was not configured."));
+            if (targetMethod?.Name == nameof(IBillingService.GetCommerceSaleQuoteAsync))
+                return Task.FromResult(Quote
+                    ?? throw new InvalidOperationException("The commerce quote test result was not configured."));
             throw new NotSupportedException($"Unexpected billing method: {targetMethod?.Name}");
         }
 
