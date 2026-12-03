@@ -42,8 +42,11 @@ export interface PosCustomer {
   partyNo: string;
   displayName: string;
   isCustomer: boolean;
+  isSupplier?: boolean;
   email?: string | null;
   phone?: string | null;
+  defaultCurrencyCode?: string | null;
+  loyaltyPoints?: number;
 }
 
 export interface PosPage<T> {
@@ -134,6 +137,16 @@ export interface CreatePosCustomerInput {
   displayName: string;
   email: string | null;
   phone: string | null;
+}
+
+export interface UpdatePosCustomerInput {
+  partyNo: string;
+  displayName: string;
+  isCustomer: boolean;
+  isSupplier: boolean;
+  email: string | null;
+  phone: string | null;
+  defaultCurrencyCode: string | null;
 }
 
 export interface PosCompany {
@@ -341,15 +354,16 @@ export class PosApiService {
     })));
   }
 
-  loadCustomersPage(page: number, pageSize: number, search: string): Observable<PosPage<PosCustomer>> {
+  loadCustomersPage(companyId: number, page: number, pageSize: number, search: string): Observable<PosPage<PosCustomer>> {
     let params = new HttpParams()
       .set('page', page)
       .set('pageSize', pageSize)
-      .set('isCustomer', true);
+      .set('isCustomer', true)
+      .set('companyId', companyId);
     if (search.trim()) params = params.set('search', search.trim());
     return this.withLoadTimeout(
       this.http.get<unknown>('/api/v1/parties/page', { params })
-        .pipe(map(value => pageResult(value, isCustomer, 'customers'))),
+        .pipe(map(value => pageResult(value, isCustomerWithLoyaltyPoints, 'customers'))),
       'customers',
     );
   }
@@ -362,6 +376,13 @@ export class PosApiService {
       defaultCurrencyCode: null,
     }).pipe(map(value => {
       if (!isCustomer(value)) throw new Error('The created customer response contains an invalid record.');
+      return value;
+    }));
+  }
+
+  updateCustomer(customerId: number, customer: UpdatePosCustomerInput): Observable<PosCustomer> {
+    return this.http.put<unknown>(`/api/v1/parties/${customerId}`, customer).pipe(map(value => {
+      if (!isCustomer(value)) throw new Error('The updated customer response contains an invalid record.');
       return value;
     }));
   }
@@ -655,8 +676,17 @@ function isCustomer(value: unknown): value is PosCustomer {
   return isRecord(value) && Number.isSafeInteger(value['id']) &&
     typeof value['partyNo'] === 'string' && typeof value['displayName'] === 'string' &&
     typeof value['isCustomer'] === 'boolean' &&
+    (value['isSupplier'] === undefined || typeof value['isSupplier'] === 'boolean') &&
     (value['email'] === undefined || value['email'] === null || typeof value['email'] === 'string') &&
-    (value['phone'] === undefined || value['phone'] === null || typeof value['phone'] === 'string');
+    (value['phone'] === undefined || value['phone'] === null || typeof value['phone'] === 'string') &&
+    (value['defaultCurrencyCode'] === undefined || value['defaultCurrencyCode'] === null || typeof value['defaultCurrencyCode'] === 'string');
+}
+
+function isCustomerWithLoyaltyPoints(value: unknown): value is PosCustomer {
+  return isCustomer(value) &&
+    typeof value.loyaltyPoints === 'number' &&
+    Number.isSafeInteger(value.loyaltyPoints) &&
+    value.loyaltyPoints >= 0;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -69,7 +69,8 @@ public sealed class PartyService(AppDbContext dbContext, ICurrentTenant currentT
         CancellationToken cancellationToken,
         bool? isCustomer = null,
         bool? isSupplier = null,
-        string? search = null)
+        string? search = null,
+        long? companyId = null)
     {
         EnsureTenant();
         var parties = dbContext.Parties.AsNoTracking();
@@ -85,7 +86,7 @@ public sealed class PartyService(AppDbContext dbContext, ICurrentTenant currentT
                 (party.Phone != null && party.Phone.ToLower().Contains(term)));
         }
 
-        return await PagedQuery.ToPageAsync(
+        var result = await PagedQuery.ToPageAsync(
             parties
                 .OrderBy(party => party.DisplayName)
                 .ThenBy(party => party.Id),
@@ -101,6 +102,31 @@ public sealed class PartyService(AppDbContext dbContext, ICurrentTenant currentT
                 party.Phone,
                 party.DefaultCurrencyCode),
             cancellationToken);
+
+        if (companyId is not long loyaltyCompanyId || result.Items.Count == 0)
+            return result;
+
+        var partyIds = result.Items.Select(party => party.Id).ToArray();
+        var balances = await dbContext.LoyaltyPointTransactions
+            .Where(transaction => transaction.CompanyId == loyaltyCompanyId && partyIds.Contains(transaction.PartyId))
+            .GroupBy(transaction => transaction.PartyId)
+            .Select(group => new
+            {
+                PartyId = group.Key,
+                Points = group.Sum(transaction =>
+                    transaction.Type == "Earn" ? transaction.Points : -transaction.Points)
+            })
+            .ToDictionaryAsync(balance => balance.PartyId, balance => balance.Points, cancellationToken);
+
+        return result with
+        {
+            Items = result.Items
+                .Select(party => party with
+                {
+                    LoyaltyPoints = Math.Max(0, balances.GetValueOrDefault(party.Id))
+                })
+                .ToArray()
+        };
     }
 
     public async Task<PartyDto?> GetAsync(long partyId, CancellationToken cancellationToken)

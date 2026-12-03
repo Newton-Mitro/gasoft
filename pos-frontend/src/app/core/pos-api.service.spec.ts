@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { PosApiService, PosSalesInvoiceDetails, PosSettings } from './pos-api.service';
+import { PosApiService, PosCustomer, PosSalesInvoiceDetails, PosSettings, UpdatePosCustomerInput } from './pos-api.service';
 
 describe('PosApiService', () => {
   let api: PosApiService;
@@ -63,6 +63,66 @@ describe('PosApiService', () => {
     http.expectOne({ method: 'GET', url: '/api/v1/companies/1/pos/settings' }).flush(settings);
 
     expect(loaded).toEqual(settings);
+  });
+
+  it('updates a customer and validates the returned party', () => {
+    const customer: PosCustomer = {
+      id: 8,
+      partyNo: 'CUS-8',
+      displayName: 'Rina Updated',
+      isCustomer: true,
+      isSupplier: false,
+      email: 'updated@example.test',
+      phone: '+880123456789',
+      defaultCurrencyCode: 'BDT',
+    };
+    const input: UpdatePosCustomerInput = {
+      partyNo: customer.partyNo,
+      displayName: customer.displayName,
+      isCustomer: true,
+      isSupplier: false,
+      email: customer.email ?? null,
+      phone: customer.phone ?? null,
+      defaultCurrencyCode: customer.defaultCurrencyCode ?? null,
+    };
+    let updated: PosCustomer | undefined;
+
+    api.updateCustomer(customer.id, input).subscribe(value => updated = value);
+    const request = http.expectOne({ method: 'PUT', url: '/api/v1/parties/8' });
+    expect(request.request.body).toEqual(input);
+    request.flush(customer);
+
+    expect(updated).toEqual(customer);
+  });
+
+  it('loads customer pages with available loyalty points for the active company', () => {
+    let loaded: unknown;
+    api.loadCustomersPage(9, 1, 25, 'Rina').subscribe(value => loaded = value);
+    http.expectOne(request =>
+      request.method === 'GET' &&
+      request.url === '/api/v1/parties/page' &&
+      request.params.get('page') === '1' &&
+      request.params.get('pageSize') === '25' &&
+      request.params.get('isCustomer') === 'true' &&
+      request.params.get('search') === 'Rina' &&
+      request.params.get('companyId') === '9',
+    ).flush({
+      items: [{
+        id: 8,
+        partyNo: 'CUS-8',
+        displayName: 'Rina Ahmed',
+        isCustomer: true,
+        loyaltyPoints: 125,
+      }],
+      page: 1,
+      pageSize: 25,
+      totalCount: 1,
+      totalPages: 1,
+    });
+
+    expect(loaded).toMatchObject({
+      items: [{ displayName: 'Rina Ahmed', loyaltyPoints: 125 }],
+    });
   });
 
   it('accepts invoice pages from APIs that do not yet include optional customer identity', () => {

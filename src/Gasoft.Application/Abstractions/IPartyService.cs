@@ -13,7 +13,8 @@ public interface IPartyService
         CancellationToken cancellationToken,
         bool? isCustomer = null,
         bool? isSupplier = null,
-        string? search = null);
+        string? search = null,
+        long? companyId = null);
     Task<PartyDto?> GetAsync(long partyId, CancellationToken cancellationToken);
     Task<PartyDto> CreateAsync(CreatePartyRequest request, CancellationToken cancellationToken);
     Task<PartyDto?> UpdateAsync(long partyId, UpdatePartyRequest request, CancellationToken cancellationToken);

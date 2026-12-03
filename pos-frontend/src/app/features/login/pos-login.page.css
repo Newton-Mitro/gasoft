@@ -23,6 +23,7 @@
 .wordmark { gap: 9px; font-family: Manrope, sans-serif; font-size: 15px; font-weight: 800; letter-spacing: -.5px; text-decoration: none; }
 .brand-mark { display: block; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px 9px 9px 2px; }
 .wordmark-product { color: var(--accent-soft); }
+:host-context(html[data-theme='dark']) .signin-story .wordmark-product { color: var(--accent-text); }
 .live { gap: 8px; color: color-mix(in srgb, #f7f5e9 68%, var(--accent) 32%); font-size: 9px; font-weight: 700; letter-spacing: .14em; }
 .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-soft); box-shadow: 0 0 12px var(--accent); }
 .story-middle { position: relative; z-index: 1; width: min(100%, 560px); margin: 55px auto; }

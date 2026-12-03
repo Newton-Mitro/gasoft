@@ -153,6 +153,41 @@ public sealed class PartyServiceTests
         Assert.Equal("Sam Lee", Assert.Single(phone.Items).DisplayName);
     }
 
+    [Fact]
+    public async Task GetPageIncludesCompanyScopedAvailableLoyaltyPoints()
+    {
+        await using var db = CreateContext(CreateOptions(), 12);
+        db.Parties.AddRange(
+            new Party { Id = 101, TenantId = 12, PartyNo = "C-1", DisplayName = "Customer One", IsCustomer = true },
+            new Party { Id = 102, TenantId = 12, PartyNo = "C-2", DisplayName = "Customer Two", IsCustomer = true });
+        db.LoyaltyPointTransactions.AddRange(
+            new LoyaltyPointTransaction
+            {
+                TenantId = 12, CompanyId = 56, PartyId = 101, SalesInvoiceId = 1,
+                Type = "Earn", Points = 300, CurrencyAmount = 3, TransactionDate = new DateOnly(2026, 12, 1)
+            },
+            new LoyaltyPointTransaction
+            {
+                TenantId = 12, CompanyId = 56, PartyId = 101, SalesInvoiceId = 2,
+                Type = "Redeem", Points = 120, CurrencyAmount = 1.2m, TransactionDate = new DateOnly(2026, 12, 2)
+            },
+            new LoyaltyPointTransaction
+            {
+                TenantId = 12, CompanyId = 77, PartyId = 101, SalesInvoiceId = 3,
+                Type = "Earn", Points = 900, CurrencyAmount = 9, TransactionDate = new DateOnly(2026, 12, 3)
+            });
+        await db.SaveChangesAsync();
+        var service = new PartyService(db, new CurrentTenantStub(12));
+
+        var unscopedPage = await service.GetPageAsync(1, 25, CancellationToken.None, isCustomer: true);
+        var page = await service.GetPageAsync(
+            1, 25, CancellationToken.None, isCustomer: true, companyId: 56);
+
+        Assert.All(unscopedPage.Items, party => Assert.Null(party.LoyaltyPoints));
+        Assert.Equal(180, page.Items.Single(party => party.Id == 101).LoyaltyPoints);
+        Assert.Equal(0, page.Items.Single(party => party.Id == 102).LoyaltyPoints);
+    }
+
     private static DbContextOptions<AppDbContext> CreateOptions() =>
         new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())

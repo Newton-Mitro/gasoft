@@ -8,7 +8,10 @@ public sealed record PartyDto(
     bool IsSupplier,
     string? Email,
     string? Phone,
-    string? DefaultCurrencyCode);
+    string? DefaultCurrencyCode)
+{
+    public long? LoyaltyPoints { get; init; }
+}
 
 public sealed record CreatePartyRequest(
     string? PartyNo,

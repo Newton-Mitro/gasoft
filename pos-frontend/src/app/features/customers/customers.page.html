@@ -7,7 +7,8 @@
         <h1>Customers<span>.</span></h1>
       </div>
       <div class="intro-meta">
-        <button class="primary-button" type="button" (click)="toggleForm()">
+        <button class="primary-button customer-add-button" type="button" [disabled]="saving" (click)="toggleForm()">
+          <span aria-hidden="true">{{ formOpen ? '×' : '+' }}</span>
           {{ formOpen ? 'Close form' : 'Add customer' }}
         </button>
       </div>
@@ -18,18 +19,18 @@
     }
 
     @if (formOpen) {
-      <form class="management-form" (ngSubmit)="createCustomer()">
-        <div class="management-form-heading"><div><span class="mini-label">NEW RECORD</span><h2>Add a customer</h2></div><p>Customer number is generated automatically.</p></div>
+      <form class="management-form" (ngSubmit)="saveCustomer()">
+        <div class="management-form-heading"><div><span class="mini-label">{{ editingCustomer ? 'UPDATE RECORD' : 'NEW RECORD' }}</span><h2>{{ editingCustomer ? 'Edit customer' : 'Add a customer' }}</h2></div><p>{{ editingCustomer ? 'Customer number and account settings remain unchanged.' : 'Customer number is generated automatically.' }}</p></div>
         <div class="management-form-fields">
           <label>Customer name<input name="customerName" [(ngModel)]="customerName" maxlength="200" required autocomplete="name" /></label>
           <label>Email <span>(optional)</span><input name="email" [(ngModel)]="email" type="email" maxlength="320" autocomplete="email" /></label>
           <label>Phone <span>(optional)</span><input name="phone" [(ngModel)]="phone" maxlength="40" autocomplete="tel" /></label>
-          <button class="primary-button" type="submit" [disabled]="saving || !customerName.trim()">{{ saving ? 'Saving…' : 'Create customer' }}</button>
+          <button class="primary-button" type="submit" [disabled]="saving || !customerName.trim()">{{ saving ? 'Saving…' : editingCustomer ? 'Save changes' : 'Create customer' }}</button>
         </div>
       </form>
     }
 
-    <section class="management-panel" aria-label="Customer list" [attr.aria-busy]="loading">
+    <section class="management-panel customers-panel" aria-label="Customer list" [attr.aria-busy]="loading">
       <header class="management-panel-heading">
         <div><span class="mini-label">CUSTOMER DIRECTORY</span><strong>{{ totalCount }} {{ totalCount === 1 ? 'customer' : 'customers' }}</strong></div>
         <span class="management-page-count">{{ firstItem }}–{{ lastItem }} of {{ totalCount }}</span>
@@ -42,18 +43,23 @@
         <button class="secondary-button" type="submit" [disabled]="loading">{{ loading ? 'Searching…' : 'Search' }}</button>
       </form>
       <div class="management-table-scroll">
-        <table class="management-table">
-          <thead><tr><th>Customer</th><th>Customer number</th><th>Email</th><th>Phone</th></tr></thead>
+        <table class="management-table customers-table">
+          <thead><tr><th>Customer</th><th>Customer number</th><th>Email</th><th>Phone</th><th title="Earned points minus redeemed points">Loyalty points</th><th>Action</th></tr></thead>
           <tbody>
             @for (customer of customers; track customer.id) {
               <tr>
-                <td><strong>{{ customer.displayName }}</strong><small>Customer ID {{ customer.id }}</small></td>
+                <td><span class="customer-name-cell">
+                  <span class="customer-avatar" aria-hidden="true">{{ customer.displayName.charAt(0).toUpperCase() }}</span>
+                  <span class="customer-name-copy"><strong>{{ customer.displayName }}</strong><small>Customer ID {{ customer.id }}</small></span>
+                </span></td>
                 <td><span class="number-badge">{{ customer.partyNo }}</span></td>
                 <td>{{ customer.email || '—' }}</td>
                 <td>{{ customer.phone || '—' }}</td>
+                <td><span class="number-badge loyalty-points" [attr.aria-label]="(customer.loyaltyPoints ?? 0) + ' available loyalty points'">{{ customer.loyaltyPoints ?? 0 }}</span></td>
+                <td><button class="secondary-button customer-edit-button" type="button" [attr.aria-label]="'Edit customer ' + customer.displayName" [disabled]="saving" (click)="editCustomer(customer)">Edit</button></td>
               </tr>
             } @empty {
-              <tr><td class="management-empty" colspan="4">{{ loading ? 'Loading customers…' : 'No customers found. Try a different search or add a customer.' }}</td></tr>
+              <tr><td class="management-empty" colspan="6">{{ loading ? 'Loading customers…' : 'No customers found. Try a different search or add a customer.' }}</td></tr>
             }
           </tbody>
         </table>

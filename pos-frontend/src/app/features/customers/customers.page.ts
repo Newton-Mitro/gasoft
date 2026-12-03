@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PosApiService, PosCustomer } from '../../core/pos-api.service';
+import { PosAuthService } from '../../core/pos-auth.service';
 import { PosNotificationService } from '../../core/pos-notification.service';
 import { PosWorkspaceHeaderComponent } from '../../shared/pos-workspace-header.component';
 
@@ -14,6 +15,7 @@ const CUSTOMER_PAGE_SIZE = 25;
 })
 export class CustomersPage implements OnInit {
   private readonly api = inject(PosApiService);
+  private readonly auth = inject(PosAuthService);
   private readonly notifications = inject(PosNotificationService);
   private readonly changeDetector = inject(ChangeDetectorRef);
 
@@ -21,6 +23,7 @@ export class CustomersPage implements OnInit {
   loading = false;
   saving = false;
   formOpen = false;
+  editingCustomer: PosCustomer | null = null;
   error = '';
   search = '';
   page = 1;
@@ -44,9 +47,15 @@ export class CustomersPage implements OnInit {
 
   loadPage(page: number): void {
     if (this.loading) return;
+    const companyId = this.auth.companyId();
+    if (!companyId) {
+      this.error = 'An active company is required to load customer loyalty points.';
+      this.changeDetector.markForCheck();
+      return;
+    }
     this.loading = true;
     this.error = '';
-    this.api.loadCustomersPage(page, CUSTOMER_PAGE_SIZE, this.search).subscribe({
+    this.api.loadCustomersPage(companyId, page, CUSTOMER_PAGE_SIZE, this.search).subscribe({
       next: result => {
         this.customers = result.items;
         this.page = result.page;
@@ -68,30 +77,58 @@ export class CustomersPage implements OnInit {
   }
 
   toggleForm(): void {
-    this.formOpen = !this.formOpen;
+    if (this.formOpen) {
+      this.resetForm();
+    } else {
+      this.editingCustomer = null;
+      this.customerName = '';
+      this.email = '';
+      this.phone = '';
+      this.formOpen = true;
+    }
     this.error = '';
     this.changeDetector.markForCheck();
   }
 
-  createCustomer(): void {
+  editCustomer(customer: PosCustomer): void {
+    this.editingCustomer = customer;
+    this.customerName = customer.displayName;
+    this.email = customer.email ?? '';
+    this.phone = customer.phone ?? '';
+    this.formOpen = true;
+    this.error = '';
+    this.changeDetector.markForCheck();
+  }
+
+  saveCustomer(): void {
     const displayName = this.customerName.trim();
     if (this.saving || !displayName) return;
 
+    const editingCustomer = this.editingCustomer;
     this.saving = true;
     this.error = '';
-    this.api.createCustomer({
-      partyNo: null,
-      displayName,
-      email: this.email.trim() || null,
-      phone: this.phone.trim() || null,
-    }).subscribe({
+    const request = editingCustomer
+      ? this.api.updateCustomer(editingCustomer.id, {
+        partyNo: editingCustomer.partyNo,
+        displayName,
+        isCustomer: editingCustomer.isCustomer,
+        isSupplier: editingCustomer.isSupplier ?? false,
+        email: this.email.trim() || null,
+        phone: this.phone.trim() || null,
+        defaultCurrencyCode: editingCustomer.defaultCurrencyCode ?? null,
+      })
+      : this.api.createCustomer({
+        partyNo: null,
+        displayName,
+        email: this.email.trim() || null,
+        phone: this.phone.trim() || null,
+      });
+
+    request.subscribe({
       next: customer => {
-        this.customerName = '';
-        this.email = '';
-        this.phone = '';
-        this.formOpen = false;
+        this.resetForm();
         this.saving = false;
-        this.notifications.success(`Customer ${customer.partyNo} created.`);
+        this.notifications.success(`Customer ${customer.partyNo} ${editingCustomer ? 'updated' : 'created'}.`);
         this.loadPage(1);
         this.changeDetector.markForCheck();
       },
@@ -101,5 +138,13 @@ export class CustomersPage implements OnInit {
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  private resetForm(): void {
+    this.formOpen = false;
+    this.editingCustomer = null;
+    this.customerName = '';
+    this.email = '';
+    this.phone = '';
   }
 }
