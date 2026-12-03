@@ -55,7 +55,7 @@ public sealed class SslCommerzPaymentService(
             !await db.CommerceOrders.AnyAsync(
                 item => item.Id == commerceOrderId.Value &&
                         item.CompanyId == companyId &&
-                        item.Status == "AwaitingPayment",
+                        item.Status == "PendingPayment",
                 cancellationToken))
             throw new KeyNotFoundException("The commerce order is not awaiting online payment.");
         var saleRequest = request.Sale
@@ -424,7 +424,7 @@ public sealed class SslCommerzPaymentService(
                 item => item.Id == payment.EcommerceOrderId &&
                         item.CompanyId == payment.CompanyId,
                 cancellationToken);
-            if (order.Status != "AwaitingPayment" || order.PaymentStatus != "Initiated")
+            if (order.Status != "PendingPayment" || order.PaymentStatus != "Initiated")
             {
                 payment.Status = "RequiresReview";
                 order.Status = "PaymentReview";
@@ -433,7 +433,7 @@ public sealed class SslCommerzPaymentService(
             else
             {
                 payment.Status = "Completed";
-                order.Status = "AwaitingFulfillment";
+                order.Status = "Confirmed";
                 order.PaymentStatus = "Paid";
             }
             payment.GatewayTransactionId = gatewayTransactionId;

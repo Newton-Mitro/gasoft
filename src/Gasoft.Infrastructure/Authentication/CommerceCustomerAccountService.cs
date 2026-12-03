@@ -262,7 +262,11 @@ public sealed class CommerceCustomerAccountService(
             order.GrandTotal,
             order.CreatedAt,
             JsonSerializer.Deserialize<List<CommerceOrderLineDto>>(order.LinesJson, JsonOptions)
-                ?? throw new InvalidOperationException("The saved commerce order lines are invalid.")))
+                ?? throw new InvalidOperationException("The saved commerce order lines are invalid."),
+            order.DiscountTotal,
+            order.ShippingTotal,
+            order.DeliveryMethod,
+            order.CouponCode))
             .ToList();
     }
 

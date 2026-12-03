@@ -11,6 +11,12 @@ export interface Item {
   unitSellingPrice: number | null;
   sellingPriceCurrencyCode: string | null;
   imageUrl: string | null;
+  variantOptions?: ItemVariantOption[];
+}
+
+export interface ItemVariantOption {
+  name: string;
+  values: string[];
 }
 
 export interface ItemPayload {
@@ -21,4 +27,5 @@ export interface ItemPayload {
   baseUnitCode: string;
   costingMethod: CostingMethod;
   unitSellingPrice: number | null;
+  variantOptions: ItemVariantOption[];
 }

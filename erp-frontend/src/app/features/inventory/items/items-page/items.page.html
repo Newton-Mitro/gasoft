@@ -34,6 +34,15 @@
           <div><dt>Base unit</dt><dd>{{ itemDetails.baseUnitCode }}</dd></div>
           <div><dt>Costing method</dt><dd>{{ itemDetails.costingMethod }}</dd></div>
           <div><dt>Selling price</dt><dd>{{ formatSellingPrice(itemDetails) }}</dd></div>
+          <div class="item-description-detail"><dt>Variants</dt><dd>
+            @if (itemDetails.variantOptions?.length) {
+              @for (option of itemDetails.variantOptions; track option.name) {
+                <span><strong>{{ option.name }}:</strong> {{ option.values.join(', ') }}</span>
+              }
+            } @else {
+              No variants
+            }
+          </dd></div>
           <div class="item-description-detail"><dt>Description</dt><dd>{{ itemDetails.description || 'No description provided.' }}</dd></div>
         </dl>
       </div>
@@ -79,6 +88,21 @@
           <p class="alert error">{{ imageError }}</p>
         }
       </div>
+    </section>
+    <section class="item-variants-editor panel" aria-label="Product variants">
+      <div>
+        <p class="eyebrow">CUSTOMER OPTIONS</p>
+        <h2>Product variants</h2>
+        <p>Set options such as Color or Size. Shoppers choose one value for each option.</p>
+      </div>
+      @for (option of variantDrafts; track $index) {
+        <div class="item-variant-row">
+          <label>Option name<input [name]="'variantName' + $index" [ngModelOptions]="{standalone: true}" [(ngModel)]="option.name" placeholder="Color" /></label>
+          <label>Values (comma separated)<input [name]="'variantValues' + $index" [ngModelOptions]="{standalone: true}" [(ngModel)]="option.values" placeholder="Black, White" /></label>
+          <button class="button secondary" type="button" (click)="removeVariantOption($index)">Remove</button>
+        </div>
+      }
+      <button class="button secondary" type="button" (click)="addVariantOption()">Add option</button>
     </section>
     <app-record-form
       [pageKey]="pageKey"

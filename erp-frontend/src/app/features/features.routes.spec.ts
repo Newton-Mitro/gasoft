@@ -6,23 +6,61 @@ import { FISCAL_YEARS_ROUTES } from './general-ledger/fiscal-years/fiscal-years.
 import { INVENTORY_ROUTES } from './inventory/inventory.routes';
 import { PROFILE_ROUTES } from './profile/profile.routes';
 import { SETTINGS_ROUTES } from './settings/settings.routes';
+import { COMMERCE_ROUTES } from './commerce/commerce.routes';
 import { adminGuard, authGuard } from '../core/auth.guard';
 import { routes } from '../app.routes';
 
 describe('feature routes', () => {
   it('keeps storefront pages in the standalone app and protects commerce administration', () => {
     const shellRoute = routes.find(route => route.path === '');
-    const commerceRoute = shellRoute?.children?.find(route => route.path === 'commerce');
+    const commerceRoute = COMMERCE_ROUTES[0];
 
     expect(routes.some(route => route.path?.startsWith('shop/'))).toBe(false);
     expect(shellRoute?.canActivate).toContain(authGuard);
     expect(commerceRoute?.canActivate).toEqual([adminGuard]);
-    expect(commerceRoute?.children?.map(route => route.path)).toEqual(['', 'products', ':view']);
+    expect(commerceRoute?.children?.map(route => route.path)).toEqual([
+      '',
+      'products',
+      'customers',
+      'overview',
+      'orders',
+      'sales',
+      'store-settings',
+      '**',
+    ]);
     expect(commerceRoute?.children?.find(route => route.path === 'products')).toMatchObject({
       path: 'products',
       pathMatch: 'full',
       redirectTo: '/inventory/items',
     });
+    expect(commerceRoute?.children?.find(route => route.path === 'customers')).toMatchObject({
+      path: 'customers',
+      pathMatch: 'full',
+      redirectTo: '/customers',
+    });
+    const storeSettingsRoute = commerceRoute?.children?.find(route => route.path === 'store-settings');
+    expect(storeSettingsRoute?.children?.map(route => route.path)).toEqual([
+      '',
+      'profile',
+      'payments',
+      'delivery',
+      'coupons',
+      '**',
+    ]);
+    const pageRoutes = [
+      ...(commerceRoute?.children?.filter(route => typeof route.data?.['page'] === 'string') ?? []),
+      ...(storeSettingsRoute?.children ?? []),
+    ].filter(route => typeof route.data?.['page'] === 'string');
+    expect(pageRoutes.map(route => route.data?.['page'])).toEqual([
+      'commerce-overview',
+      'commerce-orders',
+      'commerce-sales',
+      'commerce-store-profile',
+      'commerce-payment-settings',
+      'commerce-delivery-settings',
+      'commerce-coupon-settings',
+    ]);
+    expect(new Set(pageRoutes.map(route => route.loadComponent)).size).toBe(7);
   });
 
   it('provides a separate route for first-year starting balances', () => {

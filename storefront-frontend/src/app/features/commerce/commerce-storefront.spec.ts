@@ -158,7 +158,7 @@ describe('CommerceStorefront checkout', () => {
       stripeEnabled: true,
       products: createProducts(1),
     };
-    page.cart.set(1, 1);
+    page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
     page.checkoutOpen = true;
     page.checkoutStep = 3;
     page.selectedPaymentMethod = 'Stripe';
@@ -193,9 +193,9 @@ describe('CommerceStorefront checkout', () => {
 
     fixture.detectChanges();
 
-    expect(page.cart.get(1)).toBe(1);
+    expect(page.cart.get('1:[]')?.quantity).toBe(1);
     page.returnToStore();
-    expect(page.cart.get(1)).toBe(1);
+    expect(page.cart.get('1:[]')?.quantity).toBe(1);
     expect(sessionStorage.getItem('gasoft.storePendingPayment.apple')).toBeNull();
   });
 
@@ -254,7 +254,7 @@ describe('CommerceStorefront checkout', () => {
       stripeEnabled: true,
       products: createProducts(1),
     };
-    page.cart.set(1, 1);
+    page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
     page.loading = false;
 
     page.beginCheckout();
@@ -277,7 +277,7 @@ describe('CommerceStorefront checkout', () => {
       stripeEnabled: true,
       products: createProducts(1),
     };
-    page.cart.set(1, 1);
+    page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
     page.loading = false;
     page.beginCheckout();
     page.checkoutStep = 3;
@@ -303,7 +303,7 @@ describe('CommerceStorefront checkout', () => {
       products: createProducts(1),
     };
     page.loading = false;
-    page.cart.set(1, 1);
+    page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
     page.selectedPaymentMethod = 'Stripe';
     fixture.detectChanges();
 
@@ -459,10 +459,10 @@ describe('CommerceStorefront checkout', () => {
   it('keeps each store cart when navigating between storefront pages', () => {
     const carts = TestBed.inject(CommerceCartService);
     const collectionCart = carts.forStore('apple');
-    collectionCart.set(12, 2);
+    collectionCart.set('12:[]', { productId: 12, quantity: 2, variantOptions: {} });
 
     expect(carts.forStore('apple')).toBe(collectionCart);
-    expect(carts.forStore('apple').get(12)).toBe(2);
+    expect(carts.forStore('apple').get('12:[]')?.quantity).toBe(2);
     expect(carts.forStore('another-store').size).toBe(0);
   });
 

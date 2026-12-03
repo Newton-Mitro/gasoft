@@ -95,12 +95,11 @@ export class Shell {
       links: [
         { label: 'Commerce overview', path: '/commerce/overview', icon: 'fa-store', adminOnly: true },
         { label: 'Store orders', path: '/commerce/orders', icon: 'fa-bag-shopping', adminOnly: true },
-        {
-          label: 'Store settings',
-          path: '/commerce/store-settings',
-          icon: 'fa-gear',
-          adminOnly: true,
-        },
+        { label: 'Sales activity', path: '/commerce/sales', icon: 'fa-chart-line', adminOnly: true },
+        { label: 'Store profile', path: '/commerce/store-settings/profile', icon: 'fa-gear', adminOnly: true },
+        { label: 'Payment methods', path: '/commerce/store-settings/payments', icon: 'fa-credit-card', adminOnly: true },
+        { label: 'Delivery methods', path: '/commerce/store-settings/delivery', icon: 'fa-truck-fast', adminOnly: true },
+        { label: 'Coupons', path: '/commerce/store-settings/coupons', icon: 'fa-ticket', adminOnly: true },
       ],
     },
     {

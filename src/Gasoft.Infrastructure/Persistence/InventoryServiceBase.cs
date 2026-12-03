@@ -4,6 +4,7 @@ using Gasoft.Application.Common;
 using Gasoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using System.Text.Json;
 
 namespace Gasoft.Infrastructure.Persistence;
 
@@ -71,6 +72,7 @@ public abstract class InventoryServiceBase
         string costingMethodValue,
         decimal? unitSellingPrice,
         string? descriptionValue,
+        IReadOnlyList<ItemVariantOptionDto>? variantOptions,
         CancellationToken cancellationToken)
     {
         var sku = Normalize(skuValue).ToUpperInvariant();
@@ -89,7 +91,13 @@ public abstract class InventoryServiceBase
             throw Validation("categoryId", "Choose an item category in this tenant.");
         if (!await db.UnitsOfMeasure.AnyAsync(unit => unit.Code == unitCode, cancellationToken))
             throw Validation("baseUnitCode", "Choose a supported unit of measure.");
-        return new ValidatedItemFields(sku, name, unitCode, costingMethod, description);
+        return new ValidatedItemFields(
+            sku,
+            name,
+            unitCode,
+            costingMethod,
+            description,
+            ValidateVariantOptions(variantOptions));
     }
 
     protected static ItemDto ToCompanyDto(Item item, CompanyItemPrice? price, string defaultCurrencyCode) =>
@@ -103,7 +111,8 @@ public abstract class InventoryServiceBase
             price is not null && price.CurrencyCode == defaultCurrencyCode ? price.UnitSellingPrice : null,
             defaultCurrencyCode,
             item.ImageUrl,
-            item.Description);
+            item.Description,
+            DeserializeVariantOptions(item.VariantOptionsJson));
 
     protected async Task<Company> EnsureCompanyAsync(long companyId, CancellationToken cancellationToken)
     {
@@ -216,19 +225,49 @@ public abstract class InventoryServiceBase
             throw Validation("description", "Description must be no more than 2000 characters.");
     }
 
+    protected static IReadOnlyList<ItemVariantOptionDto> ValidateVariantOptions(
+        IReadOnlyList<ItemVariantOptionDto>? options)
+    {
+        if (options?.Any(option =>
+                option is null ||
+                string.IsNullOrWhiteSpace(option.Name) ||
+                option.Values is null ||
+                option.Values.Any(string.IsNullOrWhiteSpace)) == true)
+            throw Validation("variantOptions", "Variant option names and values are required.");
+        var normalized = options?
+            .Select(option => new ItemVariantOptionDto(
+                option.Name.Trim(),
+                option.Values.Select(value => value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()))
+            .ToArray() ?? [];
+        if (normalized.Length > 10 ||
+            normalized.Any(option => option.Name.Length > 40 ||
+                                     option.Values.Count is < 1 or > 30 ||
+                                     option.Values.Any(value => value.Length is 0 or > 80)) ||
+            normalized.Select(option => option.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != normalized.Length)
+            throw Validation(
+                "variantOptions",
+                "Enter up to 10 unique variant option names, each with 1–30 values (maximum 40 and 80 characters).");
+        return normalized;
+    }
+
+    protected static IReadOnlyList<ItemVariantOptionDto> DeserializeVariantOptions(string json) =>
+        JsonSerializer.Deserialize<List<ItemVariantOptionDto>>(json)
+        ?? throw new InvalidOperationException("The saved product variant options are invalid.");
+
     protected static bool IsUniqueConstraintViolation(DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
     protected static ItemDto ToDto(Item item) =>
         new(item.Id, item.CategoryId, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod, null, null,
-            item.ImageUrl, item.Description);
+            item.ImageUrl, item.Description, DeserializeVariantOptions(item.VariantOptionsJson));
 
     protected sealed record ValidatedItemFields(
         string Sku,
         string Name,
         string UnitCode,
         string CostingMethod,
-        string? Description);
+        string? Description,
+        IReadOnlyList<ItemVariantOptionDto> VariantOptions);
 
     protected static InventoryCountDto ToCountDto(
         InventoryCount count,

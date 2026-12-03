@@ -1,4 +1,5 @@
 using Gasoft.Application.Billing;
+using Gasoft.Application.Inventory;
 
 namespace Gasoft.Application.Ecommerce;
 
@@ -7,7 +8,19 @@ public sealed record UpdateCommerceStoreSettingsRequest(
     bool IsEnabled,
     bool CashOnDeliveryEnabled,
     bool SslCommerzEnabled,
-    bool StripeEnabled);
+    bool StripeEnabled,
+    IReadOnlyList<CommerceDeliveryMethodDto>? DeliveryMethods = null,
+    IReadOnlyList<CommerceCouponDto>? Coupons = null);
+
+public sealed record CommerceDeliveryMethodDto(string Name, decimal Charge);
+
+public sealed record CommerceCouponDto(
+    string Code,
+    string DiscountType,
+    decimal DiscountValue,
+    DateOnly? ExpiresOn = null,
+    decimal MinimumSubtotal = 0,
+    int? UsageLimit = null);
 
 public sealed record CommerceStoreSettingsDto(
     long CompanyId,
@@ -17,7 +30,9 @@ public sealed record CommerceStoreSettingsDto(
     bool IsEnabled,
     bool CashOnDeliveryEnabled,
     bool SslCommerzEnabled,
-    bool StripeEnabled);
+    bool StripeEnabled,
+    IReadOnlyList<CommerceDeliveryMethodDto> DeliveryMethods,
+    IReadOnlyList<CommerceCouponDto> Coupons);
 
 public sealed record PublicStoreDto(
     string StoreSlug,
@@ -27,7 +42,8 @@ public sealed record PublicStoreDto(
     bool SslCommerzEnabled,
     bool StripeEnabled,
     IReadOnlyList<PublicStoreProductDto> Products,
-    string? LogoUrl = null);
+    string? LogoUrl = null,
+    IReadOnlyList<CommerceDeliveryMethodDto>? DeliveryMethods = null);
 
 public sealed record PublicStoreProductDto(
     long Id,
@@ -40,7 +56,8 @@ public sealed record PublicStoreProductDto(
     long CategoryId = 0,
     string CategoryName = "",
     string? Description = null,
-    decimal Popularity = 0);
+    decimal Popularity = 0,
+    IReadOnlyList<ItemVariantOptionDto>? VariantOptions = null);
 
 public sealed record CreateCommerceOrderRequest(
     string? CustomerName,
@@ -53,9 +70,14 @@ public sealed record CreateCommerceOrderRequest(
     string? PostalCode,
     string? CountryCode,
     string? PaymentMethod,
-    IReadOnlyList<CreateCommerceOrderLineRequest>? Lines);
+    IReadOnlyList<CreateCommerceOrderLineRequest>? Lines,
+    string? DeliveryMethod = null,
+    string? CouponCode = null);
 
-public sealed record CreateCommerceOrderLineRequest(long ProductId, decimal Quantity);
+public sealed record CreateCommerceOrderLineRequest(
+    long ProductId,
+    decimal Quantity,
+    IReadOnlyDictionary<string, string>? VariantOptions = null);
 
 public sealed record RegisterStoreCustomerRequest(string? DisplayName, string? Email, string? Password);
 
@@ -79,7 +101,11 @@ public sealed record StoreCustomerOrderDto(
     string CurrencyCode,
     decimal GrandTotal,
     DateTimeOffset CreatedAt,
-    IReadOnlyList<CommerceOrderLineDto> Lines);
+    IReadOnlyList<CommerceOrderLineDto> Lines,
+    decimal DiscountTotal = 0,
+    decimal ShippingTotal = 0,
+    string? DeliveryMethod = null,
+    string? CouponCode = null);
 
 public sealed record CommerceOrderLineDto(
     long ProductId,
@@ -87,7 +113,8 @@ public sealed record CommerceOrderLineDto(
     string Name,
     decimal Quantity,
     decimal UnitPrice,
-    decimal Total);
+    decimal Total,
+    IReadOnlyDictionary<string, string>? VariantOptions = null);
 
 public sealed record PublicCommerceOrderDto(
     string StoreSlug,
@@ -97,10 +124,14 @@ public sealed record PublicCommerceOrderDto(
     string PaymentStatus,
     string CurrencyCode,
     decimal Subtotal,
+    decimal DiscountTotal,
+    decimal ShippingTotal,
     decimal TaxTotal,
     decimal GrandTotal,
     IReadOnlyList<CommerceOrderLineDto> Lines,
-    string? GatewayUrl);
+    string? GatewayUrl,
+    string? DeliveryMethod = null,
+    string? CouponCode = null);
 
 public sealed record CommerceOrderAdminDto(
     long Id,
@@ -118,13 +149,26 @@ public sealed record CommerceOrderAdminDto(
     string? PostalCode,
     string CountryCode,
     string CurrencyCode,
+    decimal Subtotal,
+    decimal DiscountTotal,
+    decimal ShippingTotal,
+    decimal TaxTotal,
     decimal GrandTotal,
     DateTimeOffset CreatedAt,
     DateTimeOffset? FulfilledAt,
     long? SalesInvoiceId,
-    IReadOnlyList<CommerceOrderLineDto> Lines);
+    IReadOnlyList<CommerceOrderLineDto> Lines,
+    string DeliveryMethod,
+    string? CouponCode);
 
 public sealed record FulfillCommerceOrderRequest(bool PaymentReceived);
+public sealed record UpdateCommerceOrderStatusRequest(string Status, bool PaymentReceived = false);
+public sealed record ValidateCommerceCouponRequest(string? Code, decimal Subtotal, string? DeliveryMethod);
+public sealed record CommerceCouponValidationDto(
+    bool IsValid,
+    string? Error,
+    string? Code,
+    decimal DiscountAmount);
 
 public sealed class CommerceOrderValidationException(IReadOnlyDictionary<string, string[]> errors)
     : Exception("The commerce order request is invalid.")

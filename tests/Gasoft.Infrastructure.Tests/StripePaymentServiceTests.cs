@@ -157,7 +157,7 @@ public sealed class StripePaymentServiceTests
         await service.HandleWebhookAsync(payload, Sign(payload, "whsec_test"), CancellationToken.None);
 
         var order = await db.CommerceOrders.SingleAsync();
-        Assert.Equal("AwaitingFulfillment", order.Status);
+        Assert.Equal("Confirmed", order.Status);
         Assert.Equal("Paid", order.PaymentStatus);
         Assert.Equal(0, billing.CheckoutCount);
     }
@@ -203,9 +203,10 @@ public sealed class StripePaymentServiceTests
             PartyId = 1,
             StoreSlug = "acme",
             OrderNumber = "EC-STRIPE-1",
-            Status = "AwaitingPayment",
+            Status = "PendingPayment",
             PaymentMethod = "Stripe",
             PaymentStatus = "Initiated",
+            DeliveryMethod = "Standard delivery",
             CustomerName = "Test Customer",
             CustomerEmail = "customer@example.test",
             CustomerPhone = "5551234567",

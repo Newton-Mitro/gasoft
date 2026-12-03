@@ -57,7 +57,7 @@ public sealed class StripePaymentService(
             !await db.CommerceOrders.AnyAsync(
                 item => item.Id == commerceOrderId.Value &&
                         item.CompanyId == companyId &&
-                        item.Status == "AwaitingPayment" &&
+                        item.Status == "PendingPayment" &&
                         item.PaymentMethod == "Stripe",
                 cancellationToken))
             throw new KeyNotFoundException("The commerce order is not awaiting Stripe payment.");
@@ -433,7 +433,7 @@ public sealed class StripePaymentService(
                 item => item.Id == payment.EcommerceOrderId &&
                         item.CompanyId == payment.CompanyId,
                 cancellationToken);
-            if (order is null || order.Status != "AwaitingPayment" ||
+            if (order is null || order.Status != "PendingPayment" ||
                 order.PaymentStatus != "Initiated" || order.PaymentMethod != "Stripe")
             {
                 payment.Status = "RequiresReview";
@@ -447,7 +447,7 @@ public sealed class StripePaymentService(
             else
             {
                 payment.Status = "Completed";
-                order.Status = "AwaitingFulfillment";
+                order.Status = "Confirmed";
                 order.PaymentStatus = "Paid";
                 order.UpdatedAt = DateTimeOffset.UtcNow;
             }

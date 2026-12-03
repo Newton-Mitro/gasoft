@@ -7,7 +7,7 @@ import { RecordFormComponent } from '../../../../shared/components/record-form/r
 import { PageChange, PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
 import { Choice, Field, RecordFormMode } from '../../../../shared/models/shared.models';
 import { OptionDataService } from '../../../../shared/data/option-data.service';
-import { CostingMethod, Item, ItemPayload } from '../item.model';
+import { CostingMethod, Item, ItemPayload, ItemVariantOption } from '../item.model';
 import { ItemService } from '../item.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
 
@@ -49,6 +49,7 @@ export class ItemsPageComponent implements OnInit, OnDestroy {
   error = '';
   imageError = '';
   selectedImage: File | null = null;
+  variantDrafts: Array<{ name: string; values: string }> = [];
   private selectedImagePreview: string | null = null;
   view: 'index' | 'create' | 'edit' | 'details' = 'index';
   private routeSubscription?: Subscription;
@@ -72,6 +73,7 @@ export class ItemsPageComponent implements OnInit, OnDestroy {
         this.itemDetails = null;
         this.clearImageSelection();
         this.form = {};
+        this.variantDrafts = [];
         this.loadOptions();
       } else if (this.view === 'edit') {
         this.loadOptions();
@@ -165,7 +167,17 @@ export class ItemsPageComponent implements OnInit, OnDestroy {
       baseUnitCode: String(this.form['baseUnitCode'] ?? ''),
       costingMethod: costingMethod as CostingMethod,
       unitSellingPrice,
+      variantOptions: this.variantDrafts
+        .map(option => ({
+          name: option.name.trim(),
+          values: option.values.split(',').map(value => value.trim()).filter(Boolean),
+        }))
+        .filter(option => option.name || option.values.length),
     };
+    if (payload.variantOptions.some(option => !option.name || option.values.length === 0)) {
+      this.error = 'Each variant option needs a name and at least one value.';
+      return;
+    }
     if (!Number.isSafeInteger(payload.categoryId) || payload.categoryId < 1) {
       this.error = 'Choose a valid item category.';
       return;
@@ -198,6 +210,14 @@ export class ItemsPageComponent implements OnInit, OnDestroy {
 
   closeForm(): void {
     void this.router.navigateByUrl(this.indexPath);
+  }
+
+  addVariantOption(): void {
+    this.variantDrafts = [...this.variantDrafts, { name: '', values: '' }];
+  }
+
+  removeVariantOption(index: number): void {
+    this.variantDrafts = this.variantDrafts.filter((_, optionIndex) => optionIndex !== index);
   }
 
   onPageChange(change: PageChange): void {
@@ -285,6 +305,10 @@ export class ItemsPageComponent implements OnInit, OnDestroy {
           costingMethod: item.costingMethod,
           unitSellingPrice: item.unitSellingPrice,
         };
+        this.variantDrafts = (item.variantOptions ?? []).map(option => ({
+          name: option.name,
+          values: option.values.join(', '),
+        }));
         this.loading = false;
         this.changeDetector.markForCheck();
       },

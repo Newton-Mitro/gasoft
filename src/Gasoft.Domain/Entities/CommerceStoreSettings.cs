@@ -9,4 +9,6 @@ public sealed class CommerceStoreSettings : TenantOwnedEntity
     public bool CashOnDeliveryEnabled { get; set; } = true;
     public bool SslCommerzEnabled { get; set; }
     public bool StripeEnabled { get; set; }
+    public string DeliveryMethodsJson { get; set; } = "[]";
+    public string CouponsJson { get; set; } = "[]";
 }

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard, authGuard } from './core/auth.guard';
+import { authGuard } from './core/auth.guard';
 import { Shell } from './layout/shell/shell';
 import { AUTH_ROUTES } from './features/auth/auth.routes';
 import { DASHBOARD_ROUTES } from './features/dashboard/dashboard.routes';
@@ -8,6 +8,7 @@ import { GENERAL_LEDGER_ROUTES } from './features/general-ledger/general-ledger.
 import { BUSINESS_OPERATIONS_ROUTES } from './features/business-operations/business-operations.routes';
 import { INVENTORY_ROUTES } from './features/inventory/inventory.routes';
 import { SETTINGS_ROUTES } from './features/settings/settings.routes';
+import { COMMERCE_ROUTES } from './features/commerce/commerce.routes';
 
 export const routes: Routes = [
   ...AUTH_ROUTES,
@@ -23,19 +24,7 @@ export const routes: Routes = [
       ...BUSINESS_OPERATIONS_ROUTES,
       ...INVENTORY_ROUTES,
       ...SETTINGS_ROUTES,
-      {
-        path: 'commerce',
-        canActivate: [adminGuard],
-        children: [
-          { path: '', pathMatch: 'full', redirectTo: 'overview' },
-          { path: 'products', pathMatch: 'full', redirectTo: '/inventory/items' },
-          {
-            path: ':view',
-            loadComponent: () =>
-              import('./features/commerce/commerce-dashboard').then(module => module.CommerceDashboard),
-          },
-        ],
-      },
+      ...COMMERCE_ROUTES,
     ],
   },
   { path: '**', redirectTo: '' },

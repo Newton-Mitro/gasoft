@@ -1,0 +1,51 @@
+<div class="commerce-dashboard-content">
+  @if (loading) {
+    <div class="loading-state"><span class="spinner"></span><strong>Loading store orders</strong><span>Connecting to Gasoft…</span></div>
+  } @else if (error) {
+    <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load store orders</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="load()">Try again</button></section>
+  } @else {
+    <div class="page-wrap">
+      <section class="page-heading">
+        <div><p class="eyebrow">CUSTOMER CHECKOUTS</p><h1><i class="page-heading-icon fa-solid fa-bag-shopping" aria-hidden="true"></i>Store orders</h1><p class="page-description">Review online orders. Fulfillment posts the sale and reduces stock in Gasoft.</p></div>
+        @if (storeSettings?.isEnabled) { <a class="button secondary" [href]="storefrontUrl" target="_blank" rel="noreferrer">View public store <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a> }
+      </section>
+      <div class="notice-banner"><span class="notice-icon">i</span><p><strong>Advance each order through its fulfillment stages.</strong> Processing posts the sale and reduces inventory. Online orders require verified payment; confirm COD collection before processing.</p></div>
+      <section class="panel table-panel data-panel">
+        <div class="list-toolbar"><div class="list-title"><h2>All store orders <span class="count-badge">{{ totalOrderCount }}</span></h2><p>Newest orders are shown first.</p></div></div>
+        @if (ordersLoading) {
+          <div class="loading-card"><span class="spinner"></span> Loading store orders…</div>
+        } @else if (ordersError) {
+          <div class="error-inline" role="alert">{{ ordersError }}</div>
+        } @else if (orders.length) {
+          <div class="table-scroll"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>ITEMS</th><th>PAYMENT & DELIVERY</th><th>STATUS</th><th>TOTAL</th><th></th></tr></thead><tbody>
+            @for (order of orders; track order.id) {
+              <tr>
+                <td><strong class="row-title">{{ order.orderNumber }}</strong><small class="sub-cell">{{ order.createdAt | date:'mediumDate' }}</small></td>
+                <td><strong class="row-title">{{ order.customerName }}</strong><small class="sub-cell">{{ order.customerEmail }}</small></td>
+                <td><span [title]="orderItemsSummary(order)">{{ order.lines.length }} item{{ order.lines.length === 1 ? '' : 's' }}</span><small class="sub-cell order-lines-summary">{{ orderItemsSummary(order) }}</small></td>
+                <td><span class="payment-method">{{ order.paymentMethod === 'CashOnDelivery' ? 'Cash on delivery' : order.paymentMethod }} · {{ order.paymentStatus }}</span><small class="sub-cell">{{ order.deliveryMethod }}@if (order.couponCode) { · {{ order.couponCode }} }</small></td>
+                <td><span [class]="'status-pill ' + statusClass(order.status)">{{ order.status }}</span></td>
+                <td><strong>{{ order.grandTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</strong><small class="sub-cell">Items {{ order.subtotal | currency:order.currencyCode:'symbol':'1.2-2' }} · −{{ order.discountTotal | currency:order.currencyCode:'symbol':'1.2-2' }} · Delivery {{ order.shippingTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</small></td>
+                <td class="action-cell">
+                  @if (nextOrderStatus(order); as nextStatus) {
+                    <button type="button" class="button primary table-action fulfill-action" [disabled]="saving" (click)="advanceOrder(order)">{{ nextStatus === 'Confirmed' ? 'Confirm payment' : nextStatus === 'Processing' ? 'Start processing' : 'Mark ' + nextStatus }}</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody></table></div>
+        } @else {
+          <div class="empty-state"><span class="empty-symbol">▤</span><h3>No store orders yet</h3><p>Once your public store is published, customer orders will show up here.</p><a class="button primary" routerLink="/commerce/store-settings/profile">Set up your store</a></div>
+        }
+        <app-pagination
+          [loading]="ordersLoading"
+          [page]="orderPage"
+          [pageSize]="orderPageSize"
+          [totalCount]="totalOrderCount"
+          [totalPages]="orderTotalPages"
+          (pageChange)="onOrderPageChange($event)"
+        />
+      </section>
+    </div>
+  }
+</div>

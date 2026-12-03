@@ -14,6 +14,12 @@ export interface StoreProduct {
   currencyCode: string;
   imageUrl: string | null;
   popularity?: number;
+  variantOptions?: Array<{ name: string; values: string[] }> | null;
+}
+
+export interface DeliveryMethod {
+  name: string;
+  charge: number;
 }
 
 export interface PublicStore {
@@ -25,6 +31,7 @@ export interface PublicStore {
   sslCommerzEnabled: boolean;
   stripeEnabled: boolean;
   products: StoreProduct[];
+  deliveryMethods?: DeliveryMethod[] | null;
 }
 
 export interface CommerceOrderLine {
@@ -34,6 +41,7 @@ export interface CommerceOrderLine {
   quantity: number;
   unitPrice: number;
   total: number;
+  variantOptions?: Record<string, string> | null;
 }
 
 export interface CommerceOrder {
@@ -54,8 +62,12 @@ export interface CommerceOrder {
   countryCode?: string;
   currencyCode: string;
   subtotal?: number;
+  discountTotal?: number;
+  shippingTotal?: number;
   taxTotal?: number;
   grandTotal: number;
+  deliveryMethod?: string | null;
+  couponCode?: string | null;
   createdAt?: string;
   fulfilledAt?: string | null;
   salesInvoiceId?: number | null;
@@ -74,7 +86,9 @@ export interface CreateCommerceOrder {
   postalCode: string | null;
   countryCode: string;
   paymentMethod: string;
-  lines: Array<{ productId: number; quantity: number }>;
+  deliveryMethod: string;
+  couponCode: string | null;
+  lines: Array<{ productId: number; quantity: number; variantOptions: Record<string, string> }>;
 }
 
 export interface StoreCustomerSession {
@@ -97,6 +111,10 @@ export interface StoreCustomerOrder {
   grandTotal: number;
   createdAt: string;
   lines: CommerceOrderLine[];
+  discountTotal: number;
+  shippingTotal: number;
+  deliveryMethod: string;
+  couponCode: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -109,6 +127,16 @@ export class CommerceApiService {
 
   createPublicOrder(slug: string, order: CreateCommerceOrder): Observable<CommerceOrder> {
     return this.http.post<CommerceOrder>(`/api/v1/public/stores/${encodeURIComponent(slug)}/orders`, order);
+  }
+
+  validateCoupon(
+    slug: string,
+    request: { code: string; subtotal: number; deliveryMethod: string },
+  ): Observable<{ isValid: boolean; error: string | null; code: string | null; discountAmount: number }> {
+    return this.http.post<{ isValid: boolean; error: string | null; code: string | null; discountAmount: number }>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/coupons/validate`,
+      request,
+    );
   }
 
   getPublicOrder(slug: string, orderNumber: string): Observable<CommerceOrder> {

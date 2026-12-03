@@ -4,6 +4,7 @@ using Gasoft.Application.Common;
 using Gasoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using System.Text.Json;
 
 namespace Gasoft.Infrastructure.Persistence;
 
@@ -143,8 +144,14 @@ public sealed partial class InventoryService
         CancellationToken cancellationToken)
     {
         var company = await EnsureCompanyAsync(companyId, cancellationToken);
-        return await CompanyItemsQuery(companyId, company.FunctionalCurrencyCode, itemId)
-            .SingleOrDefaultAsync(cancellationToken);
+        var item = await db.Items.AsNoTracking().SingleOrDefaultAsync(
+            value => value.Id == itemId,
+            cancellationToken);
+        if (item is null) return null;
+        var price = await db.CompanyItemPrices.AsNoTracking().SingleOrDefaultAsync(
+            value => value.CompanyId == companyId && value.ItemId == itemId,
+            cancellationToken);
+        return ToCompanyDto(item, price, company.FunctionalCurrencyCode);
     }
 
     public async Task<ItemDto> CreateCompanyItemAsync(
@@ -162,6 +169,7 @@ public sealed partial class InventoryService
             request.CostingMethod,
             request.UnitSellingPrice,
             request.Description,
+            request.VariantOptions,
             cancellationToken);
         var item = new Item
         {
@@ -171,7 +179,8 @@ public sealed partial class InventoryService
             Name = fields.Name,
             BaseUnitCode = fields.UnitCode,
             CostingMethod = fields.CostingMethod,
-            Description = fields.Description
+            Description = fields.Description,
+            VariantOptionsJson = JsonSerializer.Serialize(fields.VariantOptions)
         };
         var price = new CompanyItemPrice
         {
@@ -205,6 +214,7 @@ public sealed partial class InventoryService
             request.CostingMethod,
             request.UnitSellingPrice,
             request.Description,
+            request.VariantOptions,
             cancellationToken);
         if ((item.BaseUnitCode != fields.UnitCode || item.CostingMethod != fields.CostingMethod) &&
             await db.StockMovements.AnyAsync(movement => movement.ItemId == itemId, cancellationToken))
@@ -216,6 +226,7 @@ public sealed partial class InventoryService
         item.BaseUnitCode = fields.UnitCode;
         item.CostingMethod = fields.CostingMethod;
         item.Description = fields.Description;
+        item.VariantOptionsJson = JsonSerializer.Serialize(fields.VariantOptions);
 
         var price = await db.CompanyItemPrices.SingleOrDefaultAsync(
             value => value.CompanyId == companyId && value.ItemId == itemId,
@@ -261,6 +272,7 @@ public sealed partial class InventoryService
         var unitCode = Normalize(request.BaseUnitCode).ToUpperInvariant();
         var costingMethod = Normalize(request.CostingMethod).ToUpperInvariant();
         var description = NormalizeDescription(request.Description);
+        var variantOptions = ValidateVariantOptions(request.VariantOptions);
         ValidateCodeAndName(sku, name, 60, 200);
         ValidateDescription(description);
         if (costingMethod is not ("FIFO" or "AVCO"))
@@ -286,7 +298,8 @@ public sealed partial class InventoryService
             Name = name,
             BaseUnitCode = unitCode,
             CostingMethod = costingMethod,
-            Description = description
+            Description = description,
+            VariantOptionsJson = JsonSerializer.Serialize(variantOptions)
         };
         db.Items.Add(item);
         await SaveAsync(cancellationToken);
@@ -307,6 +320,7 @@ public sealed partial class InventoryService
         var unitCode = Normalize(request.BaseUnitCode).ToUpperInvariant();
         var costingMethod = Normalize(request.CostingMethod).ToUpperInvariant();
         var description = NormalizeDescription(request.Description);
+        var variantOptions = ValidateVariantOptions(request.VariantOptions);
         ValidateCodeAndName(sku, name, 60, 200);
         ValidateDescription(description);
         if (costingMethod is not ("FIFO" or "AVCO"))
@@ -326,6 +340,7 @@ public sealed partial class InventoryService
         item.BaseUnitCode = unitCode;
         item.CostingMethod = costingMethod;
         item.Description = description;
+        item.VariantOptionsJson = JsonSerializer.Serialize(variantOptions);
         await SaveAsync(cancellationToken);
         return ToDto(item);
     }

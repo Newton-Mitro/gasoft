@@ -168,7 +168,7 @@ public sealed class SslCommerzPaymentServiceTests
         Assert.Equal(
             "https://shop.example.test/shop/acme/order/EC-ORDER-1?payment=Completed",
             result.RedirectUrl);
-        Assert.Equal("AwaitingFulfillment", order.Status);
+        Assert.Equal("Confirmed", order.Status);
         Assert.Equal("Paid", order.PaymentStatus);
         Assert.Equal(0, billing.CheckoutCount);
     }
@@ -286,9 +286,10 @@ public sealed class SslCommerzPaymentServiceTests
             PartyId = 1,
             StoreSlug = "acme",
             OrderNumber = "EC-ORDER-1",
-            Status = "AwaitingPayment",
+            Status = "PendingPayment",
             PaymentMethod = "SslCommerz",
             PaymentStatus = "Initiated",
+            DeliveryMethod = "Standard delivery",
             CustomerName = "Test Customer",
             CustomerEmail = "customer@example.test",
             CustomerPhone = "01712345678",

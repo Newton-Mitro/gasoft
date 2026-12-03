@@ -1,0 +1,24 @@
+<div class="commerce-dashboard-content">
+  @if (loading) {
+    <div class="loading-state"><span class="spinner"></span><strong>Loading payment settings</strong><span>Connecting to Gasoft…</span></div>
+  } @else if (error) {
+    <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load payment settings</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="loadSettings()">Try again</button></section>
+  } @else {
+    <div class="page-wrap">
+      <section class="page-heading"><div><p class="eyebrow">STORE CHECKOUT</p><h1><i class="page-heading-icon fa-solid fa-credit-card" aria-hidden="true"></i>Payment methods</h1><p class="page-description">Choose how customers can pay for their orders.</p></div></section>
+      <commerce-settings-nav />
+      <section class="panel store-config-panel">
+        <div class="panel-heading"><div><h2>Available payment methods</h2><p>Enable at least one method for customers to complete checkout.</p></div></div>
+        <form class="store-config-form" (ngSubmit)="saveStoreSettings('Payment methods saved.')">
+          <div class="payment-settings">
+            <label class="payment-setting"><app-input type="checkbox" name="cashOnDeliveryEnabled" [(ngModel)]="storeSettingsForm.cashOnDeliveryEnabled" /><span><strong>Cash on delivery</strong><small>Collect payment at delivery; confirm collection before fulfillment.</small></span></label>
+            <label class="payment-setting"><app-input type="checkbox" name="sslCommerzEnabled" [(ngModel)]="storeSettingsForm.sslCommerzEnabled" /><span><strong>SSLCOMMERZ online payment</strong><small>Requires BDT currency and server-side SSLCOMMERZ credentials.</small></span></label>
+            @if (storeSettingsForm.sslCommerzEnabled && company?.functionalCurrencyCode !== 'BDT') { <p class="settings-warning">SSLCOMMERZ is currently available only for BDT companies.</p> }
+            <label class="payment-setting"><app-input type="checkbox" name="stripeEnabled" [(ngModel)]="storeSettingsForm.stripeEnabled" /><span><strong>Stripe online payment</strong><small>Use Stripe's enabled payment methods in supported currencies; requires server credentials and a configured webhook.</small></span></label>
+          </div>
+          <div class="store-config-actions"><span>Company currency · <strong>{{ company?.functionalCurrencyCode }}</strong></span><button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save payment methods' }}</button></div>
+        </form>
+      </section>
+    </div>
+  }
+</div>

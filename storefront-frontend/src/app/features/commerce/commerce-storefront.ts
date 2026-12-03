@@ -23,19 +23,21 @@ import {
   StoreCustomerSession,
   StoreProduct,
 } from './commerce-api.service';
-import { CommerceCartService } from './commerce-cart.service';
+import { CommerceCartEntry, CommerceCartService } from './commerce-cart.service';
 import { apiErrorMessage } from './api-error';
 import { InputComponent } from '../../shared/components/input/input.component';
 import { ThemeService } from '../../shared/theme/theme.service';
 
 interface CartLine {
+  key: string;
   product: StoreProduct;
   quantity: number;
+  variantOptions: Record<string, string>;
 }
 
 interface PendingPaymentCart {
   orderNumber: string;
-  lines: Array<{ productId: number; quantity: number }>;
+  lines: Array<{ productId: number; quantity: number; variantOptions?: Record<string, string> }>;
 }
 
 const HOME_PRODUCTS_BATCH_SIZE = 4;
@@ -65,7 +67,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   @Input() page: 'home' | 'collection' | 'about' | 'cart' | 'product' | 'account' | 'profile' | 'orders' = 'home';
   store: PublicStore | null = null;
   order: CommerceOrder | null = null;
-  cart = new Map<number, number>();
+  cart = new Map<string, CommerceCartEntry>();
   search = '';
   selectedCategoryId: number | null = null;
   loading = true;
@@ -99,6 +101,14 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     token: '',
   };
   selectedPaymentMethod = '';
+  selectedDeliveryMethod = '';
+  couponCode = '';
+  couponMessage = '';
+  couponAppliedCode: string | null = null;
+  couponDiscount = 0;
+  checkingCoupon = false;
+  variantProduct: StoreProduct | null = null;
+  variantSelection: Record<string, string> = {};
   customer = {
     customerName: '',
     email: '',
@@ -369,33 +379,38 @@ export class CommerceStorefront implements OnInit, OnDestroy {
 
   get cartLines(): CartLine[] {
     const products = this.store?.products ?? [];
-    return [...this.cart.entries()].flatMap(([productId, quantity]) => {
-      const product = products.find(item => item.id === productId);
-      return product ? [{ product, quantity }] : [];
+    return [...this.cart.entries()].flatMap(([key, entry]) => {
+      const product = products.find(item => item.id === entry.productId);
+      return product ? [{ key, product, quantity: entry.quantity, variantOptions: entry.variantOptions }] : [];
     });
   }
 
   get cartCount(): number {
-    return [...this.cart.values()].reduce((total, quantity) => total + quantity, 0);
+    return [...this.cart.values()].reduce((total, entry) => total + entry.quantity, 0);
   }
 
   get cartSubtotal(): number {
     return this.cartLines.reduce((total, line) => total + line.product.unitPrice * line.quantity, 0);
   }
 
-  setQuantity(product: StoreProduct, quantity: number): void {
+  setQuantity(line: CartLine, quantity: number): void {
     const boundedQuantity = Math.min(1000, Math.max(0, quantity));
-    if (boundedQuantity === 0) this.cart.delete(product.id);
-    else this.cart.set(product.id, boundedQuantity);
+    if (boundedQuantity === 0) this.cart.delete(line.key);
+    else {
+      const entry = this.cart.get(line.key);
+      if (entry) this.cart.set(line.key, { ...entry, quantity: boundedQuantity });
+    }
+    this.invalidateCoupon();
   }
 
-  decreaseQuantity(product: StoreProduct): void {
-    this.setQuantity(product, (this.cart.get(product.id) ?? 0) - 1);
+  decreaseQuantity(line: CartLine): void {
+    this.setQuantity(line, line.quantity - 1);
     if (!this.cartCount) this.checkoutOpen = false;
   }
 
-  removeFromCart(product: StoreProduct): void {
-    this.cart.delete(product.id);
+  removeFromCart(line: CartLine): void {
+    this.cart.delete(line.key);
+    this.invalidateCoupon();
     if (!this.cartCount) this.checkoutOpen = false;
   }
 
@@ -405,7 +420,42 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   }
 
   addToCart(product: StoreProduct): void {
-    this.setQuantity(product, (this.cart.get(product.id) ?? 0) + 1);
+    if (product.variantOptions?.length) {
+      this.variantProduct = product;
+      this.variantSelection = Object.fromEntries(
+        product.variantOptions.map(option => [option.name, option.values[0] ?? '']),
+      );
+      return;
+    }
+    this.addVariantToCart(product, {});
+  }
+
+  confirmVariantSelection(): void {
+    if (!this.variantProduct) return;
+    if ((this.variantProduct.variantOptions ?? []).some(option => !this.variantSelection[option.name])) {
+      this.toast.error('Choose an option for each product variant.', {
+        className: 'store-toast store-toast-error',
+      });
+      return;
+    }
+    this.addVariantToCart(this.variantProduct, this.variantSelection);
+    this.variantProduct = null;
+  }
+
+  cancelVariantSelection(): void {
+    this.variantProduct = null;
+    this.variantSelection = {};
+  }
+
+  private addVariantToCart(product: StoreProduct, variantOptions: Record<string, string>): void {
+    const key = cartLineKey(product.id, variantOptions);
+    const previous = this.cart.get(key);
+    this.cart.set(key, {
+      productId: product.id,
+      quantity: Math.min(1000, (previous?.quantity ?? 0) + 1),
+      variantOptions: { ...variantOptions },
+    });
+    this.invalidateCoupon();
     this.toast.success(`${product.name} added to bag.`, {
       className: 'store-toast store-toast-success',
     });
@@ -415,6 +465,10 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     if (!this.cartCount || !this.store) return;
     this.checkoutStep = 1;
     this.checkoutMessage = '';
+    this.couponMessage = '';
+    if (!this.availableDeliveryMethods.some(method => method.name === this.selectedDeliveryMethod)) {
+      this.selectedDeliveryMethod = this.availableDeliveryMethods[0]?.name ?? '';
+    }
     if (this.customerSession) {
       this.customer.customerName = this.customerSession.displayName;
       this.customer.email = this.customerSession.email;
@@ -430,9 +484,66 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     this.checkoutOpen = true;
   }
 
+  get availableDeliveryMethods(): Array<{ name: string; charge: number }> {
+    return this.store?.deliveryMethods?.length
+      ? this.store.deliveryMethods
+      : [{ name: 'Standard delivery', charge: 0 }];
+  }
+
+  get selectedDeliveryCharge(): number {
+    return this.availableDeliveryMethods.find(method => method.name === this.selectedDeliveryMethod)?.charge ?? 0;
+  }
+
+  get estimatedTotal(): number {
+    return Math.max(0, this.cartSubtotal - this.couponDiscount + this.selectedDeliveryCharge);
+  }
+
+  applyCoupon(): void {
+    if (!this.store || !this.couponCode.trim() || !this.selectedDeliveryMethod || this.checkingCoupon) return;
+    this.checkingCoupon = true;
+    this.couponMessage = '';
+    this.api.validateCoupon(this.storeSlug, {
+      code: this.couponCode.trim(),
+      subtotal: this.cartSubtotal,
+      deliveryMethod: this.selectedDeliveryMethod,
+    }).subscribe({
+      next: result => {
+        this.checkingCoupon = false;
+        if (!result.isValid) {
+          this.couponAppliedCode = null;
+          this.couponDiscount = 0;
+          this.couponMessage = result.error ?? 'This coupon cannot be used.';
+        } else {
+          this.couponAppliedCode = result.code;
+          this.couponDiscount = result.discountAmount;
+          this.couponMessage = `${result.code} applied.`;
+        }
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.checkingCoupon = false;
+        this.couponAppliedCode = null;
+        this.couponDiscount = 0;
+        this.couponMessage = apiErrorMessage(error, 'Could not validate this coupon.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  private invalidateCoupon(): void {
+    this.couponAppliedCode = null;
+    this.couponDiscount = 0;
+    this.couponMessage = '';
+  }
+
   goToCheckoutStep(step: CheckoutStep): void {
     this.checkoutStep = step;
     this.checkoutMessage = '';
+  }
+
+  onDeliveryMethodChange(method: string): void {
+    this.selectedDeliveryMethod = method;
+    this.invalidateCoupon();
   }
 
   continueToPayment(form: NgForm): void {
@@ -579,9 +690,12 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       postalCode: this.customer.postalCode.trim() || null,
       countryCode: this.customer.countryCode.trim().toUpperCase(),
       paymentMethod: this.selectedPaymentMethod,
+      deliveryMethod: this.selectedDeliveryMethod,
+      couponCode: this.couponAppliedCode,
       lines: this.cartLines.map(line => ({
         productId: line.product.id,
         quantity: line.quantity,
+        variantOptions: line.variantOptions,
       })),
     };
     this.submitting = true;
@@ -600,6 +714,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
                 lines: this.cartLines.map(line => ({
                   productId: line.product.id,
                   quantity: line.quantity,
+                  variantOptions: line.variantOptions,
                 })),
               } satisfies PendingPaymentCart),
             );
@@ -650,7 +765,10 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   }
 
   orderStatusText(order: CommerceOrder): string {
-    if (order.status === 'Fulfilled') return 'Your order has been fulfilled.';
+    if (order.status === 'Delivered') return 'Your order has been delivered.';
+    if (order.status === 'Shipped') return 'Your order is on its way.';
+    if (order.status === 'Packed') return 'Your order has been packed for delivery.';
+    if (order.status === 'Processing') return 'Your order is being prepared.';
     if (order.paymentStatus === 'Paid') return 'Payment confirmed. The store is preparing your order.';
     if (order.paymentStatus === 'Due') return 'Your order is reserved. Payment will be collected on delivery.';
     if (order.paymentStatus === 'Initiated')
@@ -658,7 +776,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     if (order.status === 'PaymentFailed') return 'The online payment did not complete. Please contact the store.';
     if (order.status === 'PaymentCancelled') return 'The online payment was cancelled.';
     if (order.status === 'PaymentReview') return 'The payment is being reviewed. Please contact the store if you need help.';
-    return 'Your order was received and is awaiting payment.';
+    return 'Your order was received and is awaiting payment confirmation.';
   }
 
   paymentMethodLabel(method: string): string {
@@ -673,6 +791,9 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     this.api.getPublicStore(this.storeSlug).subscribe({
       next: store => {
         this.store = store;
+        if (!this.availableDeliveryMethods.some(method => method.name === this.selectedDeliveryMethod)) {
+          this.selectedDeliveryMethod = this.availableDeliveryMethods[0]?.name ?? '';
+        }
         this.setStoreFavicon(store.logoUrl);
         this.loading = false;
         this.changeDetector.markForCheck();
@@ -808,16 +929,14 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   }
 
   private cartMatchesOrder(order: CommerceOrder): boolean {
-    const orderedQuantities = new Map<number, number>();
+    const orderedQuantities = new Map<string, number>();
     for (const line of order.lines) {
-      orderedQuantities.set(
-        line.productId,
-        (orderedQuantities.get(line.productId) ?? 0) + line.quantity,
-      );
+      const key = cartLineKey(line.productId, line.variantOptions ?? {});
+      orderedQuantities.set(key, (orderedQuantities.get(key) ?? 0) + line.quantity);
     }
 
     return this.cart.size === orderedQuantities.size &&
-      [...orderedQuantities].every(([productId, quantity]) => this.cart.get(productId) === quantity);
+      [...orderedQuantities].every(([key, quantity]) => this.cart.get(key)?.quantity === quantity);
   }
 
   private pendingPaymentCartKey(): string {
@@ -862,22 +981,30 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       return;
     }
 
-    for (const line of pending.lines) this.cart.set(line.productId, line.quantity);
+    for (const line of pending.lines) {
+      const variantOptions = line.variantOptions ?? {};
+      this.cart.set(cartLineKey(line.productId, variantOptions), {
+        productId: line.productId,
+        quantity: line.quantity,
+        variantOptions,
+      });
+    }
     if (order.paymentStatus !== 'Initiated') sessionStorage.removeItem(key);
   }
 
   private pendingCartMatchesOrder(pending: PendingPaymentCart, order: CommerceOrder): boolean {
-    const quantities = new Map<number, number>();
-    for (const line of pending.lines) quantities.set(line.productId, line.quantity);
-    const orderQuantities = new Map<number, number>();
+    const quantities = new Map<string, number>();
+    for (const line of pending.lines) {
+      const key = cartLineKey(line.productId, line.variantOptions ?? {});
+      quantities.set(key, (quantities.get(key) ?? 0) + line.quantity);
+    }
+    const orderQuantities = new Map<string, number>();
     for (const line of order.lines) {
-      orderQuantities.set(
-        line.productId,
-        (orderQuantities.get(line.productId) ?? 0) + line.quantity,
-      );
+      const key = cartLineKey(line.productId, line.variantOptions ?? {});
+      orderQuantities.set(key, (orderQuantities.get(key) ?? 0) + line.quantity);
     }
     return quantities.size === orderQuantities.size &&
-      [...orderQuantities].every(([productId, quantity]) => quantities.get(productId) === quantity);
+      [...orderQuantities].every(([key, quantity]) => quantities.get(key) === quantity);
   }
 }
 
@@ -904,8 +1031,22 @@ function isPendingPaymentCart(value: unknown): value is PendingPaymentCart {
       Number.isSafeInteger(line.productId) &&
       'quantity' in line &&
       typeof line.quantity === 'number' &&
-      Number.isSafeInteger(line.quantity) &&
       line.productId > 0 &&
       line.quantity > 0 &&
-      line.quantity <= 1000);
+      line.quantity <= 1000 &&
+      (!('variantOptions' in line) || isVariantSelection(line.variantOptions)));
+}
+
+function isVariantSelection(value: unknown): value is Record<string, string> {
+  return typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(([key, option]) => key.length > 0 && typeof option === 'string');
+}
+
+function cartLineKey(productId: number, variantOptions: Record<string, string>): string {
+  const normalizedOptions = Object.entries(variantOptions)
+    .map(([name, value]) => [name.toLocaleLowerCase(), value.toLocaleLowerCase()] as const)
+    .sort(([left], [right]) => left.localeCompare(right));
+  return `${productId}:${JSON.stringify(normalizedOptions)}`;
 }

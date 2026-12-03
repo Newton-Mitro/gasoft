@@ -57,6 +57,22 @@ public static class CommerceStoreEndpoints
             return order is null ? Results.NotFound() : Results.Ok(order);
         });
 
+        publicStore.MapPost("/coupons/validate", async (
+            string storeSlug,
+            ValidateCommerceCouponRequest request,
+            ICommerceStoreService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                return Results.Ok(await service.ValidateCouponAsync(storeSlug, request, cancellationToken));
+            }
+            catch (CommerceStoreNotFoundException)
+            {
+                return Results.NotFound();
+            }
+        });
+
         var customerAccounts = app.MapGroup("/api/v1/public/stores/{storeSlug}/account")
             .RequireRateLimiting("public-store-account")
             .AddEndpointFilterFactory(RequestShapeValidationEndpointFilter.Create);
@@ -251,6 +267,48 @@ public static class CommerceStoreEndpoints
             try
             {
                 var order = await service.FulfillOrderAsync(companyId, orderId, request, cancellationToken);
+                return order is null ? Results.NotFound() : Results.Ok(order);
+            }
+            catch (CommerceOrderValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors);
+            }
+            catch (CommerceOrderConflictException exception)
+            {
+                return Results.Conflict(new { error = exception.Message });
+            }
+            catch (BillingValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors);
+            }
+            catch (BillingConflictException exception)
+            {
+                return Results.Conflict(new { error = exception.Message });
+            }
+            catch (InventoryValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors.ToDictionary());
+            }
+            catch (InventoryConflictException exception)
+            {
+                return Results.Conflict(new { error = exception.Message });
+            }
+            catch (KeyNotFoundException exception)
+            {
+                return Results.NotFound(new { error = exception.Message });
+            }
+        });
+
+        companies.MapPost("/orders/{orderId:long}/status", async (
+            long companyId,
+            long orderId,
+            UpdateCommerceOrderStatusRequest request,
+            ICommerceStoreService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var order = await service.UpdateOrderStatusAsync(companyId, orderId, request, cancellationToken);
                 return order is null ? Results.NotFound() : Results.Ok(order);
             }
             catch (CommerceOrderValidationException exception)

@@ -1,0 +1,32 @@
+<div class="commerce-dashboard-content">
+  @if (loading) {
+    <div class="loading-state"><span class="spinner"></span><strong>Loading delivery methods</strong><span>Connecting to Gasoft…</span></div>
+  } @else if (error) {
+    <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load delivery methods</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="loadSettings()">Try again</button></section>
+  } @else {
+    <div class="page-wrap">
+      <section class="page-heading"><div><p class="eyebrow">STORE CHECKOUT</p><h1><i class="page-heading-icon fa-solid fa-truck-fast" aria-hidden="true"></i>Delivery methods</h1><p class="page-description">Set the flat-rate delivery options customers can choose at checkout.</p></div></section>
+      <commerce-settings-nav />
+      <section class="panel store-config-panel">
+        <div class="panel-heading"><div><h2>Delivery options</h2><p>Keep at least one delivery method available.</p></div></div>
+        <form class="store-config-form" (ngSubmit)="saveStoreSettings('Delivery methods saved.')">
+          <section class="commerce-settings-section" aria-label="Configured delivery methods">
+            @for (method of storeSettingsForm.deliveryMethods; track $index) {
+              <div class="commerce-config-row">
+                <label class="form-field">Method name<app-input [name]="'deliveryName' + $index" required maxlength="120" [(ngModel)]="method.name" /></label>
+                <label class="form-field">Charge<app-input [name]="'deliveryCharge' + $index" type="number" min="0" step="0.01" required [(ngModel)]="method.charge" /></label>
+                <button class="button secondary" type="button" [disabled]="storeSettingsForm.deliveryMethods.length <= 1" (click)="removeDeliveryMethod($index)">Remove</button>
+              </div>
+            }
+            <div class="commerce-config-row commerce-config-add">
+              <label class="form-field">New method<app-input name="deliveryMethodName" maxlength="120" [(ngModel)]="deliveryMethodDraft.name" placeholder="Express delivery" /></label>
+              <label class="form-field">Charge<app-input name="deliveryMethodCharge" type="number" min="0" step="0.01" [(ngModel)]="deliveryMethodDraft.charge" /></label>
+              <button class="button secondary" type="button" (click)="addDeliveryMethod()">Add method</button>
+            </div>
+          </section>
+          <div class="store-config-actions"><span>Charges use company currency · <strong>{{ company?.functionalCurrencyCode }}</strong></span><button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save delivery methods' }}</button></div>
+        </form>
+      </section>
+    </div>
+  }
+</div>

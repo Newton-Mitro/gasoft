@@ -1,0 +1,43 @@
+<div class="commerce-dashboard-content">
+  @if (loading) {
+    <div class="loading-state"><span class="spinner"></span><strong>Loading coupons</strong><span>Connecting to Gasoft…</span></div>
+  } @else if (error) {
+    <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load coupons</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="loadSettings()">Try again</button></section>
+  } @else {
+    <div class="page-wrap">
+      <section class="page-heading"><div><p class="eyebrow">STORE PROMOTIONS</p><h1><i class="page-heading-icon fa-solid fa-ticket" aria-hidden="true"></i>Coupons</h1><p class="page-description">Manage fixed or percentage discounts, expiry dates, minimums, and usage caps.</p></div></section>
+      <commerce-settings-nav />
+      <section class="panel store-config-panel">
+        <div class="panel-heading"><div><h2>Coupon codes</h2><p>Customers can apply these codes during checkout.</p></div></div>
+        <form class="store-config-form" (ngSubmit)="saveStoreSettings('Coupons saved.')">
+          <section class="commerce-settings-section" aria-label="Configured coupon codes">
+            @for (coupon of storeSettingsForm.coupons; track $index) {
+              <div class="commerce-config-row coupon-config-row">
+                <label class="form-field">Code<app-input [name]="'couponCode' + $index" required maxlength="40" [(ngModel)]="coupon.code" /></label>
+                <label class="form-field">Type<select [name]="'couponType' + $index" [(ngModel)]="coupon.discountType"><option value="percentage">Percent</option><option value="fixed">Fixed</option></select></label>
+                <label class="form-field">Discount<app-input [name]="'couponValue' + $index" type="number" min="0.01" step="0.01" [(ngModel)]="coupon.discountValue" /></label>
+                <label class="form-field">Minimum subtotal<app-input [name]="'couponMinimum' + $index" type="number" min="0" step="0.01" [(ngModel)]="coupon.minimumSubtotal" /></label>
+                <label class="form-field">Expires<app-input [name]="'couponExpiry' + $index" type="date" [(ngModel)]="coupon.expiresOn" /></label>
+                <label class="form-field">Usage limit<app-input [name]="'couponUsage' + $index" type="number" min="1" step="1" [(ngModel)]="coupon.usageLimit" /></label>
+                <button class="button secondary" type="button" (click)="removeCoupon($index)">Remove</button>
+              </div>
+            }
+            @if (!storeSettingsForm.coupons.length) {
+              <div class="empty-inline"><span class="empty-symbol">%</span><strong>No coupons yet</strong><p>Add a coupon below to offer checkout discounts.</p></div>
+            }
+            <div class="commerce-config-row coupon-config-row commerce-config-add">
+              <label class="form-field">Code<app-input name="newCouponCode" maxlength="40" [(ngModel)]="couponDraft.code" placeholder="WELCOME10" /></label>
+              <label class="form-field">Type<select name="newCouponType" [(ngModel)]="couponDraft.discountType"><option value="percentage">Percent</option><option value="fixed">Fixed</option></select></label>
+              <label class="form-field">Discount<app-input name="newCouponValue" type="number" min="0.01" step="0.01" [(ngModel)]="couponDraft.discountValue" /></label>
+              <label class="form-field">Minimum subtotal<app-input name="newCouponMinimum" type="number" min="0" step="0.01" [(ngModel)]="couponDraft.minimumSubtotal" /></label>
+              <label class="form-field">Expires<app-input name="newCouponExpiry" type="date" [(ngModel)]="couponDraft.expiresOn" /></label>
+              <label class="form-field">Usage limit<app-input name="newCouponUsage" type="number" min="1" step="1" [(ngModel)]="couponDraft.usageLimit" /></label>
+              <button class="button secondary" type="button" (click)="addCoupon()">Add coupon</button>
+            </div>
+          </section>
+          <div class="store-config-actions"><span>Coupon discounts are applied to product subtotal.</span><button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save coupons' }}</button></div>
+        </form>
+      </section>
+    </div>
+  }
+</div>

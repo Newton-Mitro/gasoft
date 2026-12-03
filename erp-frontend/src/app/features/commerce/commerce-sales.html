@@ -1,0 +1,27 @@
+<div class="commerce-dashboard-content">
+  @if (loading) {
+    <div class="loading-state"><span class="spinner"></span><strong>Loading sales activity</strong><span>Connecting to Gasoft…</span></div>
+  } @else if (error) {
+    <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load sales activity</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="load()">Try again</button></section>
+  } @else {
+    <div class="page-wrap">
+      <section class="page-heading">
+        <div><p class="eyebrow">SALES ACTIVITY</p><h1><i class="page-heading-icon fa-solid fa-chart-line" aria-hidden="true"></i>Sales</h1><p class="page-description">Review customer invoices created and tracked in Gasoft.</p></div>
+        <a class="button secondary" routerLink="/sales-invoices">Open Gasoft sales invoices <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+      </section>
+      <div class="notice-banner"><span class="notice-icon">i</span><p><strong>Sales documents stay in Gasoft.</strong> Create and post invoices in Gasoft; they’ll appear here automatically.</p></div>
+      <section class="panel table-panel data-panel">
+        <div class="list-toolbar"><div class="list-title"><h2>Sales invoices <span class="count-badge">{{ invoices.length }}</span></h2><p>Company {{ company?.code }} · {{ company?.functionalCurrencyCode }}</p></div></div>
+        @if (invoices.length) {
+          <div class="table-scroll"><table><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>ISSUED</th><th>DUE DATE</th><th>STATUS</th><th class="amount-col">TOTAL</th></tr></thead><tbody>
+            @for (invoice of invoices; track invoice.id) {
+              <tr><td><strong class="row-title">{{ invoice.invoiceNumber }}</strong></td><td>{{ customerName(invoice.partyId) }}</td><td>{{ invoice.invoiceDate | date:'mediumDate' }}</td><td>{{ invoice.dueDate | date:'mediumDate' }}</td><td><span [class]="'status-pill ' + statusClass(invoice.status)">{{ invoice.status }}</span></td><td class="amount-col"><strong>{{ invoice.grandTotal | currency:invoice.currencyCode:'symbol':'1.2-2' }}</strong></td></tr>
+            }
+          </tbody></table></div>
+        } @else {
+          <div class="empty-state"><span class="empty-symbol">▤</span><h3>No sales invoices yet</h3><p>Create a sales invoice in Gasoft and it will be listed here.</p><a class="button primary" routerLink="/sales-invoices">Create sales invoice</a></div>
+        }
+      </section>
+    </div>
+  }
+</div>

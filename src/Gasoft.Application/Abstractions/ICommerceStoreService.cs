@@ -20,6 +20,10 @@ public interface ICommerceStoreService
         string storeSlug,
         string orderNumber,
         CancellationToken cancellationToken);
+    Task<CommerceCouponValidationDto> ValidateCouponAsync(
+        string storeSlug,
+        ValidateCommerceCouponRequest request,
+        CancellationToken cancellationToken);
     Task<IReadOnlyList<CommerceOrderAdminDto>> GetOrdersAsync(
         long companyId,
         CancellationToken cancellationToken);
@@ -32,5 +36,10 @@ public interface ICommerceStoreService
         long companyId,
         long orderId,
         FulfillCommerceOrderRequest request,
+        CancellationToken cancellationToken);
+    Task<CommerceOrderAdminDto?> UpdateOrderStatusAsync(
+        long companyId,
+        long orderId,
+        UpdateCommerceOrderStatusRequest request,
         CancellationToken cancellationToken);
 }

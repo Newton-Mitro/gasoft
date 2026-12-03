@@ -1,0 +1,86 @@
+<div class="commerce-dashboard-content">
+  @if (loading) {
+    <div class="loading-state"><span class="spinner"></span><strong>Loading commerce overview</strong><span>Connecting to Gasoft…</span></div>
+  } @else if (error) {
+    <section class="error-state">
+      <span class="error-mark">!</span>
+      <h1>We couldn't load the commerce overview</h1>
+      <p>{{ error }}</p>
+      <button class="button primary" type="button" (click)="load()">Try again</button>
+    </section>
+  } @else {
+    <div class="page-wrap">
+      <section class="page-heading">
+        <div><p class="eyebrow">COMMERCE OVERVIEW</p><h1><i class="page-heading-icon fa-solid fa-store" aria-hidden="true"></i>Good business starts here.</h1><p class="page-description">Keep an eye on your catalog, customers, and sales activity.</p></div>
+        <a class="button primary" routerLink="/inventory/items/create"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add an item</a>
+      </section>
+      <section class="metric-grid" aria-label="Commerce summary">
+        <article class="metric-card"><div class="metric-top"><span class="metric-icon green">◇</span><span class="metric-label">CATALOG PRODUCTS</span></div><strong>{{ products.length }}</strong><small>Products in your company catalog</small></article>
+        <article class="metric-card"><div class="metric-top"><span class="metric-icon amber">▤</span><span class="metric-label">STORE ORDERS</span></div><strong>{{ orders.length }}</strong><small>Orders placed by online customers</small></article>
+        <article class="metric-card"><div class="metric-top"><span class="metric-icon blue">♙</span><span class="metric-label">CUSTOMERS</span></div><strong>{{ customerCount }}</strong><small>Customer records in this workspace</small></article>
+        <article class="metric-card sales-metric"><div class="metric-top"><span class="metric-icon lilac">↗</span><span class="metric-label">INVOICED TOTAL</span></div><strong>{{ totalSales | currency:company?.functionalCurrencyCode:'symbol':'1.2-2' }}</strong><small>Across {{ invoices.length }} sales invoices</small></article>
+      </section>
+      <section class="analytics-grid" aria-label="Commerce analytics">
+        <article class="panel analytics-panel">
+          <div class="panel-heading"><div><h2>Sales invoice activity</h2><p>Invoice count by month · last 6 months</p></div><span class="analytics-total">{{ invoiceActivityTotal }} invoice{{ invoiceActivityTotal === 1 ? '' : 's' }}</span></div>
+          @if (invoiceActivityTotal) {
+            <svg class="invoice-activity-chart" viewBox="0 0 620 220" role="img" aria-label="Monthly sales invoice count over the last six months">
+              <line class="chart-gridline" x1="28" y1="38" x2="592" y2="38" />
+              <line class="chart-gridline" x1="28" y1="82" x2="592" y2="82" />
+              <line class="chart-gridline" x1="28" y1="126" x2="592" y2="126" />
+              <line class="chart-gridline" x1="28" y1="170" x2="592" y2="170" />
+              @for (month of invoiceActivity; track month.key) {
+                @if (month.count) {
+                  <rect class="invoice-activity-bar" [attr.x]="month.x" [attr.y]="month.y" width="44" [attr.height]="month.height" rx="6"><title>{{ month.label }}: {{ month.count }} invoice{{ month.count === 1 ? '' : 's' }}</title></rect>
+                  <text class="chart-value" [attr.x]="month.x + 22" [attr.y]="month.y - 8" text-anchor="middle">{{ month.count }}</text>
+                }
+                <text class="chart-month" [attr.x]="month.x + 22" y="201" text-anchor="middle">{{ month.label }}</text>
+              }
+            </svg>
+          } @else {
+            <div class="chart-empty"><span class="chart-empty-icon fa-solid fa-chart-column" aria-hidden="true"></span><strong>No invoice activity yet</strong><p>Sales invoices from the last six months will appear here.</p></div>
+          }
+        </article>
+        <article class="panel analytics-panel">
+          <div class="panel-heading"><div><h2>Store orders by status</h2><p>Current online order distribution</p></div><span class="analytics-total">{{ orders.length }} order{{ orders.length === 1 ? '' : 's' }}</span></div>
+          @if (orderStatusActivity.length) {
+            <div class="order-status-chart" aria-label="Store orders grouped by status">
+              @for (status of orderStatusActivity; track status.status) {
+                <div class="order-status-row"><div class="order-status-label"><span>{{ status.label }}</span><strong>{{ status.count }}</strong></div><div class="order-status-track" aria-hidden="true"><span [style.width.%]="status.share"></span></div></div>
+              }
+            </div>
+          } @else {
+            <div class="chart-empty"><span class="chart-empty-icon fa-solid fa-chart-pie" aria-hidden="true"></span><strong>No store orders yet</strong><p>Order status totals will appear after a customer checks out.</p></div>
+          }
+        </article>
+      </section>
+      <section class="overview-grid">
+        <article class="panel recent-panel">
+          <div class="panel-heading"><div><h2>Recent sales</h2><p>Latest sales invoices from Gasoft</p></div><a class="text-link" routerLink="/commerce/sales">View all <span>→</span></a></div>
+          @if (recentInvoices.length) {
+            <div class="table-scroll"><table><thead><tr><th>INVOICE</th><th>DATE</th><th>ITEMS</th><th>STATUS</th><th class="amount-col">TOTAL</th></tr></thead><tbody>
+              @for (invoice of recentInvoices; track invoice.id) {
+                <tr><td><strong class="row-title">{{ invoice.invoiceNumber }}</strong></td><td>{{ invoice.invoiceDate | date:'mediumDate' }}</td><td>{{ invoice.lines.length }} item{{ invoice.lines.length === 1 ? '' : 's' }}</td><td><span [class]="'status-pill ' + statusClass(invoice.status)">{{ invoice.status }}</span></td><td class="amount-col"><strong>{{ invoice.grandTotal | currency:invoice.currencyCode:'symbol':'1.2-2' }}</strong></td></tr>
+              }
+            </tbody></table></div>
+          } @else {
+            <div class="empty-inline"><span class="empty-symbol">▤</span><strong>No sales invoices yet</strong><p>Sales created in Gasoft will appear here.</p></div>
+          }
+        </article>
+        <article class="panel product-panel">
+          <div class="panel-heading"><div><h2>Catalog spotlight</h2><p>Your recently added products</p></div><a class="text-link" routerLink="/inventory/items">Manage items <span>→</span></a></div>
+          @if (products.length) {
+            <div class="spotlight-list">
+              @for (product of products.slice(0, 5); track product.id) {
+                <div class="spotlight-row">@if (product.imageUrl) { <img class="product-monogram product-thumbnail" [src]="product.imageUrl" [alt]="product.name" /> } @else { <span class="product-monogram">{{ initials(product.name) }}</span> }<span class="spotlight-name"><strong>{{ product.name }}</strong><small>{{ product.sku }} · {{ product.baseUnitCode }}</small></span><strong class="spotlight-price">{{ product.unitSellingPrice === null ? '—' : (product.unitSellingPrice | currency:(product.sellingPriceCurrencyCode || company?.functionalCurrencyCode || 'USD'):'symbol':'1.2-2') }}</strong></div>
+              }
+            </div>
+          } @else {
+            <div class="empty-inline"><span class="empty-symbol">◇</span><strong>Your catalog is ready</strong><p>Add your first item to get started.</p><a class="text-link" routerLink="/inventory/items/create">Add an item →</a></div>
+          }
+        </article>
+      </section>
+      <section class="integration-banner"><span class="integration-mark">f.</span><div><strong>One source of truth for your business</strong><p>Catalog, customers, sales documents, and currency are managed through your connected Gasoft workspace.</p></div><span class="integration-arrow">↗</span></section>
+    </div>
+  }
+</div>

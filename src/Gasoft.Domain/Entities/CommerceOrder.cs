@@ -22,8 +22,12 @@ public sealed class CommerceOrder : TenantOwnedEntity
     public required string CountryCode { get; set; }
     public required string CurrencyCode { get; set; }
     public decimal Subtotal { get; set; }
+    public decimal DiscountTotal { get; set; }
+    public decimal ShippingTotal { get; set; }
     public decimal TaxTotal { get; set; }
     public decimal GrandTotal { get; set; }
+    public required string DeliveryMethod { get; set; }
+    public string? CouponCode { get; set; }
     public required string LinesJson { get; set; }
     public required string CheckoutRequestJson { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

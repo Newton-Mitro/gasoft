@@ -65,6 +65,22 @@ export interface CommerceStoreSettings {
   cashOnDeliveryEnabled: boolean;
   sslCommerzEnabled: boolean;
   stripeEnabled: boolean;
+  deliveryMethods: CommerceDeliveryMethod[];
+  coupons: CommerceCoupon[];
+}
+
+export interface CommerceDeliveryMethod {
+  name: string;
+  charge: number;
+}
+
+export interface CommerceCoupon {
+  code: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  expiresOn: string | null;
+  minimumSubtotal: number;
+  usageLimit: number | null;
 }
 
 export interface StoreProduct {
@@ -97,6 +113,7 @@ export interface CommerceOrderLine {
   quantity: number;
   unitPrice: number;
   total: number;
+  variantOptions?: Record<string, string> | null;
 }
 
 export interface CommerceOrder {
@@ -117,7 +134,11 @@ export interface CommerceOrder {
   countryCode?: string;
   currencyCode: string;
   subtotal?: number;
+  discountTotal?: number;
+  shippingTotal?: number;
   taxTotal?: number;
+  deliveryMethod?: string;
+  couponCode?: string | null;
   grandTotal: number;
   createdAt?: string;
   fulfilledAt?: string | null;
@@ -137,7 +158,9 @@ export interface CreateCommerceOrder {
   postalCode: string | null;
   countryCode: string;
   paymentMethod: string;
-  lines: Array<{ productId: number; quantity: number }>;
+  deliveryMethod: string;
+  couponCode: string | null;
+  lines: Array<{ productId: number; quantity: number; variantOptions: Record<string, string> }>;
 }
 
 export interface StoreCustomerSession {
@@ -199,6 +222,7 @@ export class CommerceApiService {
     settings: Pick<
       CommerceStoreSettings,
       'storeSlug' | 'isEnabled' | 'cashOnDeliveryEnabled' | 'sslCommerzEnabled' | 'stripeEnabled'
+      | 'deliveryMethods' | 'coupons'
     >,
   ): Observable<CommerceStoreSettings> {
     return this.http.put<CommerceStoreSettings>(`/api/v1/companies/${companyId}/commerce/store`, settings);
@@ -218,6 +242,18 @@ export class CommerceApiService {
     return this.http.post<CommerceOrder>(
       `/api/v1/companies/${companyId}/commerce/orders/${orderId}/fulfill`,
       { paymentReceived },
+    );
+  }
+
+  updateCommerceOrderStatus(
+    companyId: number,
+    orderId: number,
+    status: string,
+    paymentReceived = false,
+  ): Observable<CommerceOrder> {
+    return this.http.post<CommerceOrder>(
+      `/api/v1/companies/${companyId}/commerce/orders/${orderId}/status`,
+      { status, paymentReceived },
     );
   }
 
