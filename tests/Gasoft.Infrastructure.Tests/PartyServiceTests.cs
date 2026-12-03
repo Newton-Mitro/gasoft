@@ -111,6 +111,48 @@ public sealed class PartyServiceTests
         Assert.Equal(new[] { "Both", "Supplier" }, suppliers.Items.Select(party => party.DisplayName));
     }
 
+    [Fact]
+    public async Task GetPageSearchesCustomerNumberNameEmailAndPhoneBeforePaging()
+    {
+        await using var db = CreateContext(CreateOptions(), 12);
+        db.Parties.AddRange(
+            new Party
+            {
+                TenantId = 12,
+                PartyNo = "CUS-1",
+                DisplayName = "Rina Ahmed",
+                Email = "rina@example.com",
+                IsCustomer = true
+            },
+            new Party
+            {
+                TenantId = 12,
+                PartyNo = "CUS-2",
+                DisplayName = "Sam Lee",
+                Phone = "+8801700000000",
+                IsCustomer = true
+            },
+            new Party
+            {
+                TenantId = 12,
+                PartyNo = "SUP-3",
+                DisplayName = "Supplier",
+                IsSupplier = true
+            });
+        await db.SaveChangesAsync();
+        var service = new PartyService(db, new CurrentTenantStub(12));
+
+        var customerNumber = await service.GetPageAsync(1, 25, CancellationToken.None, isCustomer: true, search: "cus-1");
+        var name = await service.GetPageAsync(1, 25, CancellationToken.None, isCustomer: true, search: "ahmed");
+        var email = await service.GetPageAsync(1, 25, CancellationToken.None, isCustomer: true, search: "RINA@EXAMPLE");
+        var phone = await service.GetPageAsync(1, 25, CancellationToken.None, isCustomer: true, search: "170000");
+
+        Assert.Equal("Rina Ahmed", Assert.Single(customerNumber.Items).DisplayName);
+        Assert.Equal("Rina Ahmed", Assert.Single(name.Items).DisplayName);
+        Assert.Equal("Rina Ahmed", Assert.Single(email.Items).DisplayName);
+        Assert.Equal("Sam Lee", Assert.Single(phone.Items).DisplayName);
+    }
+
     private static DbContextOptions<AppDbContext> CreateOptions() =>
         new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())

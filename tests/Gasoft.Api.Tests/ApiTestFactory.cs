@@ -225,7 +225,8 @@ public sealed class FakePartyService(IHttpContextAccessor httpContextAccessor) :
         int pageSize,
         CancellationToken cancellationToken,
         bool? isCustomer = null,
-        bool? isSupplier = null) =>
+        bool? isSupplier = null,
+        string? search = null) =>
         Task.FromResult(new PagedResultDto<PartyDto>([], page, pageSize, 0, 0));
 
     public Task<PartyDto?> GetAsync(long partyId, CancellationToken cancellationToken)

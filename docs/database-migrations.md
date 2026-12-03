@@ -18,15 +18,18 @@ from scratch, so do not run it against an existing database without first
 reconciling its migration history. Only use the following adoption steps after
 confirming that the database has the complete pre-squash schema.
 
-The SQL adds the shipping-account column if it is missing, removes the previous
-migration-history entries, and records the consolidated baseline. It does not
-drop or recreate application tables or data:
+The SQL adds columns introduced after the baseline if they are missing, removes
+the previous migration-history entries, and records the consolidated baseline.
+It does not drop or recreate application tables or data:
 
 ```sql
 BEGIN;
 
 ALTER TABLE "PosSettings"
     ADD COLUMN IF NOT EXISTS "ShippingRevenueAccountId" bigint;
+
+ALTER TABLE "Payments"
+    ADD COLUMN IF NOT EXISTS "ExternalReference" character varying(120);
 
 DELETE FROM "__EFMigrationsHistory"
 WHERE "MigrationId" IN (
@@ -39,7 +42,8 @@ WHERE "MigrationId" IN (
     '20261203050742_CommerceOrderTaxBreakdown',
     '20261203051139_PosTaxAccountMappings',
     '20261203051327_CanadianTaxRateHistory',
-    '20261203060542_ShippingRevenueAccountMapping'
+    '20261203060542_ShippingRevenueAccountMapping',
+    '20261203102040_AddPaymentExternalReference'
 );
 
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
@@ -50,6 +54,7 @@ COMMIT;
 ```
 
 This adoption also applies to databases that have already run the shipping
-account migration: the column remains in place while its separate history row
-is removed. Databases that have not applied the complete pre-squash schema
-must be upgraded and validated separately before adopting the baseline.
+account or payment-reference migrations: their columns remain in place while
+the separate history rows are removed. Databases that have not applied the
+complete pre-squash schema must be upgraded and validated separately before
+adopting the baseline.

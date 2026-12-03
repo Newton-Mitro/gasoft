@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { NEVER, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { PosAuthService } from '../../core/pos-auth.service';
@@ -50,7 +50,7 @@ describe('CounterPage', () => {
         },
         {
           provide: PosAuthService,
-          useValue: { companyId: () => 1 },
+          useValue: { companyId: () => 1, isAdministrator: () => false },
         },
         {
           provide: PosNotificationService,
@@ -63,7 +63,7 @@ describe('CounterPage', () => {
             success: () => {},
           },
         },
-        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        provideRouter([]),
       ],
     });
 
@@ -80,6 +80,15 @@ describe('CounterPage', () => {
     expect(fixture.nativeElement.querySelector('.loading-products')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.catalog')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-label="Current order"]')).not.toBeNull();
+  });
+
+  it('places POS page links in the header instead of showing the register/company status', () => {
+    const header = fixture.nativeElement.querySelector('.topbar');
+    expect(header.querySelector('.workspace-nav')).not.toBeNull();
+    expect(header.querySelector('.topbar-center')).toBeNull();
+    expect(header.querySelectorAll('.workspace-nav a')).toHaveLength(3);
+    expect(header.querySelector('.workspace-nav')?.textContent).toContain('Sales invoices');
+    expect(header.querySelector('.workspace-nav')?.textContent).not.toContain('Sales activity');
   });
 
   it('renders products after an async response while other data continues loading', async () => {

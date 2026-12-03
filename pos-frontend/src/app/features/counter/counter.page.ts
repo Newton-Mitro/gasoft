@@ -1,9 +1,7 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
 import { forkJoin, tap } from 'rxjs';
 import { PosAuthService } from '../../core/pos-auth.service';
-import { PosThemeService } from '../../core/pos-theme.service';
 import { PosNotificationService } from '../../core/pos-notification.service';
 import {
   CreatePosCustomerInput,
@@ -22,7 +20,7 @@ import {
   StartSslCommerzPaymentInput,
   StartStripePaymentInput,
 } from '../../core/pos-api.service';
-import { posBranding } from '../../core/pos-branding';
+import { PosWorkspaceHeaderComponent } from '../../shared/pos-workspace-header.component';
 
 interface CartLine {
   item: PosItem;
@@ -98,18 +96,15 @@ const SPLIT_PAYMENT_METHODS: SplitTenderLine['method'][] = [
 
 @Component({
   selector: 'pos-counter-page',
-  imports: [FormsModule],
+  imports: [FormsModule, PosWorkspaceHeaderComponent],
   templateUrl: './counter.page.html',
 })
 export class CounterPage implements OnInit, OnDestroy {
   private readonly api = inject(PosApiService);
   private readonly auth = inject(PosAuthService);
-  private readonly router = inject(Router);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly notifications = inject(PosNotificationService);
-  readonly theme = inject(PosThemeService);
 
-  readonly businessName = posBranding.businessName;
   readonly paymentMethods = PAYMENT_METHODS;
   readonly splitPaymentMethods = SPLIT_PAYMENT_METHODS;
   private itemsLoaded = false;
@@ -142,7 +137,6 @@ export class CounterPage implements OnInit, OnDestroy {
   customerSaving = false;
   customerFormError = '';
   customerForm = { displayName: '', email: '', phone: '' };
-  companyName = '';
   company: PosCompany | null = null;
   currencyCode = '';
   settings: PosSettings = { ...EMPTY_SETTINGS };
@@ -267,7 +261,6 @@ export class CounterPage implements OnInit, OnDestroy {
     this.api.loadCompany(companyId).subscribe({
       next: company => {
         this.company = company;
-        this.companyName = company.legalName;
         this.currencyCode = company.functionalCurrencyCode;
         this.companyLoaded = true;
         this.companyLoading = false;
@@ -944,24 +937,8 @@ export class CounterPage implements OnInit, OnDestroy {
     this.quote = null;
   }
 
-  setThemeMode(value: string): void {
-    if (value === 'light' || value === 'dark' || value === 'system') {
-      this.theme.setMode(value);
-    }
-  }
-
-  setThemeColor(value: string): void {
-    const color = this.theme.colors.find(option => option.id === value);
-    if (color) this.theme.setColor(color.id);
-  }
-
   printReceipt(): void {
     window.print();
-  }
-
-  signOut(): void {
-    this.auth.logout();
-    void this.router.navigate(['/login']);
   }
 
   formatMoney(value: number | string): string {

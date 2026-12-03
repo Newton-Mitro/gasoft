@@ -1,52 +1,5 @@
 <main class="terminal">
-  <header class="topbar">
-    <a class="brand" href="/" aria-label="Finora Counter home">
-      <img class="brand-logo" src="finora-logo.svg" alt="" />
-      <span class="brand-copy"><small>FINORA</small><strong>counter</strong></span>
-    </a>
-    <div class="topbar-center">
-      <span class="register-status" role="status" aria-label="Register open"><span class="register-dot"></span><span>REGISTER OPEN</span></span>
-      <span class="company-divider" aria-hidden="true"></span>
-      <span class="company-mark" aria-hidden="true">{{ (companyName || businessName).slice(0, 1).toUpperCase() }}</span>
-      <strong class="register-company">{{ companyName || businessName }}</strong>
-    </div>
-    <div class="topbar-actions">
-      <details class="theme-menu">
-        <summary class="icon-button theme-menu-button" aria-label="Appearance settings" title="Appearance settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">
-            <path d="M12 3.5a8.5 8.5 0 0 0 0 17V3.5Z" fill="currentColor" stroke="none" />
-            <circle cx="12" cy="12" r="8.5" />
-            <path d="M12 3.5v17" />
-          </svg>
-        </summary>
-        <div class="theme-popover">
-          <p>Appearance</p>
-          <label>
-            <span>Color mode</span>
-            <select aria-label="Color mode" [ngModel]="theme.mode()" (ngModelChange)="setThemeMode($event)">
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="system">System</option>
-            </select>
-          </label>
-          <label>
-            <span>Theme color</span>
-            <select aria-label="Theme color" [ngModel]="theme.color()" (ngModelChange)="setThemeColor($event)">
-              @for (color of theme.colors; track color.id) {
-                <option [value]="color.id">{{ color.label }}</option>
-              }
-            </select>
-          </label>
-        </div>
-      </details>
-      <div class="cashier-profile">
-        <span class="cashier-avatar" aria-hidden="true">C</span>
-        <span class="cashier-details"><small>CASHIER SESSION</small><strong>Cashier</strong></span>
-        <span class="profile-divider" aria-hidden="true"></span>
-        <button class="sign-out" type="button" (click)="signOut()">Exit <span aria-hidden="true">↗</span></button>
-      </div>
-    </div>
-  </header>
+  <pos-workspace-header />
 
   <section class="work-area">
     <div class="page-intro">

@@ -1,0 +1,67 @@
+<main class="terminal management-terminal">
+  <pos-workspace-header />
+  <section class="work-area management-work-area">
+    <div class="page-intro management-intro">
+      <div>
+        <p class="eyebrow">POS WORKSPACE <span>/</span> DIRECTORY</p>
+        <h1>Customers<span>.</span></h1>
+      </div>
+      <div class="intro-meta">
+        <button class="primary-button" type="button" (click)="toggleForm()">
+          {{ formOpen ? 'Close form' : 'Add customer' }}
+        </button>
+      </div>
+    </div>
+
+    @if (error) {
+      <div class="notice" role="alert"><span>!</span><p>{{ error }}</p><button type="button" (click)="error = ''" aria-label="Dismiss message">×</button></div>
+    }
+
+    @if (formOpen) {
+      <form class="management-form" (ngSubmit)="createCustomer()">
+        <div class="management-form-heading"><div><span class="mini-label">NEW RECORD</span><h2>Add a customer</h2></div><p>Customer number is generated automatically.</p></div>
+        <div class="management-form-fields">
+          <label>Customer name<input name="customerName" [(ngModel)]="customerName" maxlength="200" required autocomplete="name" /></label>
+          <label>Email <span>(optional)</span><input name="email" [(ngModel)]="email" type="email" maxlength="320" autocomplete="email" /></label>
+          <label>Phone <span>(optional)</span><input name="phone" [(ngModel)]="phone" maxlength="40" autocomplete="tel" /></label>
+          <button class="primary-button" type="submit" [disabled]="saving || !customerName.trim()">{{ saving ? 'Saving…' : 'Create customer' }}</button>
+        </div>
+      </form>
+    }
+
+    <section class="management-panel" aria-label="Customer list" [attr.aria-busy]="loading">
+      <header class="management-panel-heading">
+        <div><span class="mini-label">CUSTOMER DIRECTORY</span><strong>{{ totalCount }} {{ totalCount === 1 ? 'customer' : 'customers' }}</strong></div>
+        <span class="management-page-count">{{ firstItem }}–{{ lastItem }} of {{ totalCount }}</span>
+      </header>
+      <form class="management-toolbar customer-search-toolbar" (ngSubmit)="searchCustomers()">
+        <label class="management-search">
+          <span aria-hidden="true">⌕</span>
+          <input name="search" [(ngModel)]="search" placeholder="Search name, customer number, email or phone" aria-label="Search customers" />
+        </label>
+        <button class="secondary-button" type="submit" [disabled]="loading">{{ loading ? 'Searching…' : 'Search' }}</button>
+      </form>
+      <div class="management-table-scroll">
+        <table class="management-table">
+          <thead><tr><th>Customer</th><th>Customer number</th><th>Email</th><th>Phone</th></tr></thead>
+          <tbody>
+            @for (customer of customers; track customer.id) {
+              <tr>
+                <td><strong>{{ customer.displayName }}</strong><small>Customer ID {{ customer.id }}</small></td>
+                <td><span class="number-badge">{{ customer.partyNo }}</span></td>
+                <td>{{ customer.email || '—' }}</td>
+                <td>{{ customer.phone || '—' }}</td>
+              </tr>
+            } @empty {
+              <tr><td class="management-empty" colspan="4">{{ loading ? 'Loading customers…' : 'No customers found. Try a different search or add a customer.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="management-pagination">
+        <span>Page {{ totalPages === 0 ? 0 : page }} of {{ totalPages }}</span>
+        <div><button class="secondary-button" type="button" [disabled]="loading || page <= 1" (click)="loadPage(page - 1)">Previous</button><button class="secondary-button" type="button" [disabled]="loading || page >= totalPages" (click)="loadPage(page + 1)">Next</button></div>
+      </footer>
+    </section>
+  </section>
+</main>

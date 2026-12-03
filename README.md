@@ -179,7 +179,7 @@ dotnet ef database update \
   --startup-project src/Gasoft.Api
 ```
 
-The `InitialCreate` migration establishes the complete schema and reference data for a **new, empty database**. The migration chain is squashed into this baseline. Existing databases that already have the baseline schema should be preserved; do not reset them just to adopt the squashed migration history. Back up and reconcile migration history for databases created from earlier migration IDs before applying this baseline. Afterward, apply future additive migrations normally.
+The `InitialBaseline` migration establishes the complete schema and reference data for a **new, empty database**. The migration chain is squashed into this baseline. Existing databases that already have the baseline schema should be preserved; do not reset them just to adopt the squashed migration history. Back up and reconcile migration history for databases created from earlier migration IDs before applying this baseline. Afterward, apply future additive migrations normally.
 
 On API startup, missing default ledger accounts and journals are seeded for existing companies as well as newly created ones. Existing account codes and custom accounts are preserved.
 

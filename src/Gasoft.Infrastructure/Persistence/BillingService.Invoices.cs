@@ -38,8 +38,25 @@ public sealed partial class BillingService
             pageSize,
             invoice => invoice,
             cancellationToken);
+        var customerIds = result.Items.Select(invoice => invoice.CustomerId).Distinct().ToArray();
+        var customers = await db.Parties.AsNoTracking()
+            .Where(party => customerIds.Contains(party.Id))
+            .ToDictionaryAsync(
+                party => party.Id,
+                party => new { party.DisplayName, party.PartyNo },
+                cancellationToken);
         return new PagedResultDto<InvoiceDto>(
-            result.Items.Select(ToDto).ToArray(), result.Page, result.PageSize, result.TotalCount, result.TotalPages);
+            result.Items.Select(invoice =>
+            {
+                var dto = ToDto(invoice);
+                return customers.TryGetValue(invoice.CustomerId, out var customer)
+                    ? dto with { CustomerName = customer.DisplayName, CustomerNumber = customer.PartyNo }
+                    : dto;
+            }).ToArray(),
+            result.Page,
+            result.PageSize,
+            result.TotalCount,
+            result.TotalPages);
     }
 
     public async Task<InvoiceDto> CreateInvoiceAsync(

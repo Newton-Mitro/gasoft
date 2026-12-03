@@ -1,0 +1,115 @@
+<main class="terminal management-terminal">
+  <pos-workspace-header />
+  <section class="work-area management-work-area">
+    <div class="page-intro management-intro">
+      <div>
+        <p class="eyebrow">POS WORKSPACE <span>/</span> ACCOUNTS</p>
+        <h1>Sales invoices<span>.</span></h1>
+      </div>
+      <div class="intro-meta">
+        <span class="currency-tag">{{ totalCount }} {{ totalCount === 1 ? 'SALES INVOICE' : 'SALES INVOICES' }}</span>
+      </div>
+    </div>
+
+    @if (error) {
+      <div class="notice" role="alert"><span>!</span><p>{{ error }}</p><button type="button" (click)="error = ''" aria-label="Dismiss message">×</button></div>
+    }
+
+    <section class="management-panel" aria-label="Sales invoices" [attr.aria-busy]="loading">
+      <header class="management-panel-heading">
+        <div><span class="mini-label">INVOICE REGISTER</span><strong>{{ totalCount }} {{ totalCount === 1 ? 'invoice' : 'invoices' }}</strong></div>
+        <span class="management-page-count">{{ firstItem }}–{{ lastItem }} of {{ totalCount }}</span>
+      </header>
+      <div class="management-table-scroll">
+        <table class="management-table register-table invoices-table">
+          <thead><tr><th>Invoice</th><th>Customer</th><th>Issued / due</th><th>Status</th><th>Invoice total</th><th>Paid</th><th>Action</th></tr></thead>
+          <tbody>
+            @for (invoice of invoices; track invoice.id) {
+              <tr>
+                <td class="invoice-number-cell"><strong>{{ invoice.invoiceNumber }}</strong><small>Invoice #{{ invoice.id }}</small></td>
+                <td><strong>{{ invoice.customerName || 'Customer' }}</strong><small>{{ invoice.customerNumber || 'Account #' + invoice.partyId }}</small></td>
+                <td class="invoice-date-cell"><strong>{{ formattedDate(invoice.invoiceDate) }}</strong><small>Due {{ formattedDate(invoice.dueDate) }}</small></td>
+                <td><span class="status-badge" [class.status-paid]="invoice.status.toLowerCase() === 'paid'" [class.status-posted]="invoice.status.toLowerCase() === 'posted'">{{ invoice.status }}</span></td>
+                <td><strong class="invoice-amount">{{ formattedAmount(invoice.grandTotal, invoice.currencyCode) }}</strong></td>
+                <td><span class="invoice-amount">{{ formattedAmount(invoice.allocatedTotal, invoice.currencyCode) }}</span></td>
+                <td><button class="secondary-button register-view-button invoice-view-button" type="button" [disabled]="detailsLoading" [attr.aria-label]="'View invoice ' + invoice.invoiceNumber" (click)="showInvoice(invoice)">View <span aria-hidden="true">→</span></button></td>
+              </tr>
+            } @empty {
+              <tr><td class="management-empty" colspan="7">{{ loading ? 'Loading sales invoices…' : 'No sales invoices found.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="management-pagination">
+        <span>Page {{ totalPages === 0 ? 0 : page }} of {{ totalPages }}</span>
+        <div><button class="secondary-button" type="button" [disabled]="loading || page <= 1" (click)="loadPage(page - 1)">Previous</button><button class="secondary-button" type="button" [disabled]="loading || page >= totalPages" (click)="loadPage(page + 1)">Next</button></div>
+      </footer>
+    </section>
+  </section>
+
+  @if (viewingInvoice; as selectedInvoice) {
+    <div class="overlay invoice-detail-overlay">
+      <section class="invoice-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="invoice-detail-title">
+        <header class="dialog-heading invoice-detail-heading">
+          <div>
+            <span class="mini-label">INVOICE DETAILS</span>
+            <h2 id="invoice-detail-title">{{ selectedInvoice.invoiceNumber }}</h2>
+            <p>{{ selectedInvoice.customerName || 'Customer' }} · {{ selectedInvoice.customerNumber || 'Account #' + selectedInvoice.partyId }}</p>
+          </div>
+          <button class="close-button" type="button" aria-label="Close invoice details" (click)="closeInvoice()">×</button>
+        </header>
+
+        @if (detailsLoading) {
+          <div class="invoice-detail-loading" role="status"><span class="loader"></span><span>Loading invoice details…</span></div>
+        }
+        @if (detailsError) {
+          <div class="invoice-detail-error" role="alert">
+            <span>{{ detailsError }}</span>
+            <button class="secondary-button" type="button" (click)="retryInvoiceDetails()">Try again</button>
+          </div>
+        }
+        @if (invoiceDetails; as details) {
+          <div class="invoice-detail-meta">
+            <div><small>STATUS</small><span class="status-badge" [class.status-paid]="details.status.toLowerCase() === 'paid'">{{ details.status }}</span></div>
+            <div><small>INVOICE DATE</small><strong>{{ formattedDate(details.invoiceDate) }}</strong></div>
+            <div><small>DUE DATE</small><strong>{{ formattedDate(details.dueDate) }}</strong></div>
+          </div>
+
+          <section class="invoice-detail-lines" aria-label="Invoice line items">
+            <header class="invoice-detail-section-heading">
+              <div><span class="mini-label">LINE ITEMS</span><strong>Invoice breakdown</strong></div>
+              <span>{{ details.lines.length }} {{ details.lines.length === 1 ? 'line' : 'lines' }}</span>
+            </header>
+            <div class="management-table-scroll">
+              <table class="management-table">
+                <thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Tax</th><th>Line total</th></tr></thead>
+                <tbody>
+                  @for (line of details.lines; track line.id) {
+                    <tr>
+                      <td><strong>{{ line.description }}</strong></td>
+                      <td>{{ line.quantity }}</td>
+                      <td>{{ formattedAmount(line.unitPrice, details.currencyCode) }}</td>
+                      <td>{{ formattedAmount(line.taxAmount, details.currencyCode) }}</td>
+                      <td><strong>{{ formattedAmount(line.grossAmount, details.currencyCode) }}</strong></td>
+                    </tr>
+                  } @empty {
+                    <tr><td class="management-empty" colspan="5">No invoice lines found.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="invoice-detail-totals">
+            <div><span>Subtotal</span><strong>{{ formattedAmount(details.netTotal, details.currencyCode) }}</strong></div>
+            <div><span>Tax</span><strong>{{ formattedAmount(details.taxTotal, details.currencyCode) }}</strong></div>
+            <div class="invoice-detail-grand-total"><span>Invoice total</span><strong>{{ formattedAmount(details.grandTotal, details.currencyCode) }}</strong></div>
+            <div><span>Paid</span><strong>{{ formattedAmount(details.allocatedTotal, details.currencyCode) }}</strong></div>
+            <div><span>Credited</span><strong>{{ formattedAmount(details.creditedTotal, details.currencyCode) }}</strong></div>
+            <div><span>Refunded</span><strong>{{ formattedAmount(details.refundedTotal, details.currencyCode) }}</strong></div>
+          </div>
+        }
+      </section>
+    </div>
+  }
+</main>

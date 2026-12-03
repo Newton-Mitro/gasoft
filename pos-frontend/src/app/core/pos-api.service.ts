@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import {
   Observable,
@@ -44,6 +44,89 @@ export interface PosCustomer {
   isCustomer: boolean;
   email?: string | null;
   phone?: string | null;
+}
+
+export interface PosPage<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+export interface PosStoreOrderLine {
+  productId: number;
+  sku: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+  variantOptions?: Record<string, string> | null;
+}
+
+export interface PosStoreOrder {
+  id: number;
+  orderNumber: string;
+  status: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  region: string | null;
+  postalCode: string | null;
+  countryCode: string;
+  currencyCode: string;
+  subtotal: number;
+  discountTotal: number;
+  shippingTotal: number;
+  taxTotal: number;
+  grandTotal: number;
+  createdAt: string;
+  fulfilledAt: string | null;
+  salesInvoiceId: number | null;
+  lines: PosStoreOrderLine[];
+  deliveryMethod: string;
+  couponCode: string | null;
+}
+
+export interface PosSalesInvoice {
+  id: number;
+  partyId: number;
+  invoiceNumber: string;
+  invoiceDate: string;
+  dueDate: string;
+  currencyCode: string;
+  grandTotal: number;
+  allocatedTotal: number;
+  creditedTotal: number;
+  refundedTotal: number;
+  status: string;
+  customerName?: string | null;
+  customerNumber?: string | null;
+}
+
+export interface PosSalesInvoiceLine {
+  id: number;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  netAmount: number;
+  taxRatePercent: number;
+  taxAmount: number;
+  grossAmount: number;
+}
+
+export interface PosSalesInvoiceDetails extends PosSalesInvoice {
+  companyId: number;
+  journalEntryId: number | null;
+  exchangeRate: number;
+  netTotal: number;
+  taxTotal: number;
+  lines: PosSalesInvoiceLine[];
 }
 
 export interface CreatePosCustomerInput {
@@ -258,6 +341,19 @@ export class PosApiService {
     })));
   }
 
+  loadCustomersPage(page: number, pageSize: number, search: string): Observable<PosPage<PosCustomer>> {
+    let params = new HttpParams()
+      .set('page', page)
+      .set('pageSize', pageSize)
+      .set('isCustomer', true);
+    if (search.trim()) params = params.set('search', search.trim());
+    return this.withLoadTimeout(
+      this.http.get<unknown>('/api/v1/parties/page', { params })
+        .pipe(map(value => pageResult(value, isCustomer, 'customers'))),
+      'customers',
+    );
+  }
+
   createCustomer(customer: CreatePosCustomerInput): Observable<PosCustomer> {
     return this.http.post<unknown>('/api/v1/parties', {
       ...customer,
@@ -291,6 +387,50 @@ export class PosApiService {
 
   checkout(companyId: number, payload: PosSaleInput): Observable<PosSaleResult> {
     return this.http.post<PosSaleResult>(this.companyUrl(companyId, 'pos/checkout'), payload);
+  }
+
+  loadStoreOrdersPage(companyId: number, page: number, pageSize: number): Observable<PosPage<PosStoreOrder>> {
+    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    return this.withLoadTimeout(
+      this.http.get<unknown>(this.companyUrl(companyId, 'commerce/orders/page'), { params })
+        .pipe(map(value => pageResult(value, isStoreOrder, 'store orders'))),
+      'store orders',
+    );
+  }
+
+  updateStoreOrderStatus(
+    companyId: number,
+    orderId: number,
+    status: string,
+    paymentReceived = false,
+  ): Observable<PosStoreOrder> {
+    return this.http.post<unknown>(
+      this.companyUrl(companyId, `commerce/orders/${orderId}/status`),
+      { status, paymentReceived },
+    ).pipe(map(value => {
+      if (!isStoreOrder(value)) throw new Error('The updated store order response is invalid.');
+      return value;
+    }));
+  }
+
+  loadSalesInvoicesPage(companyId: number, page: number, pageSize: number): Observable<PosPage<PosSalesInvoice>> {
+    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    return this.withLoadTimeout(
+      this.http.get<unknown>(this.companyUrl(companyId, 'sales-invoices/page'), { params })
+        .pipe(map(value => pageResult(value, isSalesInvoice, 'sales invoices'))),
+      'sales invoices',
+    );
+  }
+
+  loadSalesInvoice(companyId: number, invoiceId: number): Observable<PosSalesInvoiceDetails> {
+    return this.withLoadTimeout(
+      this.http.get<unknown>(this.companyUrl(companyId, `sales-invoices/${invoiceId}`))
+        .pipe(map(value => {
+          if (!isSalesInvoiceDetails(value)) throw new Error('The sales invoice details response is invalid.');
+          return value;
+        })),
+      'sales invoice details',
+    );
   }
 
   startSslCommerzPayment(
@@ -361,6 +501,129 @@ function rows<T>(value: unknown, isValid: (row: unknown) => row is T, label: str
   if (!source) throw new Error(`The ${label} response has an unsupported format.`);
   if (!source.every(isValid)) throw new Error(`The ${label} response contains an invalid record.`);
   return source;
+}
+
+function pageResult<T>(value: unknown, isValid: (row: unknown) => row is T, label: string): PosPage<T> {
+  if (!isRecord(value) ||
+      !isSafeInteger(value['page']) ||
+      !isSafeInteger(value['pageSize']) ||
+      !isSafeInteger(value['totalCount']) ||
+      !isSafeInteger(value['totalPages']) ||
+      !Array.isArray(value['items'])) {
+    throw new Error(`The ${label} page response has an unsupported format.`);
+  }
+  const items: T[] = [];
+  for (const item of value['items']) {
+    if (!isValid(item)) throw new Error(`The ${label} page response contains an invalid item.`);
+    items.push(item);
+  }
+  return {
+    items,
+    page: value['page'],
+    pageSize: value['pageSize'],
+    totalCount: value['totalCount'],
+    totalPages: value['totalPages'],
+  };
+}
+
+function isStoreOrder(value: unknown): value is PosStoreOrder {
+  if (!isRecord(value) || !Array.isArray(value['lines'])) return false;
+  return Number.isSafeInteger(value['id']) &&
+    typeof value['orderNumber'] === 'string' &&
+    typeof value['status'] === 'string' &&
+    typeof value['paymentMethod'] === 'string' &&
+    typeof value['paymentStatus'] === 'string' &&
+    typeof value['customerName'] === 'string' &&
+    typeof value['customerEmail'] === 'string' &&
+    typeof value['customerPhone'] === 'string' &&
+    typeof value['addressLine1'] === 'string' &&
+    isNullableString(value['addressLine2']) &&
+    typeof value['city'] === 'string' &&
+    isNullableString(value['region']) &&
+    isNullableString(value['postalCode']) &&
+    typeof value['countryCode'] === 'string' &&
+    typeof value['currencyCode'] === 'string' &&
+    isFiniteNumber(value['subtotal']) &&
+    isFiniteNumber(value['discountTotal']) &&
+    isFiniteNumber(value['shippingTotal']) &&
+    isFiniteNumber(value['taxTotal']) &&
+    isFiniteNumber(value['grandTotal']) &&
+    typeof value['createdAt'] === 'string' &&
+    isNullableString(value['fulfilledAt']) &&
+    (value['salesInvoiceId'] === null || isSafeInteger(value['salesInvoiceId'])) &&
+    typeof value['deliveryMethod'] === 'string' &&
+    isNullableString(value['couponCode']) &&
+    value['lines'].every(isStoreOrderLine);
+}
+
+function isStoreOrderLine(value: unknown): value is PosStoreOrderLine {
+  return isRecord(value) &&
+    Number.isSafeInteger(value['productId']) &&
+    typeof value['sku'] === 'string' &&
+    typeof value['name'] === 'string' &&
+    isFiniteNumber(value['quantity']) &&
+    isFiniteNumber(value['unitPrice']) &&
+    isFiniteNumber(value['total']) &&
+    (value['variantOptions'] === undefined ||
+      value['variantOptions'] === null ||
+      isStringRecord(value['variantOptions']));
+}
+
+function isSalesInvoice(value: unknown): value is PosSalesInvoice {
+  return isRecord(value) &&
+    Number.isSafeInteger(value['id']) &&
+    Number.isSafeInteger(value['partyId']) &&
+    typeof value['invoiceNumber'] === 'string' &&
+    typeof value['invoiceDate'] === 'string' &&
+    typeof value['dueDate'] === 'string' &&
+    typeof value['currencyCode'] === 'string' &&
+    isFiniteNumber(value['grandTotal']) &&
+    isFiniteNumber(value['allocatedTotal']) &&
+    isFiniteNumber(value['creditedTotal']) &&
+    isFiniteNumber(value['refundedTotal']) &&
+    typeof value['status'] === 'string' &&
+    (value['customerName'] === undefined || isNullableString(value['customerName'])) &&
+    (value['customerNumber'] === undefined || isNullableString(value['customerNumber']));
+}
+
+function isSalesInvoiceDetails(value: unknown): value is PosSalesInvoiceDetails {
+  return isSalesInvoice(value) &&
+    isRecord(value) &&
+    isSafeInteger(value['companyId']) &&
+    (value['journalEntryId'] === null || isSafeInteger(value['journalEntryId'])) &&
+    isFiniteNumber(value['exchangeRate']) &&
+    isFiniteNumber(value['netTotal']) &&
+    isFiniteNumber(value['taxTotal']) &&
+    Array.isArray(value['lines']) &&
+    value['lines'].every(isSalesInvoiceLine);
+}
+
+function isSalesInvoiceLine(value: unknown): value is PosSalesInvoiceLine {
+  return isRecord(value) &&
+    isSafeInteger(value['id']) &&
+    typeof value['description'] === 'string' &&
+    isFiniteNumber(value['quantity']) &&
+    isFiniteNumber(value['unitPrice']) &&
+    isFiniteNumber(value['netAmount']) &&
+    isFiniteNumber(value['taxRatePercent']) &&
+    isFiniteNumber(value['taxAmount']) &&
+    isFiniteNumber(value['grossAmount']);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isSafeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value);
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string';
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.values(value).every(item => typeof item === 'string');
 }
 
 function isItem(value: unknown): value is PosItem {

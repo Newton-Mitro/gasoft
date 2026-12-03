@@ -1,0 +1,142 @@
+<main class="terminal management-terminal">
+  <pos-workspace-header />
+  <section class="work-area management-work-area">
+    <div class="page-intro management-intro">
+      <div><p class="eyebrow">POS WORKSPACE <span>/</span> FULFILLMENT</p><h1>Store orders<span>.</span></h1></div>
+      <div class="intro-meta"><span class="currency-tag">ORDER QUEUE</span></div>
+    </div>
+
+    @if (error) {
+      <div class="notice" role="alert"><span>!</span><p>{{ error }}</p><button type="button" (click)="error = ''" aria-label="Dismiss message">×</button></div>
+    }
+
+    <section class="management-panel" aria-label="Store orders" [attr.aria-busy]="loading || updatingOrderId !== null">
+      <header class="management-panel-heading">
+        <div><span class="mini-label">STOREFRONT ORDERS</span><strong>{{ totalCount }} {{ totalCount === 1 ? 'order' : 'orders' }}</strong></div>
+        <span class="management-page-count">{{ firstItem }}–{{ lastItem }} of {{ totalCount }}</span>
+      </header>
+      <div class="management-table-scroll">
+        <table class="management-table register-table orders-table">
+          <thead><tr><th>Order</th><th>Customer & delivery</th><th>Payment</th><th>Status</th><th>Total</th><th>Next step</th><th>View</th></tr></thead>
+          <tbody>
+            @for (order of orders; track order.id) {
+              <tr>
+                <td>
+                  <strong>{{ order.orderNumber }}</strong><small>{{ formattedDate(order.createdAt) }}</small>
+                </td>
+                <td>
+                  <strong>{{ order.customerName }}</strong><small>{{ order.customerEmail }} · {{ order.customerPhone }}</small>
+                </td>
+                <td><span class="status-badge" [class.status-paid]="order.paymentStatus.toLowerCase() === 'paid'" [class.status-failed]="isFailedOrder(order)">{{ order.paymentStatus }}</span><small>{{ order.paymentMethod }}</small></td>
+                <td><span class="status-badge" [class.status-complete]="order.status === 'Delivered'" [class.status-failed]="isFailedOrder(order)">{{ displayOrderStatus(order.status) }}</span></td>
+                <td><strong>{{ formattedAmount(order.grandTotal, order.currencyCode) }}</strong></td>
+                <td>
+                  <div class="order-actions-cell">
+                    @if (nextAction(order); as action) {
+                      <button class="secondary-button order-action" type="button" [disabled]="updatingOrderId !== null || loading" (click)="updateStatus(order)">
+                        {{ updatingOrderId === order.id ? 'Updating…' : action.label }}
+                      </button>
+                    } @else if (isFailedOrder(order)) {
+                      <span class="management-muted status-failed-text" aria-label="Blocked because payment failed">Blocked</span>
+                    } @else if (order.status === 'PendingPayment') {
+                      <span class="management-muted">Awaiting payment</span>
+                    } @else if (order.status === 'Delivered') {
+                      <span class="management-muted">Fulfilled</span>
+                    } @else {
+                      <span class="management-muted">No action available</span>
+                    }
+                  </div>
+                </td>
+                <td><button class="secondary-button register-view-button order-view-button" type="button" [attr.aria-label]="'View order ' + order.orderNumber" (click)="showOrder(order)">View <span aria-hidden="true">→</span></button></td>
+              </tr>
+            } @empty {
+              <tr><td class="management-empty" colspan="7">{{ loading ? 'Loading store orders…' : 'No store orders found.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="management-pagination">
+        <span>Page {{ totalPages === 0 ? 0 : page }} of {{ totalPages }}</span>
+        <div><button class="secondary-button" type="button" [disabled]="loading || updatingOrderId !== null || page <= 1" (click)="loadPage(page - 1)">Previous</button><button class="secondary-button" type="button" [disabled]="loading || updatingOrderId !== null || page >= totalPages" (click)="loadPage(page + 1)">Next</button></div>
+      </footer>
+    </section>
+  </section>
+
+  @if (viewingOrder; as order) {
+    <div class="overlay order-detail-overlay">
+      <section class="store-order-dialog" role="dialog" aria-modal="true" aria-labelledby="store-order-detail-title">
+        <header class="dialog-heading store-order-dialog-heading">
+          <div>
+            <span class="mini-label">STOREFRONT ORDER</span>
+            <h2 id="store-order-detail-title">{{ order.orderNumber }}</h2>
+            <p>{{ formattedDate(order.createdAt) }} · {{ order.deliveryMethod }}</p>
+          </div>
+          <button class="close-button" type="button" aria-label="Close order details" (click)="closeOrder()">×</button>
+        </header>
+
+        <div class="store-order-dialog-body">
+          <div class="store-order-facts">
+            <section class="store-order-info-card" aria-label="Customer details">
+              <span class="mini-label">CUSTOMER</span>
+              <strong>{{ order.customerName }}</strong>
+              <span>{{ order.customerEmail || 'Email not provided' }}</span>
+              <span>{{ order.customerPhone || 'Phone not provided' }}</span>
+            </section>
+            <section class="store-order-info-card" aria-label="Delivery details">
+              <span class="mini-label">DELIVERY</span>
+              <strong>{{ order.deliveryMethod }}</strong>
+              <span>{{ order.addressLine1 }}@if (order.addressLine2) {, {{ order.addressLine2 }}}</span>
+              <span>{{ order.city }}@if (order.region) {, {{ order.region }}}@if (order.postalCode) { {{ order.postalCode }}} · {{ order.countryCode }}</span>
+              @if (order.couponCode) { <span class="order-coupon">Coupon {{ order.couponCode }}</span> }
+            </section>
+            <section class="store-order-info-card" aria-label="Payment details">
+              <span class="mini-label">PAYMENT</span>
+              <strong>{{ order.paymentMethod }}</strong>
+              <span class="status-badge" [class.status-paid]="order.paymentStatus.toLowerCase() === 'paid'" [class.status-failed]="isFailedOrder(order)">{{ order.paymentStatus }}</span>
+              <span>Order status: {{ displayOrderStatus(order.status) }}</span>
+            </section>
+          </div>
+
+          <section class="store-order-items" aria-label="Order items">
+            <header class="store-order-section-heading">
+              <div><span class="mini-label">ORDER CONTENTS</span><strong>Items</strong></div>
+              <span>{{ order.lines.length }} {{ order.lines.length === 1 ? 'item' : 'items' }}</span>
+            </header>
+            <div class="management-table-scroll">
+              <table class="management-table">
+                <thead><tr><th>Product</th><th>Unit price</th><th>Quantity</th><th>Total</th></tr></thead>
+                <tbody>
+                  @for (line of order.lines; track $index) {
+                    <tr>
+                      <td>
+                        <strong>{{ line.name }}</strong>
+                        @if (formatVariantOptions(line.variantOptions); as variants) {
+                          <small>{{ line.sku }} · {{ variants }}</small>
+                        } @else {
+                          <small>{{ line.sku }}</small>
+                        }
+                      </td>
+                      <td>{{ formattedAmount(line.unitPrice, order.currencyCode) }}</td>
+                      <td>{{ line.quantity }}</td>
+                      <td><strong>{{ formattedAmount(line.total, order.currencyCode) }}</strong></td>
+                    </tr>
+                  } @empty {
+                    <tr><td class="management-empty" colspan="4">No order items found.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="store-order-totals">
+            <div><span>Subtotal</span><strong>{{ formattedAmount(order.subtotal, order.currencyCode) }}</strong></div>
+            <div><span>Discount</span><strong>−{{ formattedAmount(order.discountTotal, order.currencyCode) }}</strong></div>
+            <div><span>Shipping</span><strong>{{ formattedAmount(order.shippingTotal, order.currencyCode) }}</strong></div>
+            <div><span>Tax</span><strong>{{ formattedAmount(order.taxTotal, order.currencyCode) }}</strong></div>
+            <div class="store-order-grand-total"><span>Order total</span><strong>{{ formattedAmount(order.grandTotal, order.currencyCode) }}</strong></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  }
+</main>

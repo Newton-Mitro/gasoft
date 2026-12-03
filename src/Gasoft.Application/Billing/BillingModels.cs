@@ -122,7 +122,9 @@ public sealed record InvoiceDto(
     decimal CreditedTotal,
     decimal RefundedTotal,
     string Status,
-    IReadOnlyList<DocumentLineDto> Lines);
+    IReadOnlyList<DocumentLineDto> Lines,
+    string? CustomerName = null,
+    string? CustomerNumber = null);
 
 public sealed record SalesQuoteDto(
     long Id,

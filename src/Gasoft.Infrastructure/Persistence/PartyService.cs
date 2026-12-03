@@ -68,12 +68,22 @@ public sealed class PartyService(AppDbContext dbContext, ICurrentTenant currentT
         int pageSize,
         CancellationToken cancellationToken,
         bool? isCustomer = null,
-        bool? isSupplier = null)
+        bool? isSupplier = null,
+        string? search = null)
     {
         EnsureTenant();
         var parties = dbContext.Parties.AsNoTracking();
         if (isCustomer is true) parties = parties.Where(party => party.IsCustomer);
         if (isSupplier is true) parties = parties.Where(party => party.IsSupplier);
+        var term = search?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(term))
+        {
+            parties = parties.Where(party =>
+                party.PartyNo.ToLower().Contains(term) ||
+                party.DisplayName.ToLower().Contains(term) ||
+                (party.Email != null && party.Email.ToLower().Contains(term)) ||
+                (party.Phone != null && party.Phone.ToLower().Contains(term)));
+        }
 
         return await PagedQuery.ToPageAsync(
             parties

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { PosApiService, PosSettings } from './pos-api.service';
+import { PosApiService, PosSalesInvoiceDetails, PosSettings } from './pos-api.service';
 
 describe('PosApiService', () => {
   let api: PosApiService;
@@ -63,5 +63,76 @@ describe('PosApiService', () => {
     http.expectOne({ method: 'GET', url: '/api/v1/companies/1/pos/settings' }).flush(settings);
 
     expect(loaded).toEqual(settings);
+  });
+
+  it('accepts invoice pages from APIs that do not yet include optional customer identity', () => {
+    let loaded: unknown;
+    api.loadSalesInvoicesPage(1, 1, 25).subscribe(value => loaded = value);
+    http.expectOne(request =>
+      request.method === 'GET' &&
+      request.url === '/api/v1/companies/1/sales-invoices/page' &&
+      request.params.get('page') === '1' &&
+      request.params.get('pageSize') === '25',
+    ).flush({
+      items: [{
+        id: 12,
+        partyId: 7,
+        invoiceNumber: 'INV-12',
+        invoiceDate: '2026-12-01',
+        dueDate: '2026-12-15',
+        currencyCode: 'BDT',
+        grandTotal: 125,
+        allocatedTotal: 50,
+        creditedTotal: 0,
+        refundedTotal: 0,
+        status: 'Posted',
+        lines: [],
+      }],
+      page: 1,
+      pageSize: 1,
+      totalCount: 1,
+      totalPages: 1,
+    });
+
+    expect(loaded).toMatchObject({
+      items: [{ invoiceNumber: 'INV-12' }],
+    });
+  });
+
+  it('loads validated invoice details by invoice id', () => {
+    const details: PosSalesInvoiceDetails = {
+      id: 12,
+      companyId: 1,
+      partyId: 7,
+      journalEntryId: 4,
+      invoiceNumber: 'INV-12',
+      invoiceDate: '2026-12-01',
+      dueDate: '2026-12-15',
+      currencyCode: 'BDT',
+      exchangeRate: 1,
+      netTotal: 100,
+      taxTotal: 25,
+      grandTotal: 125,
+      allocatedTotal: 50,
+      creditedTotal: 10,
+      refundedTotal: 5,
+      status: 'Posted',
+      lines: [{
+        id: 44,
+        description: 'Office supplies',
+        quantity: 2,
+        unitPrice: 50,
+        netAmount: 100,
+        taxRatePercent: 25,
+        taxAmount: 25,
+        grossAmount: 125,
+      }],
+    };
+    let loaded: PosSalesInvoiceDetails | undefined;
+
+    api.loadSalesInvoice(1, 12).subscribe(value => loaded = value);
+    http.expectOne({ method: 'GET', url: '/api/v1/companies/1/sales-invoices/12' }).flush(details);
+
+    expect(loaded).toEqual(details);
   });
 });

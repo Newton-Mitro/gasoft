@@ -1764,6 +1764,7 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     PaymentNumber = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     Direction = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
                     PaymentMethod = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                    ExternalReference = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: true),
                     PaymentDate = table.Column<DateOnly>(type: "date", nullable: false),
                     CurrencyCode = table.Column<string>(type: "character(3)", fixedLength: true, maxLength: 3, nullable: false),
                     ExchangeRate = table.Column<decimal>(type: "numeric(20,10)", precision: 20, scale: 10, nullable: false),
