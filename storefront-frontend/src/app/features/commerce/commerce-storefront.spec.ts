@@ -200,7 +200,7 @@ describe('CommerceStorefront checkout', () => {
       products: createProducts(1),
     };
     page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
-    page.checkoutOpen = true;
+    page.page = 'checkout';
     page.checkoutStep = 3;
     page.selectedPaymentMethod = 'Stripe';
     page.checkoutQuote = {
@@ -219,7 +219,7 @@ describe('CommerceStorefront checkout', () => {
     page.submitCheckout(new NgForm([], []));
 
     expect(page.checkoutMessage).toContain('could not submit your order');
-    expect(page.checkoutOpen).toBe(true);
+    expect(page.page).toBe('checkout');
     expect(page.submitting).toBe(false);
     expect(api.createPublicOrder).toHaveBeenCalledWith(
       'apple',
@@ -314,6 +314,7 @@ describe('CommerceStorefront checkout', () => {
     page.loading = false;
 
     page.beginCheckout();
+    page.page = 'checkout';
     page.checkoutStep = 3;
     fixture.detectChanges();
 
@@ -336,6 +337,7 @@ describe('CommerceStorefront checkout', () => {
     page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
     page.loading = false;
     page.beginCheckout();
+    page.page = 'checkout';
     page.checkoutStep = 3;
     fixture.detectChanges();
 
@@ -347,7 +349,7 @@ describe('CommerceStorefront checkout', () => {
       .toContain('Continue to secure payment');
   });
 
-  it('shows enabled gateways on the cart and preserves the selected option into checkout', () => {
+  it('shows cart items in the drawer and routes checkout to its own page', () => {
     page.page = 'cart';
     page.store = {
       storeSlug: 'apple',
@@ -363,18 +365,17 @@ describe('CommerceStorefront checkout', () => {
     page.selectedPaymentMethod = 'Stripe';
     fixture.detectChanges();
 
-    const options = [...fixture.nativeElement.querySelectorAll('.cart-payment-option')]
-      .map(option => option.textContent);
-    expect(options.some(label => label?.includes('Cash on delivery'))).toBe(true);
-    expect(options.some(label => label?.includes('SSLCOMMERZ'))).toBe(true);
-    expect(options.some(label => label?.includes('Stripe'))).toBe(true);
+    expect(fixture.nativeElement.querySelector('.cart-drawer')?.textContent).toContain('Item 01');
+    expect(fixture.nativeElement.querySelector('.cart-drawer')?.textContent).toContain('Subtotal');
+    expect(fixture.nativeElement.querySelector('.store-cart-page')).toBeNull();
 
     page.beginCheckout();
     expect(page.selectedPaymentMethod).toBe('Stripe');
-    expect(page.checkoutOpen).toBe(true);
+    expect(page.cartDrawerOpen).toBe(false);
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/checkout']);
   });
 
-  it('shows enabled online providers in the empty cart state', () => {
+  it('shows an empty state inside the cart drawer', () => {
     page.page = 'cart';
     page.store = {
       storeSlug: 'apple',
@@ -388,9 +389,75 @@ describe('CommerceStorefront checkout', () => {
     page.loading = false;
     fixture.detectChanges();
 
-    const paymentNote = fixture.nativeElement.querySelector('.cart-payment-note');
-    expect(paymentNote?.textContent).toContain('SSLCOMMERZ');
-    expect(paymentNote?.textContent).toContain('STRIPE');
+    expect(fixture.nativeElement.querySelector('.cart-drawer-empty')?.textContent)
+      .toContain('Your bag is taking a breather.');
+  });
+
+  it('renders checkout in the page instead of a modal', () => {
+    page.page = 'checkout';
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: createProducts(1),
+    };
+    page.cart.set('1:[]', { productId: 1, quantity: 2, variantOptions: {} });
+    page.loading = false;
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.store-checkout-main')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.checkout-page-panel')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.checkout-order-sidebar')?.textContent)
+      .toContain('Item 01');
+    expect(fixture.nativeElement.querySelector('.checkout-backdrop')).toBeNull();
+  });
+
+  it('initializes delivery and payment defaults when checkout is opened directly', () => {
+    routeState.snapshot.routeConfig.path = 'shop/:storeSlug/checkout';
+    page.storeSlug = 'apple';
+    page.page = 'checkout';
+    TestBed.inject(CommerceCartService).forStore('apple').set('1:[]', {
+      productId: 1,
+      quantity: 1,
+      variantOptions: {},
+    });
+    api.getPublicStore.mockReturnValue(of({
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      homeCountryCode: 'CA',
+      cashOnDeliveryEnabled: false,
+      sslCommerzEnabled: true,
+      stripeEnabled: true,
+      deliveryMethods: [{ name: 'Express', charge: 5 }],
+      products: createProducts(1),
+    }));
+
+    fixture.detectChanges();
+
+    expect(page.checkoutStep).toBe(2);
+    expect(page.selectedDeliveryMethod).toBe('Express');
+    expect(page.selectedPaymentMethod).toBe('SslCommerz');
+    expect(page.customer.countryCode).toBe('CA');
+  });
+
+  it('returns to the store when the last item is removed during checkout', () => {
+    page.page = 'checkout';
+    page.storeSlug = 'apple';
+    page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
+
+    page.removeFromCart({
+      key: '1:[]',
+      product: createProducts(1)[0],
+      quantity: 1,
+      variantOptions: {},
+    });
+
+    expect(page.cart.size).toBe(0);
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/']);
   });
 
   it('filters products by category and searches product descriptions', () => {
@@ -510,6 +577,7 @@ describe('CommerceStorefront checkout', () => {
     expect(toast.success).toHaveBeenCalledWith('Test product added to bag.', {
       className: 'store-toast store-toast-success',
     });
+    expect(page.cartDrawerOpen).toBe(false);
   });
 
   it('keeps each store cart when navigating between storefront pages', () => {

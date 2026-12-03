@@ -9,6 +9,6 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(),
-    provideHotToastConfig({ position: 'top-right', duration: 4000, dismissible: true }),
+    provideHotToastConfig({ position: 'bottom-right', duration: 4000, dismissible: true }),
   ],
 };

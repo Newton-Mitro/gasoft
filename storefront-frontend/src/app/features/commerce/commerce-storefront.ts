@@ -50,6 +50,7 @@ const STRIPE_STATUS_POLL_MAX_ATTEMPTS = 20;
 
 type CustomerAccountMode = 'login' | 'register' | 'forgot' | 'reset';
 type CheckoutStep = 1 | 2 | 3;
+type StorefrontPage = 'home' | 'collection' | 'about' | 'cart' | 'checkout' | 'product' | 'account' | 'profile' | 'orders';
 
 @Component({
   selector: 'commerce-storefront',
@@ -65,7 +66,18 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   @Input() storeSlug = '';
   @Input() orderNumber: string | null = null;
   @Input() productId: string | null = null;
-  @Input() page: 'home' | 'collection' | 'about' | 'cart' | 'product' | 'account' | 'profile' | 'orders' = 'home';
+  private currentPage: StorefrontPage = 'home';
+  @Input() set page(value: StorefrontPage) {
+    this.currentPage = value;
+    if (value === 'cart') this.cartDrawerOpen = true;
+    if (value === 'checkout') {
+      this.cartDrawerOpen = false;
+      this.checkoutStep = 2;
+    } else if (value !== 'cart') this.cartDrawerOpen = false;
+  }
+  get page(): StorefrontPage {
+    return this.currentPage;
+  }
   store: PublicStore | null = null;
   order: CommerceOrder | null = null;
   cart = new Map<string, CommerceCartEntry>();
@@ -77,7 +89,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   ordersLoading = false;
   error = '';
   accountMessage = '';
-  checkoutOpen = false;
+  cartDrawerOpen = false;
   checkoutStep: CheckoutStep = 1;
   checkoutMessage = '';
   readonly checkoutSteps: { id: CheckoutStep; label: string }[] = [
@@ -281,8 +293,8 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     return this.isStoreScopedRoute ? ['/shop', this.storeSlug, 'about'] : ['/about'];
   }
 
-  get cartRoute(): string[] {
-    return this.isStoreScopedRoute ? ['/shop', this.storeSlug, 'cart'] : ['/cart'];
+  get checkoutRoute(): string[] {
+    return this.isStoreScopedRoute ? ['/shop', this.storeSlug, 'checkout'] : ['/checkout'];
   }
 
   get accountRoute(): string[] {
@@ -406,22 +418,36 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       if (entry) this.cart.set(line.key, { ...entry, quantity: boundedQuantity });
     }
     this.invalidateCoupon();
+    this.closeCheckoutIfCartEmpty();
   }
 
   decreaseQuantity(line: CartLine): void {
     this.setQuantity(line, line.quantity - 1);
-    if (!this.cartCount) this.checkoutOpen = false;
   }
 
   removeFromCart(line: CartLine): void {
     this.cart.delete(line.key);
     this.invalidateCoupon();
-    if (!this.cartCount) this.checkoutOpen = false;
+    this.closeCheckoutIfCartEmpty();
   }
 
   clearCart(): void {
     this.cart.clear();
-    this.checkoutOpen = false;
+    this.closeCheckoutIfCartEmpty();
+  }
+
+  openCartDrawer(): void {
+    this.cartDrawerOpen = true;
+  }
+
+  closeCartDrawer(): void {
+    this.cartDrawerOpen = false;
+  }
+
+  private closeCheckoutIfCartEmpty(): void {
+    if (this.cartCount) return;
+    this.cartDrawerOpen = false;
+    if (this.page === 'checkout') void this.router.navigate(this.storeRoute);
   }
 
   addToCart(product: StoreProduct): void {
@@ -468,8 +494,16 @@ export class CommerceStorefront implements OnInit, OnDestroy {
 
   beginCheckout(): void {
     if (!this.cartCount || !this.store) return;
+    this.initializeCheckout();
+    this.cartDrawerOpen = false;
+    void this.router.navigate(this.checkoutRoute);
+  }
+
+  private initializeCheckout(): void {
+    const store = this.store;
+    if (!store) return;
     this.invalidateCheckoutQuote();
-    this.checkoutStep = 1;
+    this.checkoutStep = 2;
     this.checkoutMessage = '';
     this.couponMessage = '';
     if (!this.availableDeliveryMethods.some(method => method.name === this.selectedDeliveryMethod)) {
@@ -480,14 +514,17 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       this.customer.email = this.customerSession.email;
     }
     const availablePaymentMethods = [
-      this.store.cashOnDeliveryEnabled ? 'CashOnDelivery' : null,
-      this.store.sslCommerzEnabled ? 'SslCommerz' : null,
-      this.store.stripeEnabled ? 'Stripe' : null,
+      store.cashOnDeliveryEnabled ? 'CashOnDelivery' : null,
+      store.sslCommerzEnabled ? 'SslCommerz' : null,
+      store.stripeEnabled ? 'Stripe' : null,
     ].filter((method): method is string => method !== null);
     if (!availablePaymentMethods.includes(this.selectedPaymentMethod)) {
       this.selectedPaymentMethod = availablePaymentMethods[0] ?? '';
     }
-    this.checkoutOpen = true;
+  }
+
+  closeCheckout(): void {
+    void this.router.navigate(this.storeRoute);
   }
 
   get availableDeliveryMethods(): Array<{ name: string; charge: number }> {
@@ -791,7 +828,6 @@ export class CommerceStorefront implements OnInit, OnDestroy {
         }
         this.order = order;
         this.orderNumber = order.orderNumber;
-        this.checkoutOpen = false;
         this.cart.clear();
         window.history.replaceState(
           {},
@@ -855,12 +891,18 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     this.api.getPublicStore(this.storeSlug).subscribe({
       next: store => {
         this.store = store;
+        if (this.page === 'checkout' && !this.cartCount) {
+          this.loading = false;
+          void this.router.navigate(this.storeRoute);
+          return;
+        }
         if (!this.customer.countryCode && store.homeCountryCode) {
           this.customer = { ...this.customer, countryCode: store.homeCountryCode };
         }
         if (!this.availableDeliveryMethods.some(method => method.name === this.selectedDeliveryMethod)) {
           this.selectedDeliveryMethod = this.availableDeliveryMethods[0]?.name ?? '';
         }
+        if (this.page === 'checkout') this.initializeCheckout();
         this.setStoreFavicon(store.logoUrl);
         this.loading = false;
         this.changeDetector.markForCheck();

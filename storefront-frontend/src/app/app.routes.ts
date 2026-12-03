@@ -26,6 +26,11 @@ export const routes: Routes = [
     loadComponent: loadStorefront,
   },
   {
+    path: 'checkout',
+    data: { page: 'checkout' },
+    loadComponent: loadStorefront,
+  },
+  {
     path: 'account/profile',
     pathMatch: 'full',
     data: { page: 'profile' },
@@ -65,6 +70,11 @@ export const routes: Routes = [
   {
     path: 'shop/:storeSlug/cart',
     data: { page: 'cart' },
+    loadComponent: loadStorefront,
+  },
+  {
+    path: 'shop/:storeSlug/checkout',
+    data: { page: 'checkout' },
     loadComponent: loadStorefront,
   },
   {

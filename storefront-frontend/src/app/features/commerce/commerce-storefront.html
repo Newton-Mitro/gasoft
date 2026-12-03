@@ -1,4 +1,4 @@
-<div class="store-shell">
+<div class="store-shell" [class.checkout-page-active]="page === 'checkout' && !orderNumber">
   <header class="store-header">
     <a class="store-brand" [routerLink]="storeRoute">
       @if (store?.logoUrl) {
@@ -11,7 +11,7 @@
         <small>THE OFFICIAL STORE</small>
       </span>
     </a>
-    @if (store && !orderNumber) {
+    @if (store && !orderNumber && page !== 'checkout') {
       <nav class="store-nav" aria-label="Store navigation">
         <a [routerLink]="collectionRoute" [attr.aria-current]="page === 'collection' ? 'page' : null">Shop</a>
         <a [routerLink]="aboutRoute" [attr.aria-current]="page === 'about' ? 'page' : null">Our story</a>
@@ -27,10 +27,10 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" /><path d="M5.2 20c.5-3.5 3.2-5.7 6.8-5.7s6.3 2.2 6.8 5.7" /></svg>
           <span>{{ customerSession ? customerSession.displayName : 'Account' }}</span>
         </a>
-        <a class="bag-button" [routerLink]="cartRoute" [attr.aria-label]="'View shopping bag, ' + cartCount + ' items'">
+        <button class="bag-button" type="button" (click)="openCartDrawer()" [attr.aria-label]="'View shopping bag, ' + cartCount + ' items'">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5.5 8.5h13l1.2 11H4.3l1.2-11Z" /><path d="M9 9V6.8a3 3 0 0 1 6 0V9" /></svg>
           <span class="bag-label">Bag</span><span class="bag-count">{{ cartCount }}</span>
-        </a>
+        </button>
       </div>
     } @else {
       <a class="back-to-shop" [routerLink]="storeRoute">Back to shop <span>→</span></a>
@@ -347,94 +347,6 @@
             <a class="store-button" [routerLink]="storeRoute">Back to the store <span>→</span></a>
           </section>
         }
-      } @else if (page === 'cart') {
-        <section class="store-cart-page" aria-labelledby="cart-title">
-          <div class="store-page-heading store-cart-heading">
-            <span class="store-eyebrow">YOUR EDIT</span>
-            <h1 id="cart-title">Shopping bag</h1>
-            <p>{{ cartCount }} item{{ cartCount === 1 ? '' : 's' }} selected from {{ store.storeName }}.</p>
-            <span class="store-cart-count" aria-hidden="true">{{ cartCount }}</span>
-          </div>
-          @if (cartLines.length) {
-            <div class="store-cart-layout">
-              <div class="store-cart-items">
-                @for (line of cartLines; track line.key) {
-                  <article class="store-cart-item">
-                    <a class="store-cart-image" [routerLink]="productRoute(line.product.id)" [attr.aria-label]="'View ' + line.product.name">
-                      @if (line.product.imageUrl) {
-                        <img [src]="line.product.imageUrl" [alt]="line.product.name" />
-                      } @else {
-                        {{ line.product.name.charAt(0).toUpperCase() }}
-                      }
-                    </a>
-                    <div class="store-cart-details">
-                      <span class="store-eyebrow">{{ line.product.categoryName }}</span>
-                      <a [routerLink]="productRoute(line.product.id)"><strong>{{ line.product.name }}</strong></a>
-                      @for (variant of line.variantOptions | keyvalue; track variant.key) { <small>{{ variant.key }}: {{ variant.value }}</small> }
-                      <small>{{ line.product.unitPrice | currency:line.product.currencyCode:'symbol':'1.2-2' }} · {{ line.product.unitCode }}</small>
-                      <button type="button" class="store-cart-remove" (click)="removeFromCart(line)">Remove</button>
-                    </div>
-                    <div class="store-cart-item-end">
-                      <strong>{{ line.product.unitPrice * line.quantity | currency:line.product.currencyCode:'symbol':'1.2-2' }}</strong>
-                      <span class="store-cart-quantity" [attr.aria-label]="'Quantity: ' + line.quantity">
-                        <button type="button" [attr.aria-label]="'Decrease ' + line.product.name + ' quantity'" (click)="decreaseQuantity(line)">−</button>
-                        <span>{{ line.quantity }}</span>
-                        <button type="button" [attr.aria-label]="'Increase ' + line.product.name + ' quantity'" [disabled]="line.quantity >= 1000" (click)="setQuantity(line, line.quantity + 1)">+</button>
-                      </span>
-                    </div>
-                  </article>
-                }
-              </div>
-              <aside class="store-cart-summary">
-                <div class="store-cart-summary-heading">
-                  <span class="store-eyebrow">YOUR ORDER</span>
-                  <h2>Order summary</h2>
-                </div>
-                <div><span>Subtotal</span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                <p>Taxes and delivery are confirmed at checkout.</p>
-                @if (store.cashOnDeliveryEnabled || store.sslCommerzEnabled || store.stripeEnabled) {
-                  <fieldset class="cart-payment-methods">
-                    <legend>PAYMENT METHOD</legend>
-                    @if (store.cashOnDeliveryEnabled) {
-                      <label class="cart-payment-option"><app-input type="radio" name="cartPaymentMethod" value="CashOnDelivery" [(ngModel)]="selectedPaymentMethod" /><span><strong>Cash on delivery</strong><small>Pay when your order arrives</small></span><b>COD</b></label>
-                    }
-                    @if (store.sslCommerzEnabled) {
-                      <label class="cart-payment-option"><app-input type="radio" name="cartPaymentMethod" value="SslCommerz" [(ngModel)]="selectedPaymentMethod" /><span><strong>SSLCOMMERZ</strong><small>Secure online payment</small></span><b>SSL</b></label>
-                    }
-                    @if (store.stripeEnabled) {
-                      <label class="cart-payment-option"><app-input type="radio" name="cartPaymentMethod" value="Stripe" [(ngModel)]="selectedPaymentMethod" /><span><strong>Stripe</strong><small>Secure online payment</small></span><b>STRIPE</b></label>
-                    }
-                  </fieldset>
-                }
-                <button class="store-button" type="button" (click)="beginCheckout()">Continue to checkout <span>→</span></button>
-                <a [routerLink]="collectionRoute">Continue shopping</a>
-              </aside>
-            </div>
-          } @else {
-            <div class="store-cart-empty">
-              <span class="store-cart-empty-mark" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
-                  <path d="M5.5 8.5h13l1.2 11H4.3l1.2-11Z" />
-                  <path d="M9 9V6.8a3 3 0 0 1 6 0V9" />
-                </svg>
-              </span>
-              <span class="store-eyebrow">ROOM FOR SOMETHING LOVELY</span>
-              <h2>Your bag is taking a breather.</h2>
-              <p>Find something lovely and it will be waiting here.</p>
-              @if (store.sslCommerzEnabled || store.stripeEnabled) {
-                <section class="cart-payment-note" aria-label="Available online payment methods">
-                  <span class="store-eyebrow">SECURE ONLINE PAYMENT OPTIONS</span>
-                  <div>
-                    @if (store.sslCommerzEnabled) { <b>SSLCOMMERZ</b> }
-                    @if (store.stripeEnabled) { <b>STRIPE</b> }
-                  </div>
-                  <small>Available at checkout when you add items to your bag.</small>
-                </section>
-              }
-              <a class="store-button" [routerLink]="collectionRoute">Explore the collection <span>→</span></a>
-            </div>
-          }
-        </section>
       } @else if (page === 'about') {
         <section class="store-about-page" aria-labelledby="about-title">
           <div class="store-about-hero">
@@ -458,7 +370,7 @@
           </div>
         </section>
       } @else {
-        @if (page === 'home') {
+        @if (page === 'home' || page === 'cart') {
           <section class="store-hero" aria-labelledby="store-hero-title">
             <div class="hero-copy">
               <div class="hero-kicker"><span class="hero-kicker-dot"></span> A more thoughtful way to shop</div>
@@ -497,7 +409,7 @@
           </section>
         }
 
-        @if (page === 'home') {
+        @if (page === 'home' || page === 'cart') {
           <section class="catalog-section home-catalog-section" aria-labelledby="featured-products-title">
             <div class="catalog-heading">
               <div>
@@ -586,7 +498,7 @@
           </section>
         }
 
-        @if (page === 'home') {
+        @if (page === 'home' || page === 'cart') {
           <section class="store-promise">
             <div class="promise-mark">f.</div>
             <div><span class="store-eyebrow">A BETTER WAY TO SHOP</span><h2>Made simple.<br /><em>Made for you.</em></h2></div>
@@ -607,7 +519,7 @@
       <nav class="store-footer-links" aria-label="Footer navigation">
         <a [routerLink]="collectionRoute">Shop</a>
         <a [routerLink]="aboutRoute">Our story</a>
-        <a [routerLink]="cartRoute">Shopping bag ({{ cartCount }})</a>
+        <button type="button" class="store-footer-bag" (click)="openCartDrawer()">Shopping bag ({{ cartCount }})</button>
       </nav>
       <span class="store-footer-credit">
         <span>POWERED BY</span>
@@ -615,28 +527,95 @@
       </span>
     </footer>
 
-    @if (checkoutOpen) {
-      <div class="checkout-backdrop" (click)="checkoutOpen = false" (keydown.escape)="checkoutOpen = false">
-        <section class="checkout-panel" role="dialog" aria-modal="true" aria-labelledby="checkout-title" (click)="$event.stopPropagation()">
-          <div class="checkout-heading">
+    @if (cartDrawerOpen && store && !orderNumber && page !== 'checkout') {
+      <div class="cart-drawer-backdrop" (click)="closeCartDrawer()" (keydown.escape)="closeCartDrawer()">
+        <aside class="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" (click)="$event.stopPropagation()">
+          <header class="cart-drawer-header">
             <div>
-              <span class="store-eyebrow">SECURE CHECKOUT · STEP 0{{ checkoutStep }} OF 03</span>
-              <h2 id="checkout-title" aria-live="polite">{{ checkoutStep === 1 ? 'Review your bag' : checkoutStep === 2 ? 'Delivery details' : 'Payment & review' }}</h2>
-              <p>{{ checkoutStep === 1 ? 'Make sure everything looks right before continuing.' : checkoutStep === 2 ? 'Where should we deliver your order?' : 'Choose how to pay and confirm your order.' }}</p>
+              <span class="store-eyebrow">YOUR EDIT</span>
+              <h2 id="cart-drawer-title">Shopping bag <span>{{ cartCount }}</span></h2>
+              <p>{{ cartCount }} item{{ cartCount === 1 ? '' : 's' }} from {{ store.storeName }}</p>
             </div>
-            <button class="checkout-close" type="button" aria-label="Close checkout" (click)="checkoutOpen = false">×</button>
+            <button class="checkout-close" type="button" aria-label="Close shopping bag" (click)="closeCartDrawer()">×</button>
+          </header>
+          @if (cartLines.length) {
+            <div class="cart-drawer-items">
+              @for (line of cartLines; track line.key) {
+                <article class="store-cart-item">
+                  <a class="store-cart-image" [routerLink]="productRoute(line.product.id)" (click)="closeCartDrawer()" [attr.aria-label]="'View ' + line.product.name">
+                    @if (line.product.imageUrl) {
+                      <img [src]="line.product.imageUrl" [alt]="line.product.name" />
+                    } @else {
+                      {{ line.product.name.charAt(0).toUpperCase() }}
+                    }
+                  </a>
+                  <div class="store-cart-details">
+                    <span class="store-eyebrow">{{ line.product.categoryName }}</span>
+                    <a [routerLink]="productRoute(line.product.id)" (click)="closeCartDrawer()"><strong>{{ line.product.name }}</strong></a>
+                    @for (variant of line.variantOptions | keyvalue; track variant.key) { <small>{{ variant.key }}: {{ variant.value }}</small> }
+                    <small>{{ line.product.unitPrice | currency:line.product.currencyCode:'symbol':'1.2-2' }} · {{ line.product.unitCode }}</small>
+                  </div>
+                  <div class="store-cart-item-end">
+                    <strong>{{ line.product.unitPrice * line.quantity | currency:line.product.currencyCode:'symbol':'1.2-2' }}</strong>
+                    <span class="store-cart-quantity" [attr.aria-label]="'Quantity: ' + line.quantity">
+                      <button type="button" [attr.aria-label]="'Decrease ' + line.product.name + ' quantity'" (click)="decreaseQuantity(line)">−</button>
+                      <span>{{ line.quantity }}</span>
+                      <button type="button" [attr.aria-label]="'Increase ' + line.product.name + ' quantity'" [disabled]="line.quantity >= 1000" (click)="setQuantity(line, line.quantity + 1)">+</button>
+                    </span>
+                    <button type="button" class="store-cart-remove" (click)="removeFromCart(line)">Remove</button>
+                  </div>
+                </article>
+              }
+            </div>
+            <footer class="cart-drawer-footer">
+              <div><span>Subtotal</span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
+              <p>Taxes and delivery are calculated during checkout.</p>
+              <button class="store-button" type="button" (click)="beginCheckout()">Continue to checkout <span>→</span></button>
+              <button class="cart-drawer-continue" type="button" (click)="closeCartDrawer()">Continue shopping</button>
+            </footer>
+          } @else {
+            <div class="cart-drawer-empty">
+              <span class="store-eyebrow">ROOM FOR SOMETHING LOVELY</span>
+              <h3>Your bag is taking a breather.</h3>
+              <p>Add a product and it will be waiting here.</p>
+              <button class="store-button" type="button" (click)="closeCartDrawer()">Explore the store <span>→</span></button>
+            </div>
+          }
+        </aside>
+      </div>
+    }
+
+    @if (page === 'checkout' && store && !orderNumber) {
+      <main class="store-main store-checkout-main">
+        <header class="checkout-page-intro">
+          <div>
+            <span class="store-eyebrow">A THOUGHTFUL CHECKOUT</span>
+            <h1>Almost yours.</h1>
+            <p>A few details, then we’ll get everything on its way.</p>
           </div>
-          <nav class="checkout-stepper" aria-label="Checkout progress">
-            @for (step of checkoutSteps; track step.id) {
-              <div class="checkout-step-indicator" [class.is-current]="checkoutStep === step.id" [class.is-complete]="checkoutStep > step.id" [attr.aria-current]="checkoutStep === step.id ? 'step' : null">
-                <span class="checkout-step-number">{{ checkoutStep > step.id ? '✓' : step.id }}</span>
-                <span>{{ step.label }}</span>
+          <span class="checkout-page-assurance"><span aria-hidden="true">✓</span> Secure, protected checkout</span>
+        </header>
+        <div class="checkout-page-layout">
+          <section class="checkout-panel checkout-page-panel" aria-labelledby="checkout-title">
+            <div class="checkout-heading">
+              <div>
+                <span class="store-eyebrow">STEP 0{{ checkoutStep }} OF 03 · {{ checkoutSteps[checkoutStep - 1].label | uppercase }}</span>
+                <h2 id="checkout-title" aria-live="polite">{{ checkoutStep === 1 ? 'Review your bag' : checkoutStep === 2 ? 'Delivery details' : 'Payment & review' }}</h2>
+                <p>{{ checkoutStep === 1 ? 'Make sure everything looks right before continuing.' : checkoutStep === 2 ? 'Where should we deliver your order?' : 'Choose how to pay and confirm your order.' }}</p>
               </div>
-            }
-          </nav>
-          <form class="checkout-form" #checkoutForm="ngForm" (ngSubmit)="submitCheckout(checkoutForm)">
-            @if (checkoutStep === 1) {
-              <section class="checkout-step" aria-label="Review bag">
+              <button class="checkout-close" type="button" aria-label="Return to store" (click)="closeCheckout()">×</button>
+            </div>
+            <nav class="checkout-stepper" aria-label="Checkout progress">
+              @for (step of checkoutSteps; track step.id) {
+                <div class="checkout-step-indicator" [class.is-current]="checkoutStep === step.id" [class.is-complete]="checkoutStep > step.id" [attr.aria-current]="checkoutStep === step.id ? 'step' : null">
+                  <span class="checkout-step-number">{{ checkoutStep > step.id ? '✓' : step.id }}</span>
+                  <span>{{ step.label }}</span>
+                </div>
+              }
+            </nav>
+            <form class="checkout-form" #checkoutForm="ngForm" (ngSubmit)="submitCheckout(checkoutForm)">
+              @if (checkoutStep === 1) {
+                <section class="checkout-step" aria-label="Review bag">
                 <section class="checkout-items" aria-label="Items in your bag">
                   <div class="checkout-items-heading">
                     <strong>Your bag</strong>
@@ -670,11 +649,11 @@
                   }
                 </section>
                 <div class="checkout-total"><span>Subtotal <small>Delivery and tax are calculated after you enter your address</small></span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
-              </section>
-            }
+                </section>
+              }
 
-            @if (checkoutStep === 2) {
-              <section class="checkout-step" aria-label="Delivery details">
+              @if (checkoutStep === 2) {
+                <section class="checkout-step" aria-label="Delivery details">
                 <fieldset class="delivery-method-choice">
                   <legend>DELIVERY METHOD</legend>
                   @for (method of availableDeliveryMethods; track method.name) {
@@ -698,11 +677,11 @@
                 @if (checkoutMessage) {
                   <p class="checkout-validation-message" role="alert">{{ checkoutMessage }}</p>
                 }
-              </section>
-            }
+                </section>
+              }
 
-            @if (checkoutStep === 3) {
-              <section class="checkout-step" aria-label="Payment and order review">
+              @if (checkoutStep === 3) {
+                <section class="checkout-step" aria-label="Payment and order review">
                 <div class="payment-choice">
                   <span class="store-eyebrow">PAYMENT METHOD</span>
                   @if (store.cashOnDeliveryEnabled) {
@@ -715,73 +694,81 @@
                     <label class="payment-option"><app-input type="radio" name="paymentMethod" value="Stripe" [(ngModel)]="selectedPaymentMethod" /><span><strong>Pay online with Stripe</strong><small>Secure checkout in {{ store.currencyCode }}</small></span><b>STRIPE</b></label>
                   }
                 </div>
-                <section class="checkout-review" aria-label="Order summary">
-                  <div class="checkout-review-heading">
-                    <strong>Order summary</strong>
-                    <button type="button" class="checkout-edit" (click)="goToCheckoutStep(1)">Edit bag</button>
-                  </div>
-                  @for (line of cartLines; track line.key) {
-                    <div class="checkout-review-line">
-                      <span>{{ line.product.name }}@for (variant of line.variantOptions | keyvalue; track variant.key) { <small> · {{ variant.key }}: {{ variant.value }}</small> } <small>× {{ line.quantity }}</small></span>
-                      <strong>{{ line.product.unitPrice * line.quantity | currency:line.product.currencyCode:'symbol':'1.2-2' }}</strong>
-                    </div>
-                  }
-                  <div class="coupon-entry">
-                    <label class="checkout-field">Coupon code<app-input name="couponCode" maxlength="40" [(ngModel)]="couponCode" placeholder="Enter code" /></label>
-                    <button class="checkout-edit" type="button" [disabled]="checkingCoupon || !couponCode.trim()" (click)="applyCoupon()">{{ checkingCoupon ? 'Checking…' : 'Apply' }}</button>
-                  </div>
-                  @if (couponMessage) { <p class="coupon-message" [class.coupon-success]="couponAppliedCode" role="status">{{ couponMessage }}</p> }
-                </section>
                 @if (checkoutMessage) {
                   <p class="checkout-validation-message" role="alert">{{ checkoutMessage }}</p>
                 }
-                <div class="checkout-price-breakdown">
-                  @if (checkoutQuote; as quote) {
-                    <div><span>Subtotal</span><strong>{{ quote.subtotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                    <div><span>Discount@if (quote.couponCode) { · {{ quote.couponCode }} }</span><strong>−{{ quote.discountTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                    <div><span>Delivery · {{ quote.deliveryMethod }}</span><strong>{{ quote.shippingTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                    <div><span>Tax</span><strong>{{ quote.taxTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                    @for (component of quote.taxComponents; track component.taxCodeId) {
-                      <div><span>{{ component.code }} ({{ component.ratePercent }}%)</span><strong>{{ component.amount | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                    }
-                  } @else {
-                    <div><span>Subtotal</span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                    @if (checkoutQuoteLoading) {
-                      <p role="status">Calculating tax and delivery for your address…</p>
-                    } @else {
-                      <p>A server-calculated quote is required before payment can continue.</p>
-                    }
-                  }
+                </section>
+              }
+              @if (checkoutStep === 1) {
+                <div class="checkout-navigation">
+                  <button type="button" class="store-button checkout-next" (click)="goToCheckoutStep(2)">Continue to delivery <span>→</span></button>
                 </div>
-                @if (checkoutQuote; as quote) {
-                  <div class="checkout-total"><span>Order total <small>Tax is based on your delivery destination</small></span><strong>{{ quote.grandTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+              }
+              @if (checkoutStep === 2) {
+                <div class="checkout-navigation">
+                  <button type="button" class="checkout-back" (click)="goToCheckoutStep(1)">← Back to bag</button>
+                  <button type="button" class="store-button checkout-next" (click)="continueToPayment(checkoutForm)">Continue to payment <span>→</span></button>
+                </div>
+              }
+              @if (checkoutStep === 3) {
+                <div class="checkout-navigation">
+                  <button type="button" class="checkout-back" (click)="goToCheckoutStep(2)">← Back to delivery</button>
+                  <button type="submit" class="store-button place-order" [disabled]="submitting || checkoutQuoteLoading || !checkoutQuote">{{ submitting ? 'Placing your order…' : selectedPaymentMethod === 'SslCommerz' ? 'Continue to secure payment' : selectedPaymentMethod === 'Stripe' ? 'Continue to Stripe' : 'Place order' }} <span>→</span></button>
+                </div>
+              }
+            </form>
+          </section>
+          <aside class="checkout-order-sidebar" aria-label="Order summary">
+            <div class="checkout-order-heading">
+              <span class="store-eyebrow">IN YOUR BAG</span>
+              <h2>Your order <span>{{ cartCount }}</span></h2>
+            </div>
+            <div class="checkout-order-items">
+              @for (line of cartLines; track line.key) {
+                <article class="checkout-order-item">
+                  <span class="checkout-order-image">
+                    @if (line.product.imageUrl) {
+                      <img [src]="line.product.imageUrl" [alt]="line.product.name" />
+                    } @else {
+                      {{ line.product.name.charAt(0).toUpperCase() }}
+                    }
+                    <b>{{ line.quantity }}</b>
+                  </span>
+                  <span class="checkout-order-product">
+                    <strong>{{ line.product.name }}</strong>
+                    @for (variant of line.variantOptions | keyvalue; track variant.key) { <small>{{ variant.key }}: {{ variant.value }}</small> }
+                  </span>
+                  <strong class="checkout-order-line-total">{{ line.product.unitPrice * line.quantity | currency:line.product.currencyCode:'symbol':'1.2-2' }}</strong>
+                </article>
+              }
+            </div>
+            <div class="checkout-order-coupon">
+              <label class="checkout-field">Discount code<app-input name="couponCode" maxlength="40" [(ngModel)]="couponCode" placeholder="Enter code" /></label>
+              <button class="checkout-coupon-apply" type="button" [disabled]="checkingCoupon || !couponCode.trim()" (click)="applyCoupon()">{{ checkingCoupon ? 'Checking…' : 'Apply' }}</button>
+            </div>
+            @if (couponMessage) { <p class="coupon-message" [class.coupon-success]="couponAppliedCode" role="status">{{ couponMessage }}</p> }
+            <div class="checkout-order-totals">
+              @if (checkoutQuote; as quote) {
+                <div><span>Subtotal</span><strong>{{ quote.subtotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                @if (quote.discountTotal) { <div><span>Discount@if (quote.couponCode) { · {{ quote.couponCode }} }</span><strong>−{{ quote.discountTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div> }
+                <div><span>Delivery · {{ quote.deliveryMethod }}</span><strong>{{ quote.shippingTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                <div><span>Tax</span><strong>{{ quote.taxTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                @for (component of quote.taxComponents; track component.taxCodeId) {
+                  <div class="checkout-order-tax"><span>{{ component.code }} ({{ component.ratePercent }}%)</span><strong>{{ component.amount | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
                 }
-                @if (checkoutQuoteError && !checkoutQuoteLoading) {
-                  <button type="button" class="checkout-edit" (click)="refreshCheckoutQuote()">Recalculate tax and total</button>
-                }
-                <p class="checkout-secure">Your order will be saved securely in Gasoft. The server confirms this total again when you place your order.</p>
-              </section>
+                <div class="checkout-order-grand-total"><span>Total <small>Tax based on delivery address</small></span><strong>{{ quote.grandTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+              } @else {
+                <div><span>Subtotal</span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                <p>{{ checkoutQuoteLoading ? 'Calculating your delivery and tax…' : 'Delivery and tax are calculated after you enter your address.' }}</p>
+              }
+            </div>
+            @if (checkoutQuoteError && !checkoutQuoteLoading) {
+              <button type="button" class="checkout-edit" (click)="refreshCheckoutQuote()">Recalculate tax and total</button>
             }
-            @if (checkoutStep === 1) {
-              <div class="checkout-navigation">
-                <button type="button" class="store-button checkout-next" (click)="goToCheckoutStep(2)">Continue to delivery <span>→</span></button>
-              </div>
-            }
-            @if (checkoutStep === 2) {
-              <div class="checkout-navigation">
-                <button type="button" class="checkout-back" (click)="goToCheckoutStep(1)">← Back to bag</button>
-                <button type="button" class="store-button checkout-next" (click)="continueToPayment(checkoutForm)">Continue to payment <span>→</span></button>
-              </div>
-            }
-            @if (checkoutStep === 3) {
-              <div class="checkout-navigation">
-                <button type="button" class="checkout-back" (click)="goToCheckoutStep(2)">← Back to delivery</button>
-                <button type="submit" class="store-button place-order" [disabled]="submitting || checkoutQuoteLoading || !checkoutQuote">{{ submitting ? 'Placing your order…' : selectedPaymentMethod === 'SslCommerz' ? 'Continue to secure payment' : selectedPaymentMethod === 'Stripe' ? 'Continue to Stripe' : 'Place order' }} <span>→</span></button>
-              </div>
-            }
-          </form>
-        </section>
-      </div>
+            <p class="checkout-order-security"><span aria-hidden="true">♢</span> Your order total is calculated securely and confirmed before payment.</p>
+          </aside>
+        </div>
+      </main>
     }
 
     @if (variantProduct) {
