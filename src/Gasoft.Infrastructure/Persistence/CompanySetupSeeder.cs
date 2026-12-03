@@ -1,5 +1,7 @@
 using Gasoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
+using Gasoft.Application.Billing;
 
 namespace Gasoft.Infrastructure.Persistence;
 
@@ -33,6 +35,11 @@ public static class CompanySetupSeeder
         ("1600", "Intangible assets", "Asset", "Investing"),
         ("2000", "Accounts payable", "Liability", "WorkingCapitalLiability"),
         ("2100", "Tax payable", "Liability", "WorkingCapitalLiability"),
+        ("2110", "GST payable", "Liability", "WorkingCapitalLiability"),
+        ("2120", "HST payable", "Liability", "WorkingCapitalLiability"),
+        ("2130", "PST payable", "Liability", "WorkingCapitalLiability"),
+        ("2140", "QST payable", "Liability", "WorkingCapitalLiability"),
+        ("2150", "RST payable", "Liability", "WorkingCapitalLiability"),
         ("2200", "Loans payable", "Liability", "Financing"),
         ("2300", "Accrued expenses", "Liability", "WorkingCapitalLiability"),
         ("2400", "Deferred revenue", "Liability", "WorkingCapitalLiability"),
@@ -43,6 +50,7 @@ public static class CompanySetupSeeder
         ("4000", "Sales revenue", "Revenue", "Operating"),
         ("4100", "Service revenue", "Revenue", "Operating"),
         ("4200", "Other operating income", "Revenue", "Operating"),
+        ("4300", "Shipping and delivery revenue", "Revenue", "Operating"),
         ("5000", "Cost of goods sold", "Expense", "Operating"),
         ("6000", "General expenses", "Expense", "Operating"),
         ("6100", "Inventory adjustments", "Expense", null),
@@ -119,6 +127,40 @@ public static class CompanySetupSeeder
             .ToArray();
         db.ChartOfAccounts.AddRange(accountsToAdd);
         await db.SaveChangesAsync(cancellationToken);
+
+        var posSettings = await db.PosSettings.IgnoreQueryFilters()
+            .SingleOrDefaultAsync(
+                item => item.TenantId == tenantId && item.CompanyId == companyId,
+                cancellationToken);
+        if (posSettings is not null)
+        {
+            var changed = false;
+            if (posSettings.ShippingRevenueAccountId is null)
+            {
+                var shippingRevenueAccountId = await PosLedgerAccountDefaults.GetShippingRevenueAccountIdAsync(
+                    db, tenantId, companyId, cancellationToken);
+                if (shippingRevenueAccountId.HasValue)
+                {
+                    posSettings.ShippingRevenueAccountId = shippingRevenueAccountId.Value;
+                    changed = true;
+                }
+            }
+
+            var existingTaxMappings = JsonSerializer.Deserialize<TaxAccountMapping[]>(posSettings.TaxAccountsJson)
+                ?? throw new InvalidOperationException("The saved POS tax account mappings are invalid.");
+            if (existingTaxMappings.Length == 0)
+            {
+                var defaults = await PosLedgerAccountDefaults.GetCanadianTaxAccountMappingsAsync(
+                    db, tenantId, companyId, cancellationToken);
+                if (defaults.Count > 0)
+                {
+                    posSettings.TaxAccountsJson = JsonSerializer.Serialize(defaults);
+                    changed = true;
+                }
+            }
+
+            if (changed) await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     public static async Task<int> SeedExistingCompaniesAsync(

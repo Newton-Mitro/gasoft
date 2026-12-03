@@ -4,7 +4,7 @@ public sealed record CreateTaxRegistrationRequest(long JurisdictionId, string? R
 public sealed record TaxCodeRequest(long JurisdictionId, long CategoryId, string? Code, string? TaxType);
 public sealed record TaxRateRequest(decimal RatePercent, DateOnly ValidFrom, DateOnly? ValidTo);
 
-public sealed record TaxJurisdictionDto(long Id, string Code, string CountryCode);
+public sealed record TaxJurisdictionDto(long Id, string Code, string CountryCode, string? RegionCode = null);
 public sealed record TaxCategoryDto(long Id, string Code, string Name);
 public sealed record TaxRateDto(long Id, long TaxCodeId, decimal RatePercent, DateOnly ValidFrom, DateOnly? ValidTo);
 public sealed record TaxCodeDto(

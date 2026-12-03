@@ -24,6 +24,7 @@ export type DataRow = Record<string, unknown>;
 export interface DocumentLineForm {
   accountId: number | null;
   taxCodeId: number | null;
+  taxCodeIds?: number[];
   description: string;
   quantity: number;
   unitPrice: number;

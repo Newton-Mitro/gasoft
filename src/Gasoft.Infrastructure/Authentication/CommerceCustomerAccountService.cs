@@ -2,6 +2,7 @@ using System.Net.Mail;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Gasoft.Application.Abstractions;
+using Gasoft.Application.Billing;
 using Gasoft.Application.Ecommerce;
 using Gasoft.Domain.Entities;
 using Gasoft.Infrastructure.Persistence;
@@ -266,7 +267,9 @@ public sealed class CommerceCustomerAccountService(
             order.DiscountTotal,
             order.ShippingTotal,
             order.DeliveryMethod,
-            order.CouponCode))
+            order.CouponCode,
+            JsonSerializer.Deserialize<TaxComponentDto[]>(order.TaxBreakdownJson, JsonOptions)
+                ?? throw new InvalidOperationException("The saved commerce order tax breakdown is invalid.")))
             .ToList();
     }
 

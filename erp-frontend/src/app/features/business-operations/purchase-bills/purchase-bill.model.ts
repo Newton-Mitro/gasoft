@@ -2,6 +2,7 @@ export interface PurchaseBillLine {
   id?: number;
   accountId: number;
   taxCodeId: number | null;
+  taxComponents?: Array<{ taxCodeId: number; code: string }> | null;
   description: string;
   quantity: number | string;
   unitPrice: number | string;
@@ -31,6 +32,7 @@ export interface PurchaseBillPayload {
   lines: Array<{
     accountId: number;
     taxCodeId: number | null;
+    taxCodeIds?: number[];
     description: string;
     quantity: number;
     unitPrice: number;

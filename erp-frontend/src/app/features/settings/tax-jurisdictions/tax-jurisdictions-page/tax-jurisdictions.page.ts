@@ -14,7 +14,7 @@ import { NotificationService } from '../../../../shared/services/notification.se
 export class TaxJurisdictionsPageComponent implements OnInit {
   readonly notifications = inject(NotificationService);
   readonly title = 'Supported tax jurisdictions';
-  readonly description = 'Country-level ISO jurisdictions available for company registrations and tax setup. Configure tax codes and rates separately.';
+  readonly description = 'Country and regional jurisdictions available for company registrations and tax setup.';
   rows: TaxJurisdiction[] = [];
   totalCount = 0;
   page = 1;
@@ -60,7 +60,10 @@ export class TaxJurisdictionsPageComponent implements OnInit {
     });
   }
 
-  countryName(countryCode: string): string {
-    return this.countryNames.of(countryCode) ?? countryCode;
+  jurisdictionName(jurisdiction: TaxJurisdiction): string {
+    const country = this.countryNames.of(jurisdiction.countryCode) ?? jurisdiction.countryCode;
+    return jurisdiction.regionCode
+      ? `${jurisdiction.regionCode}, ${country}`
+      : country;
   }
 }

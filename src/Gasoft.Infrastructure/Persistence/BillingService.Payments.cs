@@ -78,6 +78,8 @@ public sealed partial class BillingService
         CheckoutPosSaleRequest request,
         CancellationToken cancellationToken)
     {
+        if (request.Lines is null || request.Lines.Count is < 1 or > 100)
+            throw Validation("lines", "A POS sale must contain 1–100 lines.");
         await using var transaction = db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
@@ -86,6 +88,20 @@ public sealed partial class BillingService
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT 1 FROM \"Parties\" WHERE \"TenantId\" = {EnsureTenant()} AND \"Id\" = {request.PartyId} FOR UPDATE",
                 cancellationToken);
+        }
+        var company = await EnsureCompanyAsync(companyId, cancellationToken);
+        var resolvedLines = await ResolveCanadianPosTaxCodesAsync(
+            company,
+            request.Lines,
+            request.SaleDate,
+            cancellationToken);
+        request = request with { Lines = resolvedLines };
+        if (IsCanadianCompany(company))
+        {
+            request = request with
+            {
+                TaxAccounts = await GetCanadianPosTaxAccountsAsync(companyId, resolvedLines, cancellationToken)
+            };
         }
         var quoteRequest = new PosSaleQuoteRequest(
             request.PartyId,
@@ -100,6 +116,21 @@ public sealed partial class BillingService
         var quote = request.ApplyLoyaltyRewards
             ? calculation.Quote
             : calculation.Quote with { AvailablePoints = 0, PointsEarned = 0 };
+        var shippingRevenueAmount = request.ShippingRevenueAmount ?? 0m;
+        if (shippingRevenueAmount < 0 || shippingRevenueAmount > quote.Subtotal)
+            throw Validation("shippingRevenueAmount", "Shipping revenue must be between zero and the sale subtotal.");
+        long? productRevenueAccountId = null;
+        if (shippingRevenueAmount > 0)
+        {
+            if (request.ShippingRevenueAccountId is not > 0)
+                throw Validation("shippingRevenueAccountId", "Configure a shipping revenue account before checkout.");
+            var revenueAccountIds = request.Lines.Select(line => line.RevenueAccountId).Distinct().ToArray();
+            if (revenueAccountIds.Length != 1 || revenueAccountIds[0] == request.ShippingRevenueAccountId)
+                throw Validation("shippingRevenueAccountId", "Shipping revenue requires a separate product revenue account.");
+            productRevenueAccountId = revenueAccountIds[0];
+            await EnsureAccountAsync(
+                companyId, request.ShippingRevenueAccountId.Value, "Revenue", cancellationToken);
+        }
         var amountToCollect = ResolvePosAmountToCollect(request, quote, calculation.IsLoyaltyCustomer);
         var tenders = ResolvePosTenders(request, amountToCollect);
         if (tenders.Sum(tender => tender.Amount) != amountToCollect)
@@ -139,6 +170,58 @@ public sealed partial class BillingService
                 request.TaxAccounts),
             cancellationToken)
             ?? throw new KeyNotFoundException("The POS invoice could not be found for posting.");
+
+        if (shippingRevenueAmount > 0)
+        {
+            var currencyDecimalPlaces = await GetCurrencyDecimalPlacesAsync(
+                request.CurrencyCode, cancellationToken);
+            var netShippingRevenue = decimal.Round(
+                shippingRevenueAmount * quote.NetTotal / quote.Subtotal,
+                currencyDecimalPlaces,
+                MidpointRounding.AwayFromZero);
+            if (netShippingRevenue > 0)
+            {
+                var tenantId = EnsureTenant();
+                db.JournalEntries.Add(new JournalEntry
+                {
+                    TenantId = tenantId,
+                    CompanyId = companyId,
+                    JournalId = request.JournalId,
+                    AccountingPeriodId = request.AccountingPeriodId,
+                    EntryDate = request.SaleDate,
+                    Description = $"POS shipping revenue · {postedInvoice.InvoiceNumber}",
+                    Status = "Posted",
+                    TotalDebit = netShippingRevenue,
+                    TotalCredit = netShippingRevenue,
+                    Lines =
+                    [
+                        new JournalLine
+                        {
+                            TenantId = tenantId,
+                            CompanyId = companyId,
+                            TransactionCurrencyCode = request.CurrencyCode,
+                            AccountId = productRevenueAccountId!.Value,
+                            Debit = netShippingRevenue,
+                            FunctionalDebit = netShippingRevenue,
+                            ExchangeRate = request.ExchangeRate,
+                            Description = "Reclassify shipping from product revenue"
+                        },
+                        new JournalLine
+                        {
+                            TenantId = tenantId,
+                            CompanyId = companyId,
+                            TransactionCurrencyCode = request.CurrencyCode,
+                            AccountId = request.ShippingRevenueAccountId!.Value,
+                            Credit = netShippingRevenue,
+                            FunctionalCredit = netShippingRevenue,
+                            ExchangeRate = request.ExchangeRate,
+                            Description = "Shipping and delivery revenue"
+                        }
+                    ]
+                });
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }
 
         InstallmentSale? installmentPlan = null;
         long? downPaymentInstallmentId = null;

@@ -57,6 +57,7 @@ function isItem(value: unknown): value is Item {
   const row = value as Record<string, unknown>;
   return Number.isSafeInteger(row['id']) &&
     Number.isSafeInteger(row['categoryId']) &&
+  Number.isSafeInteger(row['taxCategoryId']) &&
     typeof row['sku'] === 'string' &&
     typeof row['name'] === 'string' &&
     (row['description'] === null || typeof row['description'] === 'string') &&

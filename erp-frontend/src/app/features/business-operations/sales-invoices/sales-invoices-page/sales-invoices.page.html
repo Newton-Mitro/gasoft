@@ -75,7 +75,7 @@
               <tr>
                 <td>{{ optionLabel('accounts', line.accountId) }}</td>
                 <td>{{ line.description }}</td>
-                <td>{{ optionLabel('taxCodes', line.taxCodeId) }}</td>
+                <td>{{ taxCodeLabel(line) }}</td>
                 <td class="numeric">{{ formatNumber(line.quantity) }}</td>
                 <td class="numeric">{{ currentInvoice.currencyCode }} {{ formatNumber(line.unitPrice) }}</td>
                 <td class="numeric">{{ currentInvoice.currencyCode }} {{ formatLineSubtotal(line) }}</td>

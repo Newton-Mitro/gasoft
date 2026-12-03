@@ -102,6 +102,9 @@
             <div class="summary-line summary-subtotal"><span>Discount@if (order.couponCode) { · {{ order.couponCode }} }</span><span>−{{ order.discountTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</span></div>
             <div class="summary-line summary-subtotal"><span>Delivery · {{ order.deliveryMethod }}</span><span>{{ order.shippingTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</span></div>
             <div class="summary-line summary-subtotal"><span>Tax</span><span>{{ order.taxTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</span></div>
+            @for (component of order.taxComponents ?? []; track component.taxCodeId) {
+              <div class="summary-line summary-subtotal"><span>{{ component.code }} ({{ component.ratePercent }}%)</span><span>{{ component.amount | currency:order.currencyCode:'symbol':'1.2-2' }}</span></div>
+            }
           }
           <div class="summary-line summary-total"><span>Total</span><strong>{{ order.grandTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</strong></div>
         </div>
@@ -274,6 +277,9 @@
                         <span class="account-order-method">{{ paymentMethodLabel(customerOrder.paymentMethod) }}</span>
                       </div>
                       <p class="account-order-delivery">{{ customerOrder.deliveryMethod }}@if (customerOrder.couponCode) { · {{ customerOrder.couponCode }} · saved {{ customerOrder.discountTotal | currency:customerOrder.currencyCode:'symbol':'1.2-2' }} } · delivery {{ customerOrder.shippingTotal | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</p>
+                      @for (component of customerOrder.taxComponents ?? []; track component.taxCodeId) {
+                        <p class="account-order-delivery">{{ component.code }} ({{ component.ratePercent }}%): {{ component.amount | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</p>
+                      }
                       <div class="account-order-items">
                         <div class="account-order-items-heading">
                           <strong>Items</strong><span>{{ customerOrder.lines.length }} item{{ customerOrder.lines.length === 1 ? '' : 's' }}</span>
@@ -686,8 +692,8 @@
                   <label class="checkout-field full">Delivery address<app-input name="address" required maxlength="200" autocomplete="address-line1" [(ngModel)]="customer.addressLine1" placeholder="House, street and area" /></label>
                   <label class="checkout-field">City<app-input name="city" required maxlength="100" autocomplete="address-level2" [(ngModel)]="customer.city" placeholder="City" /></label>
                   <label class="checkout-field">Postal code<app-input name="postalCode" [required]="selectedPaymentMethod === 'SslCommerz'" maxlength="20" autocomplete="postal-code" [(ngModel)]="customer.postalCode" placeholder="Postal code" /></label>
-                  <label class="checkout-field">Country code<app-input name="countryCode" required minlength="2" maxlength="2" autocomplete="country" [(ngModel)]="customer.countryCode" placeholder="BD" /></label>
-                  <label class="checkout-field">Region (optional)<app-input name="region" maxlength="100" autocomplete="address-level1" [(ngModel)]="customer.region" placeholder="District or region" /></label>
+                  <label class="checkout-field">Country code<app-input name="countryCode" required minlength="2" maxlength="2" autocomplete="country" [(ngModel)]="customer.countryCode" placeholder="e.g. CA" /></label>
+                  <label class="checkout-field">Province or region<app-input name="region" maxlength="100" autocomplete="address-level1" [(ngModel)]="customer.region" placeholder="e.g. ON" /></label>
                 </div>
                 @if (checkoutMessage) {
                   <p class="checkout-validation-message" role="alert">{{ checkoutMessage }}</p>

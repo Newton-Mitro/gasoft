@@ -1,13 +1,11 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiService } from '../../../core/api.service';
 import { AuthService } from '../../../core/auth.service';
 import { NotificationService } from '../../../shared/services/notification.service';
 import { OptionDataService } from '../../../shared/data/option-data.service';
-import { RecordFormComponent } from '../../../shared/components/record-form/record-form.component';
 import { PosRegisterSettingsPageComponent } from './pos-register-settings.page';
 
 describe('PosRegisterSettingsPageComponent', () => {
@@ -16,6 +14,7 @@ describe('PosRegisterSettingsPageComponent', () => {
     journalId: 2,
     accountingPeriodId: 3,
     revenueAccountId: 4,
+    shippingRevenueAccountId: 4,
     receivableAccountId: 5,
     settlementAccountId: 5,
     cardSettlementAccountId: 5,
@@ -24,6 +23,7 @@ describe('PosRegisterSettingsPageComponent', () => {
     otherSettlementAccountId: 5,
     taxCodeId: null,
     taxAccountId: null,
+    taxAccounts: [],
     inventoryAccountId: 5,
     costOfGoodsSoldAccountId: 6,
     loyaltyLiabilityAccountId: 7,
@@ -119,23 +119,17 @@ describe('PosRegisterSettingsPageComponent', () => {
 
   it('lets an administrator clear an optional tax code and its account', () => {
     const page = fixture.componentInstance;
-    const recordForm = fixture.debugElement.query(By.directive(RecordFormComponent)).componentInstance as RecordFormComponent;
-    recordForm.updateField('taxCodeId', taxCode.value);
-    fixture.detectChanges();
-    recordForm.updateField('taxAccountId', liabilityAccount.value);
+    const taxSelect = fixture.nativeElement.querySelector(
+      'select[aria-label="Sales tax code"]',
+    ) as HTMLSelectElement;
+    taxSelect.value = String(taxCode.value);
+    taxSelect.dispatchEvent(new Event('change', { bubbles: true }));
     fixture.detectChanges();
 
-    const selects = fixture.nativeElement.querySelectorAll('app-record-form select') as NodeListOf<HTMLSelectElement>;
-    const taxSelect = Array.from(selects).find(select =>
-      Array.from(select.options).some(option => option.textContent?.trim() === 'No tax'),
-    );
-    expect(taxSelect).toBeDefined();
-    if (!taxSelect) return;
-    const noTaxOption = Array.from(taxSelect.options).find(option => option.textContent?.trim() === 'No tax');
-    expect(noTaxOption).toBeDefined();
-    if (!noTaxOption) return;
-    expect(noTaxOption.disabled).toBe(false);
-    taxSelect.value = noTaxOption.value;
+    expect(page.settings.taxCodeId).toBe(taxCode.value);
+    expect(fixture.nativeElement.querySelector('select[aria-label="Tax liability account"]')).not.toBeNull();
+
+    taxSelect.value = '';
     taxSelect.dispatchEvent(new Event('change', { bubbles: true }));
     fixture.detectChanges();
 
@@ -144,17 +138,34 @@ describe('PosRegisterSettingsPageComponent', () => {
   });
 
   it('disables saving until the register configuration is complete', () => {
-    const recordForm = fixture.debugElement.query(By.directive(RecordFormComponent)).componentInstance as RecordFormComponent;
-    const saveButton = (): HTMLButtonElement => fixture.nativeElement.querySelector('app-record-form button.primary');
+    const saveButton = (): HTMLButtonElement => fixture.nativeElement.querySelector('.save-button');
     expect(saveButton().disabled).toBe(false);
 
-    recordForm.updateField('warehouseId', null);
+    const warehouseSelect = fixture.nativeElement.querySelector(
+      'select[aria-label="Stock location"]',
+    ) as HTMLSelectElement;
+    warehouseSelect.value = '';
+    warehouseSelect.dispatchEvent(new Event('change', { bubbles: true }));
     fixture.detectChanges();
     expect(saveButton().disabled).toBe(true);
 
-    recordForm.updateField('warehouseId', warehouse.value);
+    warehouseSelect.value = String(warehouse.value);
+    warehouseSelect.dispatchEvent(new Event('change', { bubbles: true }));
     fixture.detectChanges();
     expect(fixture.componentInstance.setupComplete).toBe(true);
     expect(saveButton().disabled).toBe(false);
+  });
+
+  it('updates a tax component account and its assigned count', () => {
+    const page = fixture.componentInstance;
+    const accountSelect = fixture.nativeElement.querySelector(
+      'select[aria-label="Liability account for VAT · VAT"]',
+    ) as HTMLSelectElement;
+    accountSelect.value = String(liabilityAccount.value);
+    accountSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(page.taxAccountFor(taxCode.value)).toBe(liabilityAccount.value);
+    expect(page.mappedTaxAccountCount).toBe(1);
   });
 });

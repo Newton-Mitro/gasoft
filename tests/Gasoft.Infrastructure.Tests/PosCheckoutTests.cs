@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Gasoft.Application.Abstractions;
 using Gasoft.Application.Billing;
 using Gasoft.Application.Inventory;
@@ -201,6 +202,298 @@ public sealed class PosCheckoutTests
         Assert.Contains(
             db.JournalEntries.SelectMany(entry => entry.Lines),
             line => line.AccountId == 115 && line.Credit == 0.16m);
+    }
+
+    [Fact]
+    public async Task CheckoutPostsEachTaxComponentToItsMappedLiabilityAccount()
+    {
+        await using var db = CreateContext();
+        await SeedQuoteAsync(db, earnedPoints: 0);
+        SeedCheckoutAccountsAndPeriod(db);
+        db.ChartOfAccounts.AddRange(
+            CreateAccount(119, 121, "2210", "GST payable"),
+            CreateAccount(120, 121, "2220", "PST payable"));
+        db.TaxCodes.AddRange(
+            new TaxCode
+            {
+                Id = 2201,
+                JurisdictionId = 124,
+                CategoryId = 1001,
+                Code = "GST-TEST",
+                TaxType = "GST"
+            },
+            new TaxCode
+            {
+                Id = 2202,
+                JurisdictionId = 124,
+                CategoryId = 1001,
+                Code = "PST-TEST",
+                TaxType = "PST"
+            });
+        db.TaxRates.AddRange(
+            new TaxRate
+            {
+                Id = 3201,
+                TaxCodeId = 2201,
+                RatePercent = 5,
+                ValidFrom = new DateOnly(2026, 1, 1)
+            },
+            new TaxRate
+            {
+                Id = 3202,
+                TaxCodeId = 2202,
+                RatePercent = 7,
+                ValidFrom = new DateOnly(2026, 1, 1)
+            });
+        db.TenantTaxRegistrations.Add(new TenantTaxRegistration
+        {
+            Id = 4001,
+            TenantId = 12,
+            CompanyId = 56,
+            JurisdictionId = 124,
+            RegistrationNumber = "TEST-REG"
+        });
+        await db.SaveChangesAsync();
+        var service = new BillingService(
+            db,
+            new CurrentTenantStub(12, 34),
+            DispatchProxy.Create<IInventoryService, CheckoutInventoryService>());
+        var saleLines = new[] { new PosSaleLineRequest(90, "Taxed item", 111, 2201, 1, 10, [2201, 2202]) };
+        var quote = await service.GetPosSaleQuoteAsync(
+            56,
+            new PosSaleQuoteRequest(
+                78,
+                new DateOnly(2026, 11, 29),
+                "USD",
+                1,
+                saleLines,
+                "None",
+                0,
+                0),
+            CancellationToken.None);
+        Assert.Equal(2, quote.TaxComponents?.Count);
+        Assert.Equal(11.2m, quote.AmountDue);
+
+        var sale = await service.CheckoutPosSaleAsync(
+            56,
+            new CheckoutPosSaleRequest(
+                78,
+                "POS-INV-TAX",
+                "POS-PAY-TAX",
+                new DateOnly(2026, 11, 29),
+                "USD",
+                1,
+                saleLines,
+                501,
+                130,
+                131,
+                112,
+                [new TaxAccountMapping(2201, 119), new TaxAccountMapping(2202, 120)],
+                113,
+                117,
+                118,
+                Tenders: [new PosPaymentTenderRequest("Cash", 11.2m, 113)],
+                ApplyLoyaltyRewards: false),
+            CancellationToken.None);
+
+        Assert.Equal(1.2m, sale.Invoice.TaxTotal);
+        Assert.Collection(
+            sale.Invoice.Lines.Single().TaxComponents!,
+            component =>
+            {
+                Assert.Equal("GST-TEST", component.Code);
+                Assert.Equal(0.5m, component.Amount);
+            },
+            component =>
+            {
+                Assert.Equal("PST-TEST", component.Code);
+                Assert.Equal(0.7m, component.Amount);
+            });
+        Assert.Contains(
+            db.JournalEntries.SelectMany(entry => entry.Lines),
+            line => line.AccountId == 119 && line.Credit == 0.5m);
+        Assert.Contains(
+            db.JournalEntries.SelectMany(entry => entry.Lines),
+            line => line.AccountId == 120 && line.Credit == 0.7m);
+    }
+
+    [Fact]
+    public async Task CheckoutReclassifiesDiscountedShippingToShippingRevenue()
+    {
+        await using var db = CreateContext();
+        await SeedQuoteAsync(db, earnedPoints: 0);
+        SeedCheckoutAccountsAndPeriod(db);
+        db.ChartOfAccounts.Add(CreateAccount(123, 110, "4300", "Shipping and delivery revenue"));
+        await db.SaveChangesAsync();
+        var service = new BillingService(
+            db,
+            new CurrentTenantStub(12, 34),
+            DispatchProxy.Create<IInventoryService, CheckoutInventoryService>());
+
+        var sale = await service.CheckoutPosSaleAsync(
+            56,
+            new CheckoutPosSaleRequest(
+                78,
+                "POS-INV-SHIPPING",
+                "POS-PAY-SHIPPING",
+                new DateOnly(2026, 11, 29),
+                "USD",
+                1,
+                [new PosSaleLineRequest(90, "Item with shipping", 111, null, 2, 12.5m)],
+                501,
+                130,
+                131,
+                112,
+                [],
+                113,
+                117,
+                118,
+                DiscountType: "Percentage",
+                DiscountValue: 10,
+                Tenders: [new PosPaymentTenderRequest("Cash", 22.5m, 113)],
+                ApplyLoyaltyRewards: false,
+                ShippingRevenueAccountId: 123,
+                ShippingRevenueAmount: 5),
+            CancellationToken.None);
+
+        Assert.Equal(22.5m, sale.Invoice.GrandTotal);
+        var reclassification = db.JournalEntries.Single(entry =>
+            entry.Description == $"POS shipping revenue · {sale.Invoice.InvoiceNumber}");
+        Assert.Equal(4.5m, reclassification.TotalDebit);
+        Assert.Equal(4.5m, reclassification.TotalCredit);
+        Assert.Contains(reclassification.Lines, line =>
+            line.AccountId == 111 && line.Debit == 4.5m && line.Credit == 0);
+        Assert.Contains(reclassification.Lines, line =>
+            line.AccountId == 123 && line.Credit == 4.5m && line.Debit == 0);
+    }
+
+    [Fact]
+    public async Task CanadianPosQuoteResolvesCompanyLocationAndItemTaxCategoryOnTheServer()
+    {
+        await using var db = CreateContext();
+        await SeedQuoteAsync(db, earnedPoints: 0);
+        var company = await db.Companies.SingleAsync(item => item.Id == 56);
+        company.Country = "Canada";
+        company.CityRegion = "Vancouver, BC";
+        db.Items.Add(new Item
+        {
+            Id = 90,
+            TenantId = 12,
+            CategoryId = 1,
+            TaxCategoryId = 1001,
+            BaseUnitCode = "EA",
+            Sku = "TAXED",
+            Name = "Taxed item",
+            CostingMethod = "FIFO"
+        });
+        db.TaxJurisdictions.AddRange(
+            new TaxJurisdiction { Id = 124, Code = "CA", CountryCode = "CA" },
+            new TaxJurisdiction { Id = 1002, Code = "BC", CountryCode = "CA", RegionCode = "BC" });
+        db.TaxCodes.AddRange(
+            new TaxCode { Id = 2201, JurisdictionId = 124, CategoryId = 1001, Code = "GST-CA", TaxType = "GST" },
+            new TaxCode { Id = 2202, JurisdictionId = 1002, CategoryId = 1001, Code = "PST-BC", TaxType = "PST" });
+        db.TaxRates.AddRange(
+            new TaxRate { Id = 3201, TaxCodeId = 2201, RatePercent = 5, ValidFrom = new DateOnly(2026, 1, 1) },
+            new TaxRate { Id = 3202, TaxCodeId = 2202, RatePercent = 7, ValidFrom = new DateOnly(2026, 1, 1) });
+        db.TenantTaxRegistrations.AddRange(
+            new TenantTaxRegistration
+            {
+                Id = 4001,
+                TenantId = 12,
+                CompanyId = 56,
+                JurisdictionId = 124,
+                RegistrationNumber = "GST-REG"
+            },
+            new TenantTaxRegistration
+            {
+                Id = 4002,
+                TenantId = 12,
+                CompanyId = 56,
+                JurisdictionId = 1002,
+                RegistrationNumber = "BC-PST-REG"
+            });
+        await db.SaveChangesAsync();
+        var service = new BillingService(
+            db,
+            new CurrentTenantStub(12, 34),
+            DispatchProxy.Create<IInventoryService, UnusedInventoryService>());
+
+        var quote = await service.GetPosSaleQuoteAsync(
+            56,
+            new PosSaleQuoteRequest(
+                78,
+                new DateOnly(2026, 11, 29),
+                "USD",
+                1,
+                [new PosSaleLineRequest(90, "Taxed item", 111, null, 1, 10)],
+                "None",
+                0,
+                0),
+            CancellationToken.None);
+
+        Assert.Equal(1.2m, quote.TaxTotal);
+        Assert.Collection(
+            quote.TaxComponents!,
+            component => Assert.Equal(("GST-CA", 0.5m), (component.Code, component.Amount)),
+            component => Assert.Equal(("PST-BC", 0.7m), (component.Code, component.Amount)));
+
+        SeedCheckoutAccountsAndPeriod(db);
+        db.ChartOfAccounts.AddRange(
+            CreateAccount(119, 121, "2210", "GST payable"),
+            CreateAccount(120, 121, "2220", "PST payable"));
+        db.PosSettings.Add(new PosSettings
+        {
+            TenantId = 12,
+            CompanyId = 56,
+            WarehouseId = 501,
+            JournalId = 130,
+            AccountingPeriodId = 131,
+            RevenueAccountId = 111,
+            ReceivableAccountId = 112,
+            SettlementAccountId = 113,
+            InventoryAccountId = 117,
+            CostOfGoodsSoldAccountId = 118,
+            TaxAccountsJson = JsonSerializer.Serialize(new[]
+            {
+                new TaxAccountMapping(2201, 119),
+                new TaxAccountMapping(2202, 120)
+            })
+        });
+        await db.SaveChangesAsync();
+
+        var checkoutService = new BillingService(
+            db,
+            new CurrentTenantStub(12, 34),
+            DispatchProxy.Create<IInventoryService, CheckoutInventoryService>());
+        var sale = await checkoutService.CheckoutPosSaleAsync(
+            56,
+            new CheckoutPosSaleRequest(
+                78,
+                "POS-INV-CA",
+                "POS-PAY-CA",
+                new DateOnly(2026, 11, 29),
+                "USD",
+                1,
+                [new PosSaleLineRequest(90, "Taxed item", 111, null, 1, 10)],
+                501,
+                130,
+                131,
+                112,
+                [],
+                113,
+                117,
+                118,
+                Tenders: [new PosPaymentTenderRequest("Cash", 11.2m, 113)],
+                ApplyLoyaltyRewards: false),
+            CancellationToken.None);
+
+        Assert.Equal(1.2m, sale.Invoice.TaxTotal);
+        Assert.Contains(
+            db.JournalEntries.SelectMany(entry => entry.Lines),
+            line => line.AccountId == 119 && line.Credit == 0.5m);
+        Assert.Contains(
+            db.JournalEntries.SelectMany(entry => entry.Lines),
+            line => line.AccountId == 120 && line.Credit == 0.7m);
     }
 
     [Fact]

@@ -12,6 +12,7 @@ describe('ItemService', () => {
         return of([{
           id: 1,
           categoryId: 2,
+          taxCategoryId: 1001,
           sku: 'SKU-1',
           name: 'Widget',
           description: null,

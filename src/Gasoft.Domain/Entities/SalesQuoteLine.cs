@@ -14,4 +14,5 @@ public sealed class SalesQuoteLine : TenantOwnedEntity
     public decimal TaxRatePercent { get; set; }
     public decimal TaxAmount { get; set; }
     public decimal GrossAmount { get; set; }
+    public string TaxComponentsJson { get; set; } = "[]";
 }

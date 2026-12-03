@@ -13,7 +13,7 @@ public sealed class TaxService(AppDbContext db, ICurrentTenant currentTenant) : 
         await db.TaxJurisdictions.AsNoTracking()
             .OrderBy(item => item.CountryCode)
             .ThenBy(item => item.Code)
-            .Select(item => new TaxJurisdictionDto(item.Id, item.Code, item.CountryCode))
+            .Select(item => new TaxJurisdictionDto(item.Id, item.Code, item.CountryCode, item.RegionCode))
             .ToListAsync(cancellationToken);
 
     public Task<PagedResultDto<TaxJurisdictionDto>> GetJurisdictionsPageAsync(
@@ -25,7 +25,7 @@ public sealed class TaxService(AppDbContext db, ICurrentTenant currentTenant) : 
                 .ThenBy(item => item.Id),
             page,
             pageSize,
-            item => new TaxJurisdictionDto(item.Id, item.Code, item.CountryCode),
+            item => new TaxJurisdictionDto(item.Id, item.Code, item.CountryCode, item.RegionCode),
             cancellationToken);
 
     public async Task<IReadOnlyList<TaxCodeDto>?> GetCompanyTaxCodesAsync(
@@ -248,7 +248,7 @@ public sealed class TaxService(AppDbContext db, ICurrentTenant currentTenant) : 
         if (!tenantId.HasValue || !await CompanyExistsAsync(companyId, cancellationToken)) return null;
         var jurisdictions = await db.TaxJurisdictions.AsNoTracking()
             .OrderBy(item => item.Code)
-            .Select(item => new TaxJurisdictionDto(item.Id, item.Code, item.CountryCode))
+            .Select(item => new TaxJurisdictionDto(item.Id, item.Code, item.CountryCode, item.RegionCode))
             .ToListAsync(cancellationToken);
         var categories = await db.TaxCategories.AsNoTracking()
             .OrderBy(item => item.Code)

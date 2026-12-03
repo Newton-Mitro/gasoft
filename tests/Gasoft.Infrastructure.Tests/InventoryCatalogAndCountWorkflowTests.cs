@@ -126,6 +126,7 @@ public sealed class InventoryCatalogAndCountWorkflowTests
                 LegalName = "Test company",
                 FunctionalCurrencyCode = "USD"
             },
+            new TaxCategory { Id = 1001, Code = "STANDARD", Name = "Standard taxable" },
             new Currency { Code = "USD", Name = "US Dollar", DecimalPlaces = 2 },
             new UnitOfMeasure { Code = "EA", Name = "Each", DecimalPlaces = 0 },
             new FiscalYear

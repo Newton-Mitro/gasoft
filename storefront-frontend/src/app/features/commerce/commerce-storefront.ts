@@ -118,7 +118,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     city: '',
     region: '',
     postalCode: '',
-    countryCode: 'BD',
+    countryCode: '',
   };
 
   constructor(
@@ -791,6 +791,9 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     this.api.getPublicStore(this.storeSlug).subscribe({
       next: store => {
         this.store = store;
+        if (!this.customer.countryCode && store.homeCountryCode) {
+          this.customer = { ...this.customer, countryCode: store.homeCountryCode };
+        }
         if (!this.availableDeliveryMethods.some(method => method.name === this.selectedDeliveryMethod)) {
           this.selectedDeliveryMethod = this.availableDeliveryMethods[0]?.name ?? '';
         }

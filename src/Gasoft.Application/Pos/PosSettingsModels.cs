@@ -1,3 +1,5 @@
+using Gasoft.Application.Billing;
+
 namespace Gasoft.Application.Pos;
 
 public sealed record PosSettingsDto(
@@ -16,7 +18,9 @@ public sealed record PosSettingsDto(
     long? MobileWalletSettlementAccountId,
     long? OtherSettlementAccountId,
     long? LoyaltyLiabilityAccountId,
-    long? LoyaltyExpenseAccountId);
+    long? LoyaltyExpenseAccountId,
+    IReadOnlyList<TaxAccountMapping> TaxAccounts,
+    long? ShippingRevenueAccountId);
 
 public sealed record SavePosSettingsRequest(
     long? WarehouseId,
@@ -34,7 +38,9 @@ public sealed record SavePosSettingsRequest(
     long? MobileWalletSettlementAccountId,
     long? OtherSettlementAccountId,
     long? LoyaltyLiabilityAccountId,
-    long? LoyaltyExpenseAccountId);
+    long? LoyaltyExpenseAccountId,
+    IReadOnlyList<TaxAccountMapping>? TaxAccounts = null,
+    long? ShippingRevenueAccountId = null);
 
 public sealed class PosSettingsValidationException(IReadOnlyDictionary<string, string[]> errors)
     : Exception("The POS settings request is invalid.")

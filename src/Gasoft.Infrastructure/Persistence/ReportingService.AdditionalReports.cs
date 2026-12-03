@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Gasoft.Application.Billing;
 using Gasoft.Application.Reports;
 using Microsoft.EntityFrameworkCore;
 
@@ -129,17 +131,19 @@ public sealed partial class ReportingService
             join invoice in db.SalesInvoices.AsNoTracking()
                 on new { line.TenantId, line.CompanyId, InvoiceId = line.SalesInvoiceId }
                 equals new { invoice.TenantId, invoice.CompanyId, InvoiceId = invoice.Id }
-            where line.CompanyId == companyId && line.TaxCodeId.HasValue &&
+            where line.CompanyId == companyId &&
                   invoice.Status == "Posted" &&
                   invoice.InvoiceDate >= fromDate && invoice.InvoiceDate <= toDate
             select new TaxLineSource(
-                line.TaxCodeId!.Value,
+                line.TaxCodeId,
+                line.TaxComponentsJson,
+                line.TaxRatePercent,
+                line.TaxAmount,
                 invoice.CurrencyCode,
                 "Sales",
                 "Sales invoice",
                 invoice.Id,
-                line.NetAmount,
-                line.TaxAmount))
+                line.NetAmount))
             .ToListAsync(cancellationToken));
         sources.AddRange(await (
             from line in db.SalesCreditNoteLines.AsNoTracking()
@@ -149,37 +153,53 @@ public sealed partial class ReportingService
             join invoice in db.SalesInvoices.AsNoTracking()
                 on new { note.TenantId, note.CompanyId, InvoiceId = note.SalesInvoiceId }
                 equals new { invoice.TenantId, invoice.CompanyId, InvoiceId = invoice.Id }
-            where line.CompanyId == companyId && line.TaxCodeId.HasValue &&
+            where line.CompanyId == companyId &&
                   note.Status == "Posted" &&
                   note.CreditNoteDate >= fromDate && note.CreditNoteDate <= toDate
             select new TaxLineSource(
-                line.TaxCodeId!.Value,
+                line.TaxCodeId,
+                line.TaxComponentsJson,
+                line.TaxRatePercent,
+                line.TaxAmount,
                 invoice.CurrencyCode,
                 "Sales",
                 "Sales credit note",
                 note.Id,
-                -line.NetAmount,
-                -line.TaxAmount))
+                -line.NetAmount))
             .ToListAsync(cancellationToken));
         sources.AddRange(await (
             from line in db.PurchaseBillLines.AsNoTracking()
             join bill in db.PurchaseBills.AsNoTracking()
                 on new { line.TenantId, line.CompanyId, BillId = line.PurchaseBillId }
                 equals new { bill.TenantId, bill.CompanyId, BillId = bill.Id }
-            where line.CompanyId == companyId && line.TaxCodeId.HasValue &&
+            where line.CompanyId == companyId &&
                   bill.Status == "Posted" &&
                   bill.BillDate >= fromDate && bill.BillDate <= toDate
             select new TaxLineSource(
-                line.TaxCodeId!.Value,
+                line.TaxCodeId,
+                line.TaxComponentsJson,
+                line.TaxRatePercent,
+                line.TaxAmount,
                 bill.CurrencyCode,
                 "Purchases",
                 "Purchase bill",
                 bill.Id,
-                line.NetAmount,
-                line.TaxAmount))
+                line.NetAmount))
             .ToListAsync(cancellationToken));
 
-        var taxCodeIds = sources.Select(item => item.TaxCodeId).Distinct().ToArray();
+        sources = sources.SelectMany(source =>
+            GetTaxComponents(source).Select(component => source with
+            {
+                TaxCodeId = component.TaxCodeId,
+                TaxAmount = source.DocumentType == "Sales credit note"
+                    ? -component.Amount
+                    : component.Amount
+            })).ToList();
+        var taxCodeIds = sources
+            .Where(item => item.TaxCodeId.HasValue)
+            .Select(item => item.TaxCodeId!.Value)
+            .Distinct()
+            .ToArray();
         var taxCodes = await (
             from code in db.TaxCodes.AsNoTracking()
             join category in db.TaxCategories.AsNoTracking() on code.CategoryId equals category.Id
@@ -187,12 +207,12 @@ public sealed partial class ReportingService
             select new { code.Id, code.Code, CategoryName = category.Name })
             .ToDictionaryAsync(item => item.Id, cancellationToken);
         var rows = sources
-            .Where(source => taxCodes.ContainsKey(source.TaxCodeId))
+            .Where(source => source.TaxCodeId.HasValue && taxCodes.ContainsKey(source.TaxCodeId.Value))
             .GroupBy(source => new
             {
                 source.CurrencyCode,
-                TaxCode = taxCodes[source.TaxCodeId].Code,
-                TaxCategory = taxCodes[source.TaxCodeId].CategoryName,
+                TaxCode = taxCodes[source.TaxCodeId!.Value].Code,
+                TaxCategory = taxCodes[source.TaxCodeId.Value].CategoryName,
                 source.TransactionType
             })
             .OrderBy(group => group.Key.CurrencyCode)
@@ -501,14 +521,31 @@ public sealed partial class ReportingService
     private static ReportValidationException ReportValidation(string key, string message) =>
         new(new Dictionary<string, string[]> { [key] = [message] });
 
+    private static IReadOnlyList<TaxComponentDto> GetTaxComponents(TaxLineSource source)
+    {
+        var components = JsonSerializer.Deserialize<TaxComponentDto[]>(source.TaxComponentsJson)
+            ?? throw new InvalidOperationException("The saved tax component data is invalid.");
+        if (components.Length > 0) return components;
+        return source.TaxCodeId.HasValue
+            ? [new TaxComponentDto(
+                source.TaxCodeId.Value,
+                source.TaxCodeId.Value.ToString(),
+                "Tax",
+                source.TaxRatePercent,
+                source.TaxAmount)]
+            : [];
+    }
+
     private sealed record TaxLineSource(
-        long TaxCodeId,
+        long? TaxCodeId,
+        string TaxComponentsJson,
+        decimal TaxRatePercent,
+        decimal TaxAmount,
         string CurrencyCode,
         string TransactionType,
         string DocumentType,
         long DocumentId,
-        decimal TaxableAmount,
-        decimal TaxAmount);
+        decimal TaxableAmount);
 
     private sealed record TradingAnalysisSource(
         long PartyId,

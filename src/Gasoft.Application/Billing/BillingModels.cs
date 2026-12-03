@@ -77,7 +77,8 @@ public sealed record CreateDocumentLineRequest(
     long? TaxCodeId,
     string Description,
     decimal Quantity,
-    decimal UnitPrice);
+    decimal UnitPrice,
+    IReadOnlyList<long>? TaxCodeIds = null);
 
 public sealed record PostDocumentRequest(
     long JournalId,
@@ -94,7 +95,15 @@ public sealed record DocumentLineDto(
     decimal NetAmount,
     decimal TaxRatePercent,
     decimal TaxAmount,
-    decimal GrossAmount);
+    decimal GrossAmount,
+    IReadOnlyList<TaxComponentDto>? TaxComponents = null);
+
+public sealed record TaxComponentDto(
+    long TaxCodeId,
+    string Code,
+    string TaxType,
+    decimal RatePercent,
+    decimal Amount);
 
 public sealed record InvoiceDto(
     long Id,
@@ -144,7 +153,8 @@ public sealed record SalesCreditNoteLineDto(
     decimal NetAmount,
     decimal TaxRatePercent,
     decimal TaxAmount,
-    decimal GrossAmount);
+    decimal GrossAmount,
+    IReadOnlyList<TaxComponentDto>? TaxComponents = null);
 
 public sealed record SalesCreditNoteDto(
     long Id,
@@ -249,7 +259,8 @@ public sealed record PosSaleLineRequest(
     long RevenueAccountId,
     long? TaxCodeId,
     decimal Quantity,
-    decimal UnitPrice);
+    decimal UnitPrice,
+    IReadOnlyList<long>? TaxCodeIds = null);
 
 public sealed record PosPaymentTenderRequest(
     string Method,
@@ -276,7 +287,8 @@ public sealed record PosSaleQuoteDto(
     long PointsRedeemed,
     decimal PointsRedemptionAmount,
     decimal AmountDue,
-    long PointsEarned);
+    long PointsEarned,
+    IReadOnlyList<TaxComponentDto>? TaxComponents = null);
 
 public sealed record InstallmentSaleTermsRequest(
     decimal DownPaymentAmount,
@@ -306,7 +318,9 @@ public sealed record CheckoutPosSaleRequest(
     long LoyaltyExpenseAccountId = 0,
     IReadOnlyList<PosPaymentTenderRequest>? Tenders = null,
     bool ApplyLoyaltyRewards = true,
-    InstallmentSaleTermsRequest? InstallmentSale = null);
+    InstallmentSaleTermsRequest? InstallmentSale = null,
+    long? ShippingRevenueAccountId = null,
+    decimal? ShippingRevenueAmount = null);
 
 public sealed record PosSaleDto(
     InvoiceDto Invoice,

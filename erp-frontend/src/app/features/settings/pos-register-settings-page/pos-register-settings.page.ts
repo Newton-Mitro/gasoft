@@ -1,22 +1,23 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
 import { AuthService } from '../../../core/auth.service';
 import { Choice, Field } from '../../../shared/models/shared.models';
-import { RecordFormComponent } from '../../../shared/components/record-form/record-form.component';
 import { FormValidationErrors, FormValidationService } from '../../../shared/services/form-validation.service';
 import { NotificationService } from '../../../shared/services/notification.service';
 import { errorMessage } from '../../../shared/utils/page-utils';
 import { AccountingPeriodOption, OptionDataService } from '../../../shared/data/option-data.service';
 
-type SettingKey = keyof PosRegisterSettings;
+type TaxAccountMapping = { taxCodeId: number; accountId: number };
+type SettingKey = Extract<keyof PosRegisterSettings, string>;
 
-interface PosRegisterSettings extends Record<string, number | null> {
+interface PosRegisterSettings extends Record<string, number | null | TaxAccountMapping[]> {
   warehouseId: number | null;
   journalId: number | null;
   accountingPeriodId: number | null;
   revenueAccountId: number | null;
+  shippingRevenueAccountId: number | null;
   receivableAccountId: number | null;
   settlementAccountId: number | null;
   cardSettlementAccountId: number | null;
@@ -29,6 +30,15 @@ interface PosRegisterSettings extends Record<string, number | null> {
   costOfGoodsSoldAccountId: number | null;
   loyaltyLiabilityAccountId: number | null;
   loyaltyExpenseAccountId: number | null;
+  taxAccounts: TaxAccountMapping[];
+}
+
+interface SettingSection {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  fields: Field[];
 }
 
 const EMPTY_SETTINGS: PosRegisterSettings = {
@@ -36,6 +46,7 @@ const EMPTY_SETTINGS: PosRegisterSettings = {
   journalId: null,
   accountingPeriodId: null,
   revenueAccountId: null,
+  shippingRevenueAccountId: null,
   receivableAccountId: null,
   settlementAccountId: null,
   cardSettlementAccountId: null,
@@ -48,14 +59,15 @@ const EMPTY_SETTINGS: PosRegisterSettings = {
   costOfGoodsSoldAccountId: null,
   loyaltyLiabilityAccountId: null,
   loyaltyExpenseAccountId: null,
+  taxAccounts: [],
 };
 
 @Component({
   selector: 'app-pos-register-settings-page',
-  imports: [RecordFormComponent],
   templateUrl: './pos-register-settings.page.html',
+  styleUrl: './pos-register-settings.page.css',
 })
-export class PosRegisterSettingsPageComponent implements OnInit {
+export class PosRegisterSettingsPageComponent implements OnDestroy, OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly optionData = inject(OptionDataService);
@@ -76,9 +88,14 @@ export class PosRegisterSettingsPageComponent implements OnInit {
   loading = true;
   saving = false;
   error = '';
+  private readonly unregisterValidationFields: Array<() => void> = [];
 
   ngOnInit(): void {
     this.loadSettings();
+  }
+
+  ngOnDestroy(): void {
+    this.unregisterValidationFields.forEach(unregister => unregister());
   }
 
   get setupFields(): Field[] {
@@ -93,6 +110,13 @@ export class PosRegisterSettingsPageComponent implements OnInit {
         options: this.periods.filter(period => period.status === 'Open'),
       },
       { key: 'revenueAccountId', label: 'Sales revenue', type: 'select', required: true, options: this.revenueAccounts },
+      {
+        key: 'shippingRevenueAccountId',
+        label: 'Shipping & delivery revenue',
+        type: 'select',
+        required: true,
+        options: this.revenueAccounts,
+      },
       { key: 'receivableAccountId', label: 'Receivables', type: 'select', required: true, options: this.assetAccounts },
       { key: 'settlementAccountId', label: 'Cash settlement', type: 'select', required: true, options: this.assetAccounts },
       { key: 'cardSettlementAccountId', label: 'Card settlement', type: 'select', required: true, options: this.assetAccounts },
@@ -152,6 +176,65 @@ export class PosRegisterSettingsPageComponent implements OnInit {
     ];
   }
 
+  get setupSections(): SettingSection[] {
+    const fields = new Map(this.setupFields.map(field => [field.key, field]));
+    const pick = (...keys: SettingKey[]): Field[] =>
+      keys.flatMap(key => {
+        const field = fields.get(key);
+        return field ? [field] : [];
+      });
+
+    return [
+      {
+        id: 'register-workflow',
+        title: 'Register & workflow',
+        description: 'Choose the stock location and accounting window used by counter sales.',
+        icon: 'fa-cash-register',
+        fields: pick('warehouseId', 'journalId', 'accountingPeriodId'),
+      },
+      {
+        id: 'ledger-accounts',
+        title: 'Sales & inventory accounts',
+        description: 'Set where product sales, shipping, receivables, stock and cost of goods sold are posted.',
+        icon: 'fa-book-open',
+        fields: pick(
+          'revenueAccountId',
+          'shippingRevenueAccountId',
+          'receivableAccountId',
+          'inventoryAccountId',
+          'costOfGoodsSoldAccountId',
+        ),
+      },
+      {
+        id: 'payment-accounts',
+        title: 'Payment settlement',
+        description: 'Map each tender type to the asset account that receives the funds.',
+        icon: 'fa-credit-card',
+        fields: pick(
+          'settlementAccountId',
+          'cardSettlementAccountId',
+          'bankTransferSettlementAccountId',
+          'mobileWalletSettlementAccountId',
+          'otherSettlementAccountId',
+        ),
+      },
+      {
+        id: 'loyalty-accounts',
+        title: 'Loyalty rewards',
+        description: 'Track outstanding points and the expense recognized when rewards are redeemed.',
+        icon: 'fa-award',
+        fields: pick('loyaltyLiabilityAccountId', 'loyaltyExpenseAccountId'),
+      },
+      {
+        id: 'tax-defaults',
+        title: 'Tax defaults',
+        description: 'Set an optional default tax code. Destination-based taxes use the component mappings below.',
+        icon: 'fa-percent',
+        fields: pick('taxCodeId', 'taxAccountId'),
+      },
+    ];
+  }
+
   get periodError(): string {
     const period = this.periods.find(option => option.value === this.settings.accountingPeriodId);
     if (!period || period.status !== 'Open') return 'Select an open period that includes today.';
@@ -167,6 +250,7 @@ export class PosRegisterSettingsPageComponent implements OnInit {
       ['journalId', this.journals],
       ['accountingPeriodId', this.periods],
       ['revenueAccountId', this.revenueAccounts],
+      ['shippingRevenueAccountId', this.revenueAccounts],
       ['receivableAccountId', this.assetAccounts],
       ['settlementAccountId', this.assetAccounts],
       ['cardSettlementAccountId', this.assetAccounts],
@@ -195,17 +279,80 @@ export class PosRegisterSettingsPageComponent implements OnInit {
       this.error = 'Could not identify the register setting to update.';
       return;
     }
-    if (value !== null && (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0)) {
+    const normalizedValue = typeof value === 'string'
+      ? value.trim() === '' ? null : Number(value)
+      : value;
+    if (normalizedValue !== null &&
+      (typeof normalizedValue !== 'number' || !Number.isSafeInteger(normalizedValue) || normalizedValue <= 0)) {
       this.error = `Choose a valid ${field.label.toLowerCase()}.`;
       return;
     }
 
     this.settings = {
       ...this.settings,
-      [field.key]: value,
-      ...(field.key === 'taxCodeId' && value === null ? { taxAccountId: null } : {}),
+      [field.key]: normalizedValue,
+      ...(field.key === 'taxCodeId' && normalizedValue === null ? { taxAccountId: null } : {}),
     };
-    if (field.key === 'taxCodeId' && value === null) this.formValidation.clearField('taxAccountId');
+    this.formValidation.clearField(field.key);
+    if (field.key === 'taxCodeId' && normalizedValue === null) this.formValidation.clearField('taxAccountId');
+    this.error = '';
+  }
+
+  settingValue(key: string): number | null {
+    const value = this.settings[key];
+    return typeof value === 'number' ? value : null;
+  }
+
+  isSelected(optionValue: Choice['value'], key: string): boolean {
+    return this.settingValue(key) !== null && Number(optionValue) === this.settingValue(key);
+  }
+
+  fieldError(key: string): string {
+    return this.formValidation.messagesFor(key).join(' ');
+  }
+
+  onFieldChange(key: string, event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) {
+      this.error = 'Could not identify the register setting to update.';
+      return;
+    }
+    this.setFormValue(key, event.target.value);
+  }
+
+  taxAccountFor(taxCodeId: string | number): number | null {
+    const id = Number(taxCodeId);
+    return this.settings.taxAccounts.find(mapping => mapping.taxCodeId === id)?.accountId ?? null;
+  }
+
+  get mappedTaxAccountCount(): number {
+    return this.taxCodes.filter(code => this.taxAccountFor(code.value) !== null).length;
+  }
+
+  isTaxAccountSelected(accountId: Choice['value'], taxCodeId: string | number): boolean {
+    return Number(accountId) === this.taxAccountFor(taxCodeId);
+  }
+
+  setTaxAccount(taxCodeId: string | number, event: Event): void {
+    const id = Number(taxCodeId);
+    const rawValue = (event.target as HTMLSelectElement).value;
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      this.error = 'Could not identify the selected tax code.';
+      return;
+    }
+
+    const mappings = this.settings.taxAccounts.filter(mapping => mapping.taxCodeId !== id);
+    if (rawValue !== '') {
+      const accountId = Number(rawValue);
+      if (!Number.isSafeInteger(accountId) || accountId <= 0 ||
+        !this.liabilityAccounts.some(account => account.value === accountId)) {
+        this.error = 'Choose a valid liability account for this tax component.';
+        return;
+      }
+      mappings.push({ taxCodeId: id, accountId });
+    }
+    this.settings = { ...this.settings, taxAccounts: mappings };
+    const index = this.taxCodes.findIndex(code => Number(code.value) === id);
+    if (index >= 0) this.formValidation.clearField(`taxAccounts[${index}].accountId`);
     this.error = '';
   }
 
@@ -288,6 +435,7 @@ export class PosRegisterSettingsPageComponent implements OnInit {
         this.liabilityAccounts = result.liabilityAccounts;
         this.expenseAccounts = result.expenseAccounts;
         this.taxCodes = result.taxCodes;
+        this.registerValidationFields();
         this.loading = false;
         this.changeDetector.markForCheck();
       },
@@ -299,6 +447,31 @@ export class PosRegisterSettingsPageComponent implements OnInit {
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  private registerValidationFields(): void {
+    this.unregisterValidationFields.splice(0).forEach(unregister => unregister());
+    const keys = [
+      'warehouseId',
+      'journalId',
+      'accountingPeriodId',
+      'revenueAccountId',
+      'shippingRevenueAccountId',
+      'receivableAccountId',
+      'settlementAccountId',
+      'cardSettlementAccountId',
+      'bankTransferSettlementAccountId',
+      'mobileWalletSettlementAccountId',
+      'otherSettlementAccountId',
+      'inventoryAccountId',
+      'costOfGoodsSoldAccountId',
+      'loyaltyLiabilityAccountId',
+      'loyaltyExpenseAccountId',
+      'taxCodeId',
+      'taxAccountId',
+      ...this.taxCodes.map((_, index) => `taxAccounts[${index}].accountId`),
+    ];
+    keys.forEach(key => this.unregisterValidationFields.push(this.formValidation.registerField(key)));
   }
 }
 

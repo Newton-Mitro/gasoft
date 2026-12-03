@@ -10,7 +10,8 @@ public sealed record CreateItemRequest(
     string CostingMethod,
     decimal? UnitSellingPrice = null,
     string? Description = null,
-    IReadOnlyList<ItemVariantOptionDto>? VariantOptions = null);
+    IReadOnlyList<ItemVariantOptionDto>? VariantOptions = null,
+    long TaxCategoryId = 1001);
 public sealed record UpdateItemRequest(
     long CategoryId,
     string Sku,
@@ -19,7 +20,8 @@ public sealed record UpdateItemRequest(
     string CostingMethod,
     decimal? UnitSellingPrice = null,
     string? Description = null,
-    IReadOnlyList<ItemVariantOptionDto>? VariantOptions = null);
+    IReadOnlyList<ItemVariantOptionDto>? VariantOptions = null,
+    long TaxCategoryId = 1001);
 public sealed record CreateWarehouseRequest(string Code, string Name);
 public sealed record UpdateWarehouseRequest(string Code, string Name);
 public sealed record CreateWarehouseLocationRequest(string Code, string Name);
@@ -79,7 +81,8 @@ public sealed record ItemDto(
     string? SellingPriceCurrencyCode,
     string? ImageUrl = null,
     string? Description = null,
-    IReadOnlyList<ItemVariantOptionDto>? VariantOptions = null);
+    IReadOnlyList<ItemVariantOptionDto>? VariantOptions = null,
+    long TaxCategoryId = 1);
 public sealed record WarehouseDto(long Id, long CompanyId, string Code, string Name);
 public sealed record WarehouseLocationDto(long Id, long WarehouseId, string Code, string Name);
 public sealed record StockMovementDto(

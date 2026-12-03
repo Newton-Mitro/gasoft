@@ -31,6 +31,7 @@
         <h2>{{ itemDetails.name }}</h2>
         <dl>
           <div><dt>Category</dt><dd>{{ getCategoryName(itemDetails.categoryId) }}</dd></div>
+          <div><dt>Tax class</dt><dd>{{ getTaxCategoryName(itemDetails.taxCategoryId) }}</dd></div>
           <div><dt>Base unit</dt><dd>{{ itemDetails.baseUnitCode }}</dd></div>
           <div><dt>Costing method</dt><dd>{{ itemDetails.costingMethod }}</dd></div>
           <div><dt>Selling price</dt><dd>{{ formatSellingPrice(itemDetails) }}</dd></div>

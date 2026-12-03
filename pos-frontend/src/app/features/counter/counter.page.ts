@@ -10,6 +10,7 @@ import {
   PosBalance,
   PosCategory,
   PosCustomer,
+  PosCompany,
   PosItem,
   PosQuote,
   PosQuoteInput,
@@ -32,7 +33,7 @@ interface SplitTenderLine {
   amount: number | null;
 }
 
-type SettingKey = keyof PosSettings;
+type SettingKey = Exclude<keyof PosSettings, 'taxAccounts'>;
 
 type PaymentMethod = PosTender['method'] | 'SSLCOMMERZ' | 'Stripe';
 type PaymentMode = 'single' | 'split';
@@ -58,6 +59,7 @@ const EMPTY_SETTINGS: PosSettings = {
   journalId: null,
   accountingPeriodId: null,
   revenueAccountId: null,
+  shippingRevenueAccountId: null,
   receivableAccountId: null,
   settlementAccountId: null,
   cardSettlementAccountId: null,
@@ -66,6 +68,7 @@ const EMPTY_SETTINGS: PosSettings = {
   otherSettlementAccountId: null,
   taxCodeId: null,
   taxAccountId: null,
+  taxAccounts: [],
   inventoryAccountId: null,
   costOfGoodsSoldAccountId: null,
   loyaltyLiabilityAccountId: null,
@@ -132,6 +135,7 @@ export class CounterPage implements OnInit, OnDestroy {
   customers: PosCustomer[] = [];
   walkInCustomer: PosCustomer | null = null;
   companyName = '';
+  company: PosCompany | null = null;
   currencyCode = '';
   settings: PosSettings = { ...EMPTY_SETTINGS };
   selectedCustomerId: number | null = null;
@@ -251,6 +255,7 @@ export class CounterPage implements OnInit, OnDestroy {
     this.companyLoading = true;
     this.api.loadCompany(companyId).subscribe({
       next: company => {
+        this.company = company;
         this.companyName = company.legalName;
         this.currencyCode = company.functionalCurrencyCode;
         this.companyLoaded = true;
@@ -421,13 +426,16 @@ export class CounterPage implements OnInit, OnDestroy {
     const requiredSettingsPresent = requiredSettings.every(value =>
       typeof value === 'number' && Number.isSafeInteger(value) && value > 0,
     );
-    const taxSettingsPresent = this.settings.taxCodeId === null
+    const taxSettingsPresent = (this.settings.taxAccounts ?? []).every(mapping =>
+      Number.isSafeInteger(mapping.taxCodeId) && mapping.taxCodeId > 0 &&
+      Number.isSafeInteger(mapping.accountId) && mapping.accountId > 0,
+    ) && (this.settings.taxCodeId === null
       ? this.settings.taxAccountId === null
       : Number.isSafeInteger(this.settings.taxCodeId) &&
         this.settings.taxCodeId > 0 &&
         typeof this.settings.taxAccountId === 'number' &&
         Number.isSafeInteger(this.settings.taxAccountId) &&
-        this.settings.taxAccountId > 0;
+        this.settings.taxAccountId > 0);
     return requiredSettingsPresent && taxSettingsPresent;
   }
 
@@ -712,9 +720,11 @@ export class CounterPage implements OnInit, OnDestroy {
       journalId: this.settings.journalId!,
       accountingPeriodId: this.settings.accountingPeriodId!,
       receivableAccountId: this.settings.receivableAccountId!,
-      taxAccounts: this.settings.taxCodeId
-        ? [{ taxCodeId: this.settings.taxCodeId, accountId: this.settings.taxAccountId! }]
-        : [],
+      taxAccounts: isCanadianCompany(this.company)
+        ? this.settings.taxAccounts
+        : this.settings.taxCodeId
+          ? [{ taxCodeId: this.settings.taxCodeId, accountId: this.settings.taxAccountId! }]
+          : [],
       settlementAccountId: this.settings.settlementAccountId!,
       inventoryAccountId: this.settings.inventoryAccountId!,
       costOfGoodsSoldAccountId: this.settings.costOfGoodsSoldAccountId!,
@@ -1047,7 +1057,7 @@ export class CounterPage implements OnInit, OnDestroy {
         itemId: line.item.id,
         description: `${line.item.sku} · ${line.item.name}`,
         revenueAccountId: this.settings.revenueAccountId!,
-        taxCodeId: this.settings.taxCodeId,
+        taxCodeId: isCanadianCompany(this.company) ? null : this.settings.taxCodeId,
         quantity: line.quantity,
         unitPrice: Number(line.item.unitSellingPrice),
       })),
@@ -1067,6 +1077,11 @@ export class CounterPage implements OnInit, OnDestroy {
     };
     return this.settings[setting[method]]!;
   }
+}
+
+function isCanadianCompany(company: PosCompany | null): boolean {
+  const country = company?.country?.trim().toLowerCase();
+  return country === 'ca' || country === 'can' || country === 'canada';
 }
 
 function localDate(): string {

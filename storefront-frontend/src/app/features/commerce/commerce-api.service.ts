@@ -32,6 +32,7 @@ export interface PublicStore {
   stripeEnabled: boolean;
   products: StoreProduct[];
   deliveryMethods?: DeliveryMethod[] | null;
+  homeCountryCode?: string | null;
 }
 
 export interface CommerceOrderLine {
@@ -42,6 +43,14 @@ export interface CommerceOrderLine {
   unitPrice: number;
   total: number;
   variantOptions?: Record<string, string> | null;
+}
+
+export interface CommerceTaxComponent {
+  taxCodeId: number;
+  code: string;
+  taxType: string;
+  ratePercent: number;
+  amount: number;
 }
 
 export interface CommerceOrder {
@@ -65,6 +74,7 @@ export interface CommerceOrder {
   discountTotal?: number;
   shippingTotal?: number;
   taxTotal?: number;
+  taxComponents?: CommerceTaxComponent[];
   grandTotal: number;
   deliveryMethod?: string | null;
   couponCode?: string | null;
@@ -115,6 +125,7 @@ export interface StoreCustomerOrder {
   shippingTotal: number;
   deliveryMethod: string;
   couponCode: string | null;
+  taxComponents?: CommerceTaxComponent[];
 }
 
 @Injectable({ providedIn: 'root' })

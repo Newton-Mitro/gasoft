@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Mail;
 using System.Text;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using Gasoft.Application.Abstractions;
 using Gasoft.Application.Billing;
 using Gasoft.Application.Common;
@@ -342,7 +343,12 @@ public sealed class SalesQuoteService(
                 quote.CurrencyCode,
                 quote.ExchangeRate,
                 quote.Lines.OrderBy(line => line.Id).Select(line => new CreateDocumentLineRequest(
-                    line.AccountId, line.TaxCodeId, line.Description, line.Quantity, line.UnitPrice)).ToArray()),
+                    line.AccountId,
+                    line.TaxCodeId,
+                    line.Description,
+                    line.Quantity,
+                    line.UnitPrice,
+                    GetTaxComponents(line).Select(component => component.TaxCodeId).ToArray())).ToArray()),
                 cancellationToken);
             quote.SalesInvoiceId = invoice.Id;
             quote.Status = "Converted";
@@ -401,9 +407,8 @@ public sealed class SalesQuoteService(
                 !account.IsActive || !account.AllowPosting || account.AccountType != "Revenue"))
             throw Validation("lines", "Each quote line must use an active, postable revenue account in this company.");
 
-        var taxIds = requestedLines.Where(line => line.TaxCodeId.HasValue)
-            .Select(line => line.TaxCodeId!.Value).Distinct().ToArray();
-        var taxRates = new Dictionary<long, decimal>();
+        var taxIds = requestedLines.SelectMany(GetRequestedTaxCodeIds).Distinct().ToArray();
+        var taxRates = new Dictionary<long, (decimal Rate, string Code, string TaxType)>();
         if (taxIds.Length > 0)
         {
             var registrations = await db.TenantTaxRegistrations.Where(item => item.CompanyId == companyId)
@@ -414,13 +419,13 @@ public sealed class SalesQuoteService(
                                     ((code.TenantId == null && code.CompanyId == null) ||
                                      (code.TenantId == currentTenant.TenantId && code.CompanyId == companyId)) &&
                                     rate.ValidFrom <= quoteDate && (rate.ValidTo == null || rate.ValidTo >= quoteDate)
-                              select new { code.Id, rate.RatePercent }).ToListAsync(cancellationToken);
+                              select new { code.Id, code.Code, code.TaxType, rate.RatePercent }).ToListAsync(cancellationToken);
             foreach (var taxId in taxIds)
             {
                 var matching = rows.Where(row => row.Id == taxId).ToArray();
                 if (matching.Length != 1)
                     throw Validation("lines", $"Tax code {taxId} must have exactly one effective rate and an active company registration.");
-                taxRates.Add(taxId, matching[0].RatePercent);
+                taxRates.Add(taxId, (matching[0].RatePercent, matching[0].Code, matching[0].TaxType));
             }
         }
 
@@ -446,8 +451,18 @@ public sealed class SalesQuoteService(
                 line.UnitPrice > MaximumAmount || decimal.Round(line.UnitPrice, 6) != line.UnitPrice)
                 throw Validation($"lines[{index}]", "Line description is required; quantity and unit price must be valid to 6 decimal places.");
             var net = decimal.Round(line.Quantity * line.UnitPrice, digits, MidpointRounding.AwayFromZero);
-            var rate = line.TaxCodeId.HasValue ? taxRates[line.TaxCodeId.Value] : 0m;
-            var tax = decimal.Round(net * rate / 100m, digits, MidpointRounding.AwayFromZero);
+            var components = GetRequestedTaxCodeIds(line).Select(taxId =>
+            {
+                var rate = taxRates[taxId];
+                return new TaxComponentDto(
+                    taxId,
+                    rate.Code,
+                    rate.TaxType,
+                    rate.Rate,
+                    decimal.Round(net * rate.Rate / 100m, digits, MidpointRounding.AwayFromZero));
+            }).ToArray();
+            var rate = components.Sum(component => component.RatePercent);
+            var tax = components.Sum(component => component.Amount);
             var gross = net + tax;
             if (net > MaximumAmount || tax > MaximumAmount || gross > MaximumAmount)
                 throw Validation($"lines[{index}]", "Calculated line amount exceeds the supported range.");
@@ -456,14 +471,15 @@ public sealed class SalesQuoteService(
                 TenantId = quote.TenantId,
                 CompanyId = companyId,
                 AccountId = line.AccountId,
-                TaxCodeId = line.TaxCodeId,
+                TaxCodeId = components.FirstOrDefault()?.TaxCodeId,
                 Description = description,
                 Quantity = line.Quantity,
                 UnitPrice = line.UnitPrice,
                 NetAmount = net,
                 TaxRatePercent = rate,
                 TaxAmount = tax,
-                GrossAmount = gross
+                GrossAmount = gross,
+                TaxComponentsJson = JsonSerializer.Serialize(components)
             });
         }
         quote.NetTotal = quote.Lines.Sum(line => line.NetAmount);
@@ -483,7 +499,32 @@ public sealed class SalesQuoteService(
         quote.NetTotal, quote.TaxTotal, quote.GrandTotal, quote.Status, quote.SentAt, quote.SentTo,
         quote.Lines.OrderBy(line => line.Id).Select(line => new DocumentLineDto(
             line.Id, line.AccountId, line.TaxCodeId, line.Description, line.Quantity,
-            line.UnitPrice, line.NetAmount, line.TaxRatePercent, line.TaxAmount, line.GrossAmount)).ToArray());
+            line.UnitPrice, line.NetAmount, line.TaxRatePercent, line.TaxAmount, line.GrossAmount,
+            GetTaxComponents(line))).ToArray());
+
+    private static long[] GetRequestedTaxCodeIds(CreateDocumentLineRequest line)
+    {
+        var ids = line.TaxCodeIds is { Count: > 0 }
+            ? line.TaxCodeIds.ToArray()
+            : line.TaxCodeId.HasValue ? [line.TaxCodeId.Value] : [];
+        if (ids.Any(id => id <= 0) || ids.Distinct().Count() != ids.Length)
+            throw Validation("lines", "Tax code IDs must be positive and unique on each line.");
+        return ids;
+    }
+
+    private static IReadOnlyList<TaxComponentDto> GetTaxComponents(SalesQuoteLine line)
+    {
+        var components = JsonSerializer.Deserialize<TaxComponentDto[]>(line.TaxComponentsJson)
+            ?? throw new InvalidOperationException("The saved quote tax component data is invalid.");
+        return components.Length > 0 || !line.TaxCodeId.HasValue
+            ? components
+            : [new TaxComponentDto(
+                line.TaxCodeId.Value,
+                line.TaxCodeId.Value.ToString(),
+                "Tax",
+                line.TaxRatePercent,
+                line.TaxAmount)];
+    }
 
     private static SalesQuoteStatusDto ToStatusDto(SalesQuote quote) =>
         new(quote.Id, quote.Status, quote.SentAt, quote.SentTo, quote.Revision);

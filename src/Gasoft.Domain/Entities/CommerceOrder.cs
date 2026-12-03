@@ -25,6 +25,7 @@ public sealed class CommerceOrder : TenantOwnedEntity
     public decimal DiscountTotal { get; set; }
     public decimal ShippingTotal { get; set; }
     public decimal TaxTotal { get; set; }
+    public string TaxBreakdownJson { get; set; } = "[]";
     public decimal GrandTotal { get; set; }
     public required string DeliveryMethod { get; set; }
     public string? CouponCode { get; set; }

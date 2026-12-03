@@ -5,6 +5,7 @@ using Gasoft.Application.Inventory;
 using Gasoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using System.Text.Json;
 
 namespace Gasoft.Infrastructure.Persistence;
 
@@ -40,11 +41,10 @@ public sealed partial class BillingService
         }
 
         var taxCodeIds = requestedLines
-            .Where(line => line.TaxCodeId.HasValue)
-            .Select(line => line.TaxCodeId!.Value)
+            .SelectMany(GetRequestedTaxCodeIds)
             .Distinct()
             .ToArray();
-        var taxData = new Dictionary<long, decimal>();
+        var taxData = new Dictionary<long, (decimal Rate, string Code, string TaxType)>();
         if (taxCodeIds.Length > 0)
         {
             var registrations = await db.TenantTaxRegistrations
@@ -60,7 +60,7 @@ public sealed partial class BillingService
                        (taxCode.TenantId == db.CurrentTenantId && taxCode.CompanyId == companyId)) &&
                       taxRate.ValidFrom <= documentDate &&
                       (taxRate.ValidTo == null || taxRate.ValidTo >= documentDate)
-                select new { taxCode.Id, taxRate.RatePercent })
+                select new { taxCode.Id, taxCode.Code, taxCode.TaxType, taxRate.RatePercent })
                 .ToListAsync(cancellationToken);
 
             foreach (var taxCodeId in taxCodeIds)
@@ -71,7 +71,10 @@ public sealed partial class BillingService
                     throw Validation("lines", $"Tax code {taxCodeId} must have exactly one rate valid on the document date and a company tax registration.");
                 }
 
-                taxData.Add(taxCodeId, matchingRates[0].RatePercent);
+                taxData.Add(taxCodeId, (
+                    matchingRates[0].RatePercent,
+                    matchingRates[0].Code,
+                    matchingRates[0].TaxType));
             }
         }
 
@@ -90,8 +93,20 @@ public sealed partial class BillingService
             }
 
             var net = decimal.Round(line.Quantity * line.UnitPrice, currency.DecimalPlaces, MidpointRounding.AwayFromZero);
-            var rate = line.TaxCodeId is null ? 0 : taxData[line.TaxCodeId.Value];
-            var tax = decimal.Round(net * rate / 100m, currency.DecimalPlaces, MidpointRounding.AwayFromZero);
+            var taxComponents = GetRequestedTaxCodeIds(line)
+                .Select(taxCodeId =>
+                {
+                    var component = taxData[taxCodeId];
+                    return new TaxComponentDto(
+                        taxCodeId,
+                        component.Code,
+                        component.TaxType,
+                        component.Rate,
+                        decimal.Round(net * component.Rate / 100m, currency.DecimalPlaces, MidpointRounding.AwayFromZero));
+                })
+                .ToArray();
+            var rate = taxComponents.Sum(component => component.RatePercent);
+            var tax = taxComponents.Sum(component => component.Amount);
             var gross = net + tax;
             if (net > MaximumAmount || tax > MaximumAmount || gross > MaximumAmount)
             {
@@ -100,14 +115,15 @@ public sealed partial class BillingService
 
             result.Add(new CalculatedLine(
                 line.AccountId,
-                line.TaxCodeId,
+                taxComponents.FirstOrDefault()?.TaxCodeId,
                 description,
                 line.Quantity,
                 line.UnitPrice,
                 net,
                 rate,
                 tax,
-                gross));
+                gross,
+                taxComponents));
         }
 
         return result;
@@ -151,6 +167,33 @@ public sealed partial class BillingService
         return accountIds;
     }
 
+    private static long[] GetRequestedTaxCodeIds(CreateDocumentLineRequest line)
+    {
+        var ids = line.TaxCodeIds is { Count: > 0 }
+            ? line.TaxCodeIds.ToArray()
+            : line.TaxCodeId.HasValue ? [line.TaxCodeId.Value] : [];
+        if (ids.Any(id => id <= 0) || ids.Distinct().Count() != ids.Length)
+            throw Validation("lines", "Tax code IDs must be positive and unique on each line.");
+        return ids;
+    }
+
+    private static IReadOnlyList<TaxComponentDto> DeserializeTaxComponents(string json) =>
+        JsonSerializer.Deserialize<TaxComponentDto[]>(json)
+        ?? throw new InvalidOperationException("The saved tax component data is invalid.");
+
+    private static IReadOnlyList<TaxComponentDto> GetTaxComponents(
+        string json,
+        long? legacyTaxCodeId,
+        decimal legacyRate,
+        decimal legacyAmount)
+    {
+        var components = DeserializeTaxComponents(json);
+        if (components.Count > 0) return components;
+        return legacyTaxCodeId.HasValue
+            ? [new TaxComponentDto(legacyTaxCodeId.Value, legacyTaxCodeId.Value.ToString(), "Tax", legacyRate, legacyAmount)]
+            : [];
+    }
+
     private JournalEntry CreateDocumentJournal(
         long tenantId,
         long companyId,
@@ -162,7 +205,7 @@ public sealed partial class BillingService
         decimal exchangeRate,
         int functionalDecimalPlaces,
         decimal documentTotal,
-        IEnumerable<(long AccountId, long? TaxCodeId, decimal Net, decimal Tax, bool IsSales)> sourceLines,
+        IEnumerable<(long AccountId, long? TaxCodeId, decimal Net, decimal Tax, bool IsSales, IReadOnlyList<TaxComponentDto> Taxes)> sourceLines,
         long controlAccountId,
         IReadOnlyDictionary<long, long> taxAccounts)
     {
@@ -181,9 +224,10 @@ public sealed partial class BillingService
                 description: isSales ? "Invoice revenue" : "Bill expense"));
         }
 
-        var groupedTax = lines.Where(line => line.TaxCodeId.HasValue)
-            .GroupBy(line => line.TaxCodeId!.Value)
-            .Select(group => (TaxCodeId: group.Key, Amount: group.Sum(line => line.Tax)));
+        var groupedTax = lines
+            .SelectMany(line => line.Taxes)
+            .GroupBy(component => component.TaxCodeId)
+            .Select(group => (TaxCodeId: group.Key, Amount: group.Sum(component => component.Amount)));
         foreach (var item in groupedTax.Where(item => item.Amount > 0))
         {
             var accountId = taxAccounts[item.TaxCodeId];
@@ -248,10 +292,11 @@ public sealed partial class BillingService
                 description: "Sales credit revenue"));
         }
 
-        foreach (var group in note.Lines.Where(line => line.TaxCodeId.HasValue)
-                     .GroupBy(line => line.TaxCodeId!.Value))
+        var taxComponents = note.Lines.SelectMany(line =>
+            GetTaxComponents(line.TaxComponentsJson, line.TaxCodeId, line.TaxRatePercent, line.TaxAmount));
+        foreach (var group in taxComponents.GroupBy(component => component.TaxCodeId))
         {
-            var amount = group.Sum(line => line.TaxAmount);
+            var amount = group.Sum(component => component.Amount);
             if (amount <= 0) continue;
             var functional = ConvertToFunctional(amount, note.SalesInvoice.ExchangeRate, functionalDecimalPlaces);
             lines.Add(CreateJournalLine(
@@ -502,7 +547,8 @@ public sealed partial class BillingService
             invoice.AllocatedTotal, invoice.CreditedTotal, invoice.RefundedTotal, invoice.Status,
             invoice.Lines.OrderBy(line => line.Id).Select(line => new DocumentLineDto(
                 line.Id, line.AccountId, line.TaxCodeId, line.Description, line.Quantity,
-                line.UnitPrice, line.NetAmount, line.TaxRatePercent, line.TaxAmount, line.GrossAmount)).ToArray());
+                line.UnitPrice, line.NetAmount, line.TaxRatePercent, line.TaxAmount, line.GrossAmount,
+                GetTaxComponents(line.TaxComponentsJson, line.TaxCodeId, line.TaxRatePercent, line.TaxAmount))).ToArray());
 
     private static SalesCreditNoteDto ToDto(
         SalesCreditNote note,
@@ -528,7 +574,8 @@ public sealed partial class BillingService
             note.Lines.OrderBy(line => line.Id).Select(line => new SalesCreditNoteLineDto(
                 line.Id, line.SalesInvoiceLineId, line.AccountId, line.TaxCodeId, line.Description,
                 line.Quantity, line.UnitPrice, line.NetAmount, line.TaxRatePercent,
-                line.TaxAmount, line.GrossAmount)).ToArray());
+                line.TaxAmount, line.GrossAmount,
+                GetTaxComponents(line.TaxComponentsJson, line.TaxCodeId, line.TaxRatePercent, line.TaxAmount))).ToArray());
     }
 
     private static BillDto ToDto(PurchaseBill bill) =>
@@ -538,7 +585,8 @@ public sealed partial class BillingService
             bill.AllocatedTotal, bill.Status,
             bill.Lines.OrderBy(line => line.Id).Select(line => new DocumentLineDto(
                 line.Id, line.AccountId, line.TaxCodeId, line.Description, line.Quantity,
-                line.UnitPrice, line.NetAmount, line.TaxRatePercent, line.TaxAmount, line.GrossAmount)).ToArray());
+                line.UnitPrice, line.NetAmount, line.TaxRatePercent, line.TaxAmount, line.GrossAmount,
+                GetTaxComponents(line.TaxComponentsJson, line.TaxCodeId, line.TaxRatePercent, line.TaxAmount))).ToArray());
 
     private static PaymentDto ToDto(Payment payment) =>
         new(payment.Id, payment.CompanyId, payment.PartyId, payment.JournalEntryId,
@@ -555,5 +603,6 @@ public sealed partial class BillingService
         decimal NetAmount,
         decimal TaxRatePercent,
         decimal TaxAmount,
-        decimal GrossAmount);
+        decimal GrossAmount,
+        IReadOnlyList<TaxComponentDto> TaxComponents);
 }

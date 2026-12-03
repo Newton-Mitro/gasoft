@@ -31,19 +31,28 @@
         Unit price
         <app-input [name]="'lineUnitPrice' + i" type="number" min="0" max="99999999999999.999999" step="0.000001" required [value]="line.unitPrice" (input)="updateLine(i, 'unitPrice', $any($event.target).value)" />
       </label>
-      <label>
-        Tax code (optional)
-        <select appSearchableSelect [name]="'lineTaxCode' + i" [disabled]="taxCodesLoading || taxCodesFailed" [ngModel]="line.taxCodeId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="updateLine(i, 'taxCodeId', $event)">
-          <option [ngValue]="null">
-            @if (taxCodesLoading) { Loading tax codes… }
-            @else if (taxCodesFailed) { Could not load tax codes }
-            @else { No tax }
-          </option>
+      <fieldset class="line-tax-codes" [disabled]="taxCodesLoading || taxCodesFailed">
+        <legend>Tax codes (optional)</legend>
+        @if (taxCodesLoading) {
+          <span>Loading tax codes…</span>
+        } @else if (taxCodesFailed) {
+          <span>Could not load tax codes</span>
+        } @else if (!taxCodes.length) {
+          <span>No tax codes configured</span>
+        } @else {
           @for (choice of taxCodes; track choice.value) {
-            <option [ngValue]="choice.value">{{ choice.label }}</option>
+            <label>
+              <input
+                type="checkbox"
+                [name]="'lineTaxCode' + i + '-' + choice.value"
+                [checked]="isTaxCodeSelected(line, choice.value)"
+                (change)="updateTaxCode(i, $any(choice.value), $any($event.target).checked)"
+              />
+              {{ choice.label }}
+            </label>
           }
-        </select>
-      </label>
+        }
+      </fieldset>
       <button class="button secondary table-action remove-line" type="button" [disabled]="lines.length <= 1" (click)="removeLine(i)">Remove</button>
     </fieldset>
   }

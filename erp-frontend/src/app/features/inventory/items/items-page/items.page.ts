@@ -28,6 +28,7 @@ export class ItemsPageComponent implements OnInit, OnDestroy {
     { key: 'name', label: 'Item name', required: true },
     { key: 'sku', label: 'SKU', required: true },
     { key: 'categoryId', label: 'Category', type: 'select', required: true, optionSource: 'categories' },
+    { key: 'taxCategoryId', label: 'Tax class', type: 'select', required: true, optionSource: 'taxCategories' },
     { key: 'baseUnitCode', label: 'Base unit', type: 'select', required: true, optionSource: 'units' },
     { key: 'costingMethod', label: 'Costing method', type: 'select', required: true, options: COSTING_METHODS },
     { key: 'unitSellingPrice', label: 'Selling price (company functional currency)', type: 'number', min: 0, step: 0.000001 },
@@ -74,13 +75,13 @@ export class ItemsPageComponent implements OnInit, OnDestroy {
         this.clearImageSelection();
         this.form = {};
         this.variantDrafts = [];
-        this.loadOptions();
+        this.loadOptions(['categories', 'taxCategories', 'units']);
       } else if (this.view === 'edit') {
-        this.loadOptions();
+        this.loadOptions(['categories', 'taxCategories', 'units']);
         this.loadRecord();
       } else if (this.view === 'details') {
         this.clearImageSelection();
-        this.loadOptions(['categories']);
+        this.loadOptions(['categories', 'taxCategories']);
         this.loadRecord();
       } else {
         this.itemDetails = null;
@@ -161,6 +162,7 @@ export class ItemsPageComponent implements OnInit, OnDestroy {
     }
     const payload: ItemPayload = {
       categoryId: Number(this.form['categoryId']),
+      taxCategoryId: Number(this.form['taxCategoryId']),
       sku: String(this.form['sku'] ?? '').trim(),
       name: String(this.form['name'] ?? '').trim(),
       description: String(this.form['description'] ?? '').trim() || null,
@@ -246,6 +248,11 @@ export class ItemsPageComponent implements OnInit, OnDestroy {
       ?? String(categoryId);
   }
 
+  getTaxCategoryName(taxCategoryId: number): string {
+    return this.options['taxCategories']?.find(choice => Number(choice.value) === taxCategoryId)?.label
+      ?? String(taxCategoryId);
+  }
+
   private loadOptions(sources: string[] = ['categories', 'units']): void {
     this.options = {};
     for (const source of sources) {
@@ -298,6 +305,7 @@ export class ItemsPageComponent implements OnInit, OnDestroy {
         this.itemDetails = item;
         this.form = {
           categoryId: item.categoryId,
+          taxCategoryId: item.taxCategoryId,
           sku: item.sku,
           name: item.name,
           description: item.description ?? '',

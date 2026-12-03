@@ -6,6 +6,19 @@ internal static class TaxJurisdictionSeed
 {
     public static readonly TaxJurisdiction[] All =
     [
+        new() { Id = 1001, Code = "CA-AB", CountryCode = "CA", RegionCode = "AB" },
+        new() { Id = 1002, Code = "CA-BC", CountryCode = "CA", RegionCode = "BC" },
+        new() { Id = 1003, Code = "CA-MB", CountryCode = "CA", RegionCode = "MB" },
+        new() { Id = 1004, Code = "CA-NB", CountryCode = "CA", RegionCode = "NB" },
+        new() { Id = 1005, Code = "CA-NL", CountryCode = "CA", RegionCode = "NL" },
+        new() { Id = 1006, Code = "CA-NS", CountryCode = "CA", RegionCode = "NS" },
+        new() { Id = 1007, Code = "CA-NT", CountryCode = "CA", RegionCode = "NT" },
+        new() { Id = 1008, Code = "CA-NU", CountryCode = "CA", RegionCode = "NU" },
+        new() { Id = 1009, Code = "CA-ON", CountryCode = "CA", RegionCode = "ON" },
+        new() { Id = 1010, Code = "CA-PE", CountryCode = "CA", RegionCode = "PE" },
+        new() { Id = 1011, Code = "CA-QC", CountryCode = "CA", RegionCode = "QC" },
+        new() { Id = 1012, Code = "CA-SK", CountryCode = "CA", RegionCode = "SK" },
+        new() { Id = 1013, Code = "CA-YT", CountryCode = "CA", RegionCode = "YT" },
         new() { Id = 20, Code = "AD", CountryCode = "AD" },
         new() { Id = 784, Code = "AE", CountryCode = "AE" },
         new() { Id = 4, Code = "AF", CountryCode = "AF" },

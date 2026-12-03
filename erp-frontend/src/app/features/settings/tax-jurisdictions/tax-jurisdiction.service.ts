@@ -35,5 +35,6 @@ function isTaxJurisdiction(value: unknown): value is TaxJurisdiction {
   if (!value || typeof value !== 'object') return false;
   const row = value as Record<string, unknown>;
   return typeof row['id'] === 'number' && Number.isSafeInteger(row['id']) &&
-    typeof row['code'] === 'string' && typeof row['countryCode'] === 'string';
+    typeof row['code'] === 'string' && typeof row['countryCode'] === 'string' &&
+    (row['regionCode'] === undefined || row['regionCode'] === null || typeof row['regionCode'] === 'string');
 }

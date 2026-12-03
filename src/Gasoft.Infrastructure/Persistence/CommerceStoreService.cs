@@ -188,7 +188,8 @@ public sealed class CommerceStoreService(
             string.IsNullOrWhiteSpace(store.Company.LogoUrl)
                 ? null
                 : $"/api/v1/public/stores/{Uri.EscapeDataString(store.Settings.StoreSlug)}/logo?v={Uri.EscapeDataString(store.Company.LogoUrl)}",
-            GetDeliveryMethods(store.Settings));
+            GetDeliveryMethods(store.Settings),
+            ToCountryCode(store.Company.Country));
     }
 
     public async Task<string?> GetStoreLogoUrlAsync(
@@ -261,6 +262,19 @@ public sealed class CommerceStoreService(
             {
                 ["lines"] = ["One or more products are no longer available."]
             });
+        var saleDate = DateOnly.FromDateTime(DateTime.UtcNow);
+        var taxCodeIdsByProduct = new Dictionary<long, long[]>();
+        foreach (var item in items.Values)
+        {
+            if (!taxCodeIdsByProduct.ContainsKey(item.Item.Id))
+                taxCodeIdsByProduct[item.Item.Id] = await ResolveTaxCodeIdsAsync(
+                    store.Company,
+                    item.Item.TaxCategoryId,
+                    fields.CountryCode,
+                    fields.Region,
+                    saleDate,
+                    cancellationToken);
+        }
         var validatedOptions = new Dictionary<CreateCommerceOrderLineRequest, IReadOnlyDictionary<string, string>>();
         var variantKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var line in requestedLines)
@@ -325,6 +339,7 @@ public sealed class CommerceStoreService(
             requestedLines,
             lineDtos,
             validatedOptions,
+            taxCodeIdsByProduct,
             posSettings,
             deliveryMethod.Charge,
             merchandiseSubtotal);
@@ -349,7 +364,6 @@ public sealed class CommerceStoreService(
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        var saleDate = DateOnly.FromDateTime(DateTime.UtcNow);
         var quote = await billing.GetPosSaleQuoteAsync(
             store.Company.Id,
             new PosSaleQuoteRequest(
@@ -367,6 +381,26 @@ public sealed class CommerceStoreService(
         var settlementAccountId = paymentMethod is "SslCommerz" or "Stripe"
             ? posSettings.CardSettlementAccountId ?? posSettings.SettlementAccountId
             : posSettings.SettlementAccountId;
+        var taxCodeIds = saleLines.SelectMany(line => line.TaxCodeIds ?? [])
+            .Distinct()
+            .ToArray();
+        var configuredTaxAccounts = JsonSerializer.Deserialize<TaxAccountMapping[]>(
+            posSettings.TaxAccountsJson,
+            JsonOptions)
+            ?? throw new InvalidOperationException("The saved POS tax account mappings are invalid.");
+        var taxAccountsByCode = configuredTaxAccounts.ToDictionary(mapping => mapping.TaxCodeId);
+        var taxAccountMappings = taxCodeIds.Select(taxCodeId =>
+        {
+            if (taxAccountsByCode.TryGetValue(taxCodeId, out var mapping))
+                return mapping;
+            if (posSettings.TaxCodeId == taxCodeId && posSettings.TaxAccountId.HasValue)
+                return new TaxAccountMapping(taxCodeId, posSettings.TaxAccountId.Value);
+            throw new CommerceStoreNotFoundException(
+                "Configure a separate tax liability account for each tax component before accepting taxable orders.");
+        }).ToArray();
+        var shippingRevenueAccountId = posSettings.ShippingRevenueAccountId ??
+            await PosLedgerAccountDefaults.GetShippingRevenueAccountIdAsync(
+                db, store.Company.TenantId, store.Company.Id, cancellationToken);
         var checkout = new CheckoutPosSaleRequest(
             customer.Id,
             $"WEB-{orderNumber[3..]}",
@@ -379,9 +413,7 @@ public sealed class CommerceStoreService(
             posSettings.JournalId,
             posSettings.AccountingPeriodId,
             posSettings.ReceivableAccountId,
-            posSettings.TaxCodeId.HasValue && posSettings.TaxAccountId.HasValue
-                ? [new TaxAccountMapping(posSettings.TaxCodeId.Value, posSettings.TaxAccountId.Value)]
-                : [],
+            taxAccountMappings,
             settlementAccountId,
             posSettings.InventoryAccountId,
             posSettings.CostOfGoodsSoldAccountId,
@@ -389,7 +421,9 @@ public sealed class CommerceStoreService(
             DiscountValue: discountTotal,
             LoyaltyLiabilityAccountId: posSettings.LoyaltyLiabilityAccountId ?? 0,
             LoyaltyExpenseAccountId: posSettings.LoyaltyExpenseAccountId ?? 0,
-            ApplyLoyaltyRewards: false);
+            ApplyLoyaltyRewards: false,
+            ShippingRevenueAccountId: shippingRevenueAccountId,
+            ShippingRevenueAmount: deliveryMethod.Charge);
         var now = DateTimeOffset.UtcNow;
         var order = new CommerceOrder
         {
@@ -415,6 +449,7 @@ public sealed class CommerceStoreService(
             DiscountTotal = discountTotal,
             ShippingTotal = deliveryMethod.Charge,
             TaxTotal = quote.TaxTotal,
+            TaxBreakdownJson = JsonSerializer.Serialize(quote.TaxComponents ?? [], JsonOptions),
             GrandTotal = quote.GrandTotal,
             DeliveryMethod = deliveryMethod.Name,
             CouponCode = coupon?.Code,
@@ -779,9 +814,163 @@ public sealed class CommerceStoreService(
             errors["countryCode"] = ["Enter a two-letter country code."];
         var line2 = Optional(request.AddressLine2, 200, "addressLine2", errors);
         var region = Optional(request.Region, 100, "region", errors);
+        if (country == "CA")
+        {
+            region = NormalizeCanadianRegion(region);
+            if (region is null)
+                errors["region"] = ["Choose a valid Canadian province or territory for tax calculation."];
+        }
         var postalCode = Optional(request.PostalCode, 20, "postalCode", errors);
         if (errors.Count != 0) throw new CommerceOrderValidationException(errors);
         return new ValidatedCustomer(name, email, phone, line1, line2, city, region, postalCode, country);
+    }
+
+    private async Task<long[]> ResolveTaxCodeIdsAsync(
+        Company company,
+        long taxCategoryId,
+        string destinationCountryCode,
+        string? destinationRegionCode,
+        DateOnly documentDate,
+        CancellationToken cancellationToken)
+    {
+        if (taxCategoryId == TaxCategorySeed.ExemptId) return [];
+
+        var canadaId = 124L;
+        var isCanadianDestination = destinationCountryCode == "CA";
+        long[] jurisdictionIds;
+        long[] requiredRegistrationIds;
+        if (isCanadianDestination)
+        {
+            var regionCode = destinationRegionCode
+                ?? throw new CommerceOrderValidationException(new Dictionary<string, string[]>
+                {
+                    ["region"] = ["Choose a Canadian province or territory to calculate tax."]
+                });
+            var regionId = await db.TaxJurisdictions
+                .Where(jurisdiction => jurisdiction.CountryCode == "CA" && jurisdiction.RegionCode == regionCode)
+                .Select(jurisdiction => jurisdiction.Id)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (regionId == 0)
+                throw new CommerceOrderValidationException(new Dictionary<string, string[]>
+                {
+                    ["region"] = ["Choose a supported Canadian province or territory."]
+                });
+
+            var isHstProvince = regionCode is "NB" or "NL" or "NS" or "ON" or "PE";
+            var hasProvincialTax = regionCode is "BC" or "MB" or "QC" or "SK";
+            jurisdictionIds = taxCategoryId == TaxCategorySeed.ZeroRatedId
+                ? [canadaId]
+                : isHstProvince
+                    ? [regionId]
+                    : hasProvincialTax ? [canadaId, regionId] : [canadaId];
+            requiredRegistrationIds = taxCategoryId == TaxCategorySeed.ZeroRatedId
+                ? [canadaId]
+                : jurisdictionIds;
+        }
+        else
+        {
+            var countryJurisdictionId = await db.TaxJurisdictions
+                .Where(jurisdiction => jurisdiction.CountryCode == destinationCountryCode &&
+                                       jurisdiction.Code == destinationCountryCode)
+                .Select(jurisdiction => jurisdiction.Id)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (countryJurisdictionId == 0)
+                throw new CommerceOrderValidationException(new Dictionary<string, string[]>
+                {
+                    ["countryCode"] = ["The destination country has no supported tax jurisdiction."]
+                });
+
+            jurisdictionIds = [countryJurisdictionId];
+            requiredRegistrationIds = [countryJurisdictionId];
+        }
+
+        var registrationIds = await db.TenantTaxRegistrations
+            .Where(registration => registration.CompanyId == company.Id)
+            .Select(registration => registration.JurisdictionId)
+            .ToArrayAsync(cancellationToken);
+        if (!isCanadianDestination && !registrationIds.Contains(requiredRegistrationIds[0]))
+            return [];
+        if (requiredRegistrationIds.Any(id => !registrationIds.Contains(id)))
+            throw new CommerceOrderValidationException(new Dictionary<string, string[]>
+            {
+                ["tax"] = ["Add the required tax registrations for the destination before accepting this order."]
+            });
+
+        var codes = await (
+            from code in db.TaxCodes
+            join rate in db.TaxRates on code.Id equals rate.TaxCodeId
+            where code.CategoryId == taxCategoryId &&
+                  jurisdictionIds.Contains(code.JurisdictionId) &&
+                  ((code.TenantId == null && code.CompanyId == null) ||
+                   (code.TenantId == company.TenantId && code.CompanyId == company.Id)) &&
+                  rate.ValidFrom <= documentDate &&
+                  (rate.ValidTo == null || rate.ValidTo >= documentDate)
+            select new
+            {
+                code.Id,
+                code.Code,
+                code.TaxType,
+                code.JurisdictionId,
+                code.TenantId,
+                rate.RatePercent
+            }).ToListAsync(cancellationToken);
+        var selectedCodeGroups = codes
+            .GroupBy(code => (code.JurisdictionId, code.Code))
+            .Select(group => group.Any(code => code.TenantId.HasValue)
+                ? group.Where(code => code.TenantId.HasValue).ToArray()
+                : group.ToArray())
+            .ToArray();
+        if (selectedCodeGroups.Any(group => group.Length != 1))
+            throw new CommerceOrderValidationException(new Dictionary<string, string[]>
+            {
+                ["tax"] = ["Each selected tax code must have exactly one effective rate."]
+            });
+        var selectedCodes = selectedCodeGroups.Select(group => group[0]).ToArray();
+        if (selectedCodes.Length == 0)
+            throw new CommerceOrderValidationException(new Dictionary<string, string[]>
+            {
+                ["tax"] = ["Configure effective tax codes for the product tax class and destination."]
+            });
+
+        return selectedCodes.Select(code => code.Id).ToArray();
+    }
+
+    private static string? NormalizeCanadianRegion(string? region)
+    {
+        if (string.IsNullOrWhiteSpace(region)) return null;
+        var normalized = region.Trim().ToUpperInvariant();
+        return normalized switch
+        {
+            "AB" or "ALBERTA" => "AB",
+            "BC" or "BRITISH COLUMBIA" => "BC",
+            "MB" or "MANITOBA" => "MB",
+            "NB" or "NEW BRUNSWICK" => "NB",
+            "NL" or "NEWFOUNDLAND AND LABRADOR" or "NEWFOUNDLAND" => "NL",
+            "NS" or "NOVA SCOTIA" => "NS",
+            "NT" or "NORTHWEST TERRITORIES" => "NT",
+            "NU" or "NUNAVUT" => "NU",
+            "ON" or "ONTARIO" => "ON",
+            "PE" or "PEI" or "PRINCE EDWARD ISLAND" => "PE",
+            "QC" or "QUEBEC" => "QC",
+            "SK" or "SASKATCHEWAN" => "SK",
+            "YT" or "YUKON" => "YT",
+            _ => null
+        };
+    }
+
+    private static string? ToCountryCode(string? country)
+    {
+        if (string.IsNullOrWhiteSpace(country)) return null;
+        var normalized = country.Trim();
+        if (normalized.Length == 2 && normalized.All(char.IsAsciiLetter))
+            return normalized.ToUpperInvariant();
+
+        return CultureInfo.GetCultures(CultureTypes.SpecificCultures)
+            .Select(culture => new RegionInfo(culture.Name))
+            .FirstOrDefault(region =>
+                string.Equals(region.EnglishName, normalized, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(region.NativeName, normalized, StringComparison.OrdinalIgnoreCase))
+            ?.TwoLetterISORegionName;
     }
 
     private static IReadOnlyList<CreateCommerceOrderLineRequest> ValidateLines(
@@ -938,6 +1127,7 @@ public sealed class CommerceStoreService(
         IReadOnlyList<CreateCommerceOrderLineRequest> requestedLines,
         IReadOnlyList<CommerceOrderLineDto> orderLines,
         IReadOnlyDictionary<CreateCommerceOrderLineRequest, IReadOnlyDictionary<string, string>> selections,
+        IReadOnlyDictionary<long, long[]> taxCodeIdsByProduct,
         PosSettings posSettings,
         decimal shippingTotal,
         decimal subtotal)
@@ -960,13 +1150,15 @@ public sealed class CommerceStoreService(
                 orderLines[index].UnitPrice + lineTotal / orderLines[index].Quantity,
                 6,
                 MidpointRounding.AwayFromZero);
+            var taxCodeIds = taxCodeIdsByProduct[line.ProductId];
             lines[index] = new PosSaleLineRequest(
                 line.ProductId,
                 $"{orderLines[index].Name}{variantText}",
                 posSettings.RevenueAccountId,
-                posSettings.TaxCodeId,
+                taxCodeIds.Length > 0 ? taxCodeIds[0] : null,
                 line.Quantity,
-                unitPrice);
+                unitPrice,
+                taxCodeIds);
         }
         return lines;
     }
@@ -1043,7 +1235,8 @@ public sealed class CommerceStoreService(
             lines,
             gatewayUrl,
             order.DeliveryMethod,
-            order.CouponCode);
+            order.CouponCode,
+            DeserializeTaxBreakdown(order.TaxBreakdownJson));
 
     private static CommerceOrderAdminDto ToAdminDto(CommerceOrder order) =>
         new(
@@ -1072,7 +1265,12 @@ public sealed class CommerceStoreService(
             order.SalesInvoiceId,
             DeserializeLines(order.LinesJson),
             order.DeliveryMethod,
-            order.CouponCode);
+            order.CouponCode,
+            DeserializeTaxBreakdown(order.TaxBreakdownJson));
+
+    private static IReadOnlyList<TaxComponentDto> DeserializeTaxBreakdown(string json) =>
+        JsonSerializer.Deserialize<TaxComponentDto[]>(json, JsonOptions)
+        ?? throw new InvalidOperationException("The saved commerce order tax breakdown is invalid.");
 
     private static IReadOnlyList<CommerceOrderLineDto> DeserializeLines(string json) =>
         JsonSerializer.Deserialize<List<CommerceOrderLineDto>>(json, JsonOptions)

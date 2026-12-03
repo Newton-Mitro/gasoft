@@ -61,11 +61,14 @@ public abstract class InventoryServiceBase
                     : price.UnitSellingPrice,
                 functionalCurrencyCode,
                 item.ImageUrl,
-                item.Description);
+                item.Description,
+                null,
+                item.TaxCategoryId);
     }
 
     protected async Task<ValidatedItemFields> ValidateItemFieldsAsync(
         long categoryId,
+        long taxCategoryId,
         string skuValue,
         string nameValue,
         string baseUnitCodeValue,
@@ -89,6 +92,8 @@ public abstract class InventoryServiceBase
             throw Validation("unitSellingPrice", "Enter a valid selling price with up to 6 decimal places.");
         if (!await db.ItemCategories.AnyAsync(category => category.Id == categoryId, cancellationToken))
             throw Validation("categoryId", "Choose an item category in this tenant.");
+        if (!await db.TaxCategories.AnyAsync(category => category.Id == taxCategoryId, cancellationToken))
+            throw Validation("taxCategoryId", "Choose a supported tax class.");
         if (!await db.UnitsOfMeasure.AnyAsync(unit => unit.Code == unitCode, cancellationToken))
             throw Validation("baseUnitCode", "Choose a supported unit of measure.");
         return new ValidatedItemFields(
@@ -96,6 +101,7 @@ public abstract class InventoryServiceBase
             name,
             unitCode,
             costingMethod,
+            taxCategoryId,
             description,
             ValidateVariantOptions(variantOptions));
     }
@@ -112,7 +118,8 @@ public abstract class InventoryServiceBase
             defaultCurrencyCode,
             item.ImageUrl,
             item.Description,
-            DeserializeVariantOptions(item.VariantOptionsJson));
+            DeserializeVariantOptions(item.VariantOptionsJson),
+            item.TaxCategoryId);
 
     protected async Task<Company> EnsureCompanyAsync(long companyId, CancellationToken cancellationToken)
     {
@@ -259,13 +266,14 @@ public abstract class InventoryServiceBase
 
     protected static ItemDto ToDto(Item item) =>
         new(item.Id, item.CategoryId, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod, null, null,
-            item.ImageUrl, item.Description, DeserializeVariantOptions(item.VariantOptionsJson));
+            item.ImageUrl, item.Description, DeserializeVariantOptions(item.VariantOptionsJson), item.TaxCategoryId);
 
     protected sealed record ValidatedItemFields(
         string Sku,
         string Name,
         string UnitCode,
         string CostingMethod,
+        long TaxCategoryId,
         string? Description,
         IReadOnlyList<ItemVariantOptionDto> VariantOptions);
 

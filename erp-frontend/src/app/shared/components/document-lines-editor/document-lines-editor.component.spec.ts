@@ -36,11 +36,30 @@ describe('DocumentLinesEditorComponent', () => {
     expect(component.subtotal).toBe(37.5);
   });
 
+  it('keeps multiple tax-code selections per line', () => {
+    const component = new DocumentLinesEditorComponent();
+    component.lines = [
+      { accountId: 7, taxCodeId: 20, description: 'Item', quantity: 1, unitPrice: 100 },
+    ];
+    let updatedLines = component.lines;
+    component.linesChange.subscribe(lines => updatedLines = lines);
+
+    component.updateTaxCode(0, 21, true);
+
+    expect(updatedLines[0].taxCodeIds).toEqual([20, 21]);
+    expect(updatedLines[0].taxCodeId).toBe(20);
+
+    component.lines = updatedLines;
+    component.updateTaxCode(0, 20, false);
+    expect(updatedLines[0].taxCodeIds).toEqual([21]);
+    expect(updatedLines[0].taxCodeId).toBe(21);
+  });
+
   it('keeps account and tax selections when options arrive after the document', async () => {
     TestBed.configureTestingModule({ imports: [DocumentLinesEditorComponent] });
     const fixture = TestBed.createComponent(DocumentLinesEditorComponent);
     fixture.componentInstance.lines = [
-      { accountId: 10, taxCodeId: 20, description: 'Item', quantity: 1, unitPrice: 100 },
+      { accountId: 10, taxCodeId: 20, taxCodeIds: [20], description: 'Item', quantity: 1, unitPrice: 100 },
     ];
     fixture.detectChanges();
 
@@ -57,10 +76,11 @@ describe('DocumentLinesEditorComponent', () => {
     fixture.detectChanges();
 
     const selects = Array.from(fixture.nativeElement.querySelectorAll('select')) as HTMLSelectElement[];
-    expect(selects.map(select => select.selectedOptions[0]?.textContent?.trim())).toEqual([
-      '4000 · Sales',
-      'VAT · Sales tax',
-    ]);
+    expect(selects.map(select => select.selectedOptions[0]?.textContent?.trim())).toEqual(['4000 · Sales']);
+    const taxCheckboxes = Array.from(
+      fixture.nativeElement.querySelectorAll('.line-tax-codes input[type="checkbox"]'),
+    ) as HTMLInputElement[];
+    expect(taxCheckboxes.map(input => input.checked)).toEqual([true, false]);
 
     fixture.destroy();
   });

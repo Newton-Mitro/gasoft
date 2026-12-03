@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Gasoft.Application.Abstractions;
+using Gasoft.Application.Billing;
 using Gasoft.Application.Pos;
 using Gasoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -10,12 +12,15 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
 {
     public async Task<PosSettingsDto?> GetAsync(long companyId, CancellationToken cancellationToken)
     {
-        if (!await db.Companies.AnyAsync(company => company.Id == companyId, cancellationToken))
-            return null;
+        var company = await db.Companies.AsNoTracking()
+            .Where(item => item.Id == companyId)
+            .Select(item => new { item.TenantId, item.Id })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (company is null) return null;
 
         var settings = await db.PosSettings.AsNoTracking()
             .SingleOrDefaultAsync(item => item.CompanyId == companyId, cancellationToken);
-        return settings is null ? EmptySettings() : ToDto(settings);
+        return await ToDtoAsync(settings, company.TenantId, companyId, cancellationToken);
     }
 
     public async Task<PosSettingsDto?> SaveAsync(
@@ -28,6 +33,8 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
             !await db.Companies.AnyAsync(company => company.Id == companyId, cancellationToken))
             return null;
 
+        var settings = await db.PosSettings
+            .SingleOrDefaultAsync(item => item.CompanyId == companyId, cancellationToken);
         var errors = new Dictionary<string, string[]>();
         await ValidateReferenceAsync(
             errors, "warehouseId", request.WarehouseId,
@@ -48,6 +55,11 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
                 item.Status == "Open", cancellationToken));
         await ValidateAccountAsync(
             errors, "revenueAccountId", request.RevenueAccountId, companyId, "Revenue", cancellationToken);
+        var shippingRevenueAccountId = request.ShippingRevenueAccountId ??
+            await PosLedgerAccountDefaults.GetShippingRevenueAccountIdAsync(
+                db, tenantId.Value, companyId, cancellationToken);
+        await ValidateAccountAsync(
+            errors, "shippingRevenueAccountId", shippingRevenueAccountId, companyId, "Revenue", cancellationToken);
         await ValidateAccountAsync(
             errors, "receivableAccountId", request.ReceivableAccountId, companyId, "Asset", cancellationToken);
         await ValidateAccountAsync(
@@ -87,10 +99,48 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
             errors["taxAccountId"] = ["Choose a tax code before selecting a tax liability account."];
         }
 
+        var existingTaxMappings = settings is null
+            ? []
+            : JsonSerializer.Deserialize<TaxAccountMapping[]>(settings.TaxAccountsJson)
+                ?? throw new InvalidOperationException("The saved POS tax account mappings are invalid.");
+        var taxMappings = request.TaxAccounts ??
+            (existingTaxMappings.Length > 0
+                ? existingTaxMappings
+                : await PosLedgerAccountDefaults.GetCanadianTaxAccountMappingsAsync(
+                    db, tenantId.Value, companyId, cancellationToken));
+        if (taxMappings.Count == 0)
+        {
+            taxMappings = await PosLedgerAccountDefaults.GetCanadianTaxAccountMappingsAsync(
+                db, tenantId.Value, companyId, cancellationToken);
+        }
+        if (taxMappings.GroupBy(mapping => mapping.TaxCodeId).Any(group => group.Count() > 1))
+            errors["taxAccounts"] = ["Provide only one liability account for each tax code."];
+        for (var index = 0; index < taxMappings.Count; index++)
+        {
+            var mapping = taxMappings[index];
+            var validCode = mapping.TaxCodeId > 0 &&
+                await db.TaxCodes.AnyAsync(code =>
+                    code.Id == mapping.TaxCodeId &&
+                    ((code.TenantId == null && code.CompanyId == null) ||
+                     (code.TenantId == tenantId.Value && code.CompanyId == companyId)),
+                    cancellationToken);
+            if (!validCode)
+            {
+                errors[$"taxAccounts[{index}].taxCodeId"] = ["Select a valid tax code for this company."];
+                continue;
+            }
+
+            await ValidateAccountAsync(
+                errors,
+                $"taxAccounts[{index}].accountId",
+                mapping.AccountId,
+                companyId,
+                "Liability",
+                cancellationToken);
+        }
+
         if (errors.Count != 0) throw new PosSettingsValidationException(errors);
 
-        var settings = await db.PosSettings
-            .SingleOrDefaultAsync(item => item.CompanyId == companyId, cancellationToken);
         if (settings is null)
         {
             settings = new PosSettings { TenantId = tenantId.Value, CompanyId = companyId };
@@ -101,6 +151,7 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
         settings.JournalId = request.JournalId!.Value;
         settings.AccountingPeriodId = request.AccountingPeriodId!.Value;
         settings.RevenueAccountId = request.RevenueAccountId!.Value;
+        settings.ShippingRevenueAccountId = shippingRevenueAccountId!.Value;
         settings.ReceivableAccountId = request.ReceivableAccountId!.Value;
         settings.SettlementAccountId = request.SettlementAccountId!.Value;
         settings.CardSettlementAccountId = request.CardSettlementAccountId!.Value;
@@ -109,12 +160,13 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
         settings.OtherSettlementAccountId = request.OtherSettlementAccountId!.Value;
         settings.TaxCodeId = request.TaxCodeId;
         settings.TaxAccountId = request.TaxAccountId;
+        settings.TaxAccountsJson = JsonSerializer.Serialize(taxMappings);
         settings.InventoryAccountId = request.InventoryAccountId!.Value;
         settings.CostOfGoodsSoldAccountId = request.CostOfGoodsSoldAccountId!.Value;
         settings.LoyaltyLiabilityAccountId = request.LoyaltyLiabilityAccountId!.Value;
         settings.LoyaltyExpenseAccountId = request.LoyaltyExpenseAccountId!.Value;
         await db.SaveChangesAsync(cancellationToken);
-        return ToDto(settings);
+        return await ToDtoAsync(settings, tenantId.Value, companyId, cancellationToken);
     }
 
     private async Task ValidateAccountAsync(
@@ -162,25 +214,47 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
             errors[field] = [message];
     }
 
-    private static PosSettingsDto EmptySettings() => new(
-        null, null, null, null, null, null, null, null, null, null,
-        null, null, null, null, null, null);
+    private async Task<PosSettingsDto> ToDtoAsync(
+        PosSettings? settings,
+        long tenantId,
+        long companyId,
+        CancellationToken cancellationToken)
+    {
+        var shippingRevenueAccountId = settings?.ShippingRevenueAccountId ??
+            await PosLedgerAccountDefaults.GetShippingRevenueAccountIdAsync(
+                db, tenantId, companyId, cancellationToken);
+        var taxMappings = settings is null
+            ? []
+            : JsonSerializer.Deserialize<TaxAccountMapping[]>(settings.TaxAccountsJson)
+                ?? throw new InvalidOperationException("The saved POS tax account mappings are invalid.");
+        if (taxMappings.Length == 0)
+        {
+            taxMappings = (await PosLedgerAccountDefaults.GetCanadianTaxAccountMappingsAsync(
+                db, tenantId, companyId, cancellationToken)).ToArray();
+        }
 
-    private static PosSettingsDto ToDto(PosSettings settings) => new(
-        settings.WarehouseId,
-        settings.JournalId,
-        settings.AccountingPeriodId,
-        settings.RevenueAccountId,
-        settings.ReceivableAccountId,
-        settings.SettlementAccountId,
-        settings.TaxCodeId,
-        settings.TaxAccountId,
-        settings.InventoryAccountId,
-        settings.CostOfGoodsSoldAccountId,
-        settings.CardSettlementAccountId,
-        settings.BankTransferSettlementAccountId,
-        settings.MobileWalletSettlementAccountId,
-        settings.OtherSettlementAccountId,
-        settings.LoyaltyLiabilityAccountId,
-        settings.LoyaltyExpenseAccountId);
+        return settings is null
+            ? new PosSettingsDto(
+                null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, taxMappings, shippingRevenueAccountId)
+            : new PosSettingsDto(
+                settings.WarehouseId,
+                settings.JournalId,
+                settings.AccountingPeriodId,
+                settings.RevenueAccountId,
+                settings.ReceivableAccountId,
+                settings.SettlementAccountId,
+                settings.TaxCodeId,
+                settings.TaxAccountId,
+                settings.InventoryAccountId,
+                settings.CostOfGoodsSoldAccountId,
+                settings.CardSettlementAccountId,
+                settings.BankTransferSettlementAccountId,
+                settings.MobileWalletSettlementAccountId,
+                settings.OtherSettlementAccountId,
+                settings.LoyaltyLiabilityAccountId,
+                settings.LoyaltyExpenseAccountId,
+                taxMappings,
+                shippingRevenueAccountId);
+    }
 }

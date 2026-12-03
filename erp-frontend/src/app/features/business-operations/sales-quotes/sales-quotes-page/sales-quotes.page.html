@@ -53,12 +53,22 @@
             </select>
           </label>
           <label class="line-description"><span>Description</span><app-input required [(ngModel)]="line.description" [name]="'description-' + index" maxlength="500" /></label>
-          <label><span>Tax code</span>
-            <select appSearchableSelect [(ngModel)]="line.taxCodeId" [name]="'tax-' + index">
-              <option [ngValue]="null">No tax</option>
-              @for (taxCode of taxCodes; track taxCode.value) { <option [ngValue]="taxCode.value">{{ taxCode.label }}</option> }
-            </select>
-          </label>
+          <fieldset class="line-tax-codes">
+            <legend>Tax codes</legend>
+            @for (taxCode of taxCodes; track taxCode.value) {
+              <label>
+                <input
+                  type="checkbox"
+                  [name]="'tax-' + index + '-' + taxCode.value"
+                  [checked]="isTaxCodeSelected(line, taxCode.value)"
+                  (change)="updateTaxCode(index, taxCode.value, $any($event.target).checked)"
+                />
+                {{ taxCode.label }}
+              </label>
+            } @empty {
+              <span>No tax codes configured</span>
+            }
+          </fieldset>
           <label><span>Quantity</span><app-input type="number" required min="0.000001" step="0.000001" [(ngModel)]="line.quantity" [name]="'quantity-' + index" /></label>
           <label><span>Unit price</span><app-input type="number" required min="0" step="0.000001" [(ngModel)]="line.unitPrice" [name]="'price-' + index" /></label>
           <button class="remove-line" type="button" aria-label="Remove line" [disabled]="lines.length < 2" (click)="removeLine(index)"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>

@@ -1,32 +1,159 @@
-<section class="page-heading">
-  <div>
-    <p class="eyebrow">POINT OF SALE</p>
-    <h1><i class="page-heading-icon fa-solid fa-cash-register" aria-hidden="true"></i>POS register settings</h1>
-    <p class="page-description">Set defaults for counter sales. Choose an open period that includes today and active, postable accounts of the correct type.</p>
-  </div>
-</section>
+<main class="pos-settings-page">
+  <header class="page-heading">
+    <div class="page-heading-copy">
+      <p class="eyebrow">POINT OF SALE <span aria-hidden="true">/</span> CONFIGURATION</p>
+      <h1><i class="page-heading-icon fa-solid fa-cash-register" aria-hidden="true"></i>POS register settings</h1>
+      <p class="page-description">Control how counter sales draw stock, settle payments and post to your books.</p>
+    </div>
+    @if (!loading) {
+      <div class="setup-status" [class.is-complete]="setupComplete">
+        <span class="status-icon" aria-hidden="true">
+          <i class="fa-solid" [class.fa-circle-check]="setupComplete" [class.fa-circle-exclamation]="!setupComplete"></i>
+        </span>
+        <span>
+          <strong>{{ setupComplete ? 'Core setup complete' : 'Setup required' }}</strong>
+          <small>{{ setupComplete ? 'Required register settings are ready' : 'Complete the required selections below' }}</small>
+        </span>
+      </div>
+    }
+  </header>
 
-@if (loading) {
-  <div class="loading-card"><span class="spinner" aria-hidden="true"></span>Loading register settings…</div>
-} @else {
-  <app-record-form
-    pageKey="pos-register-settings"
-    title="POS register settings"
-    formMode="edit"
-    [fields]="setupFields"
-    [form]="settings"
-    [error]="error"
-    [saving]="saving"
-    [submitDisabled]="!setupComplete"
-    (valueChange)="setFormValue($event.key, $event.value)"
-    (cancel)="cancelSettings()"
-    (submitForm)="saveSettings()"
-  />
-  @if (periodError) {
-    <p class="page-description" role="status">{{ periodError }}</p>
+  <section class="setup-intro" aria-label="About register settings">
+    <span class="intro-icon" aria-hidden="true"><i class="fa-solid fa-store"></i></span>
+    <div>
+      <h2>One place for your counter workflow</h2>
+      <p>These defaults apply to future POS sales. Tax component mappings are used when checkout calculates destination-based taxes.</p>
+    </div>
+    <span class="intro-tag"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Company-wide</span>
+  </section>
+
+  @if (error) {
+    <div class="settings-alert" role="alert">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span>{{ error }}</span>
+    </div>
   }
-  @if (!setupComplete) {
-    <p class="page-description">Complete all required fields and choose an open period that includes today before saving.</p>
+
+  @if (loading) {
+    <div class="loading-card"><span class="spinner" aria-hidden="true"></span>Loading register settings…</div>
+  } @else {
+    <div class="settings-grid">
+      @for (section of setupSections; track section.id) {
+        <section class="settings-card" [attr.aria-labelledby]="section.id + '-title'">
+          <div class="section-heading">
+            <span class="section-icon" aria-hidden="true"><i [class]="'fa-solid ' + section.icon"></i></span>
+            <div>
+              <h2 [id]="section.id + '-title'">{{ section.title }}</h2>
+              <p>{{ section.description }}</p>
+            </div>
+          </div>
+
+          <div class="setting-fields">
+            @for (field of section.fields; track field.key) {
+              @let validationMessage = fieldError(field.key);
+              <label class="setting-field" [class.is-invalid]="!!validationMessage">
+                <span class="field-label">
+                  {{ field.label }}
+                  @if (field.required) { <span class="required-marker" aria-label="required">*</span> }
+                </span>
+                <select
+                  [attr.aria-label]="field.label"
+                  [attr.aria-invalid]="validationMessage ? 'true' : null"
+                  [attr.aria-describedby]="validationMessage ? field.key + '-error' : null"
+                  (change)="onFieldChange(field.key, $event)"
+                >
+                  <option value="" [selected]="settingValue(field.key) === null">{{ field.emptyOptionLabel ?? 'Select ' + field.label.toLowerCase() }}</option>
+                  @for (option of field.options ?? []; track option.value) {
+                    <option [value]="option.value" [selected]="isSelected(option.value, field.key)">{{ option.label }}</option>
+                  }
+                </select>
+                @if (validationMessage) {
+                  <small class="field-error" [id]="field.key + '-error'">{{ validationMessage }}</small>
+                }
+              </label>
+            }
+          </div>
+
+          @if (section.id === 'register-workflow' && periodError) {
+            <p class="period-notice" role="status">
+              <i class="fa-solid fa-calendar-xmark" aria-hidden="true"></i>{{ periodError }}
+            </p>
+          }
+        </section>
+      }
+    </div>
+
+    @if (taxCodes.length) {
+      <section class="settings-card tax-mapping-card" aria-labelledby="tax-component-accounts-title">
+        <div class="section-heading">
+          <span class="section-icon tax-icon" aria-hidden="true"><i class="fa-solid fa-scale-balanced"></i></span>
+          <div>
+            <h2 id="tax-component-accounts-title">Tax liability accounts</h2>
+            <p>Assign a liability account to each tax component used by your registered jurisdictions.</p>
+          </div>
+          <span class="mapping-count">{{ mappedTaxAccountCount }} <span>of {{ taxCodes.length }} assigned</span></span>
+        </div>
+
+        <div class="tax-map-grid">
+          @for (taxCode of taxCodes; track taxCode.value; let index = $index) {
+            @let validationMessage = fieldError('taxAccounts[' + index + '].accountId');
+            <label class="tax-map-row" [class.is-invalid]="!!validationMessage">
+              <span class="tax-code-name">
+                <span class="tax-code-dot" aria-hidden="true"></span>
+                <span>{{ taxCode.label }}</span>
+              </span>
+              <span class="tax-map-control">
+                <span>Liability account</span>
+                <select
+                  [attr.aria-label]="'Liability account for ' + taxCode.label"
+                  [attr.aria-invalid]="validationMessage ? 'true' : null"
+                  [attr.aria-describedby]="validationMessage ? 'tax-account-' + index + '-error' : null"
+                  (change)="setTaxAccount(taxCode.value, $event)"
+                >
+                  <option value="" [selected]="taxAccountFor(taxCode.value) === null">Select an account</option>
+                  @for (account of liabilityAccounts; track account.value) {
+                    <option [value]="account.value" [selected]="isTaxAccountSelected(account.value, taxCode.value)">{{ account.label }}</option>
+                  }
+                  @if (!liabilityAccounts.length) {
+                    <option value="" disabled>No liability accounts available</option>
+                  }
+                </select>
+                @if (validationMessage) {
+                  <small class="field-error" [id]="'tax-account-' + index + '-error'">{{ validationMessage }}</small>
+                }
+              </span>
+            </label>
+          }
+        </div>
+        <p class="tax-note">
+          <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+          Checkout uses these mappings for applicable tax components; unused tax codes can remain unassigned.
+        </p>
+      </section>
+    }
+
+    @if (!setupComplete && !periodError) {
+      <p class="completion-hint"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>Complete the required register, account and tender selections before saving.</p>
+    }
+
+    <footer class="save-bar">
+      <div class="save-context">
+        <span class="save-context-icon" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
+        <span>
+          <strong>Changes apply to future counter sales</strong>
+          <small>Review your defaults, then save the register configuration.</small>
+        </span>
+      </div>
+      <div class="save-actions">
+        <button class="button secondary" type="button" [disabled]="saving" (click)="cancelSettings()">Discard changes</button>
+        <button class="button primary save-button" type="button" [disabled]="saving || !setupComplete" (click)="saveSettings()">
+          @if (saving) {
+            <span class="button-spinner" aria-hidden="true"></span>Saving…
+          } @else {
+            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>Save settings
+          }
+        </button>
+      </div>
+    </footer>
   }
-  <p class="page-description">A tax liability account is required when a sales tax code is selected.</p>
-}
+</main>

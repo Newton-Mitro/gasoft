@@ -3,6 +3,7 @@ export type CostingMethod = 'FIFO' | 'AVCO';
 export interface Item {
   id: number;
   categoryId: number;
+  taxCategoryId: number;
   sku: string;
   name: string;
   description: string | null;
@@ -21,6 +22,7 @@ export interface ItemVariantOption {
 
 export interface ItemPayload {
   categoryId: number;
+  taxCategoryId: number;
   sku: string;
   name: string;
   description: string | null;

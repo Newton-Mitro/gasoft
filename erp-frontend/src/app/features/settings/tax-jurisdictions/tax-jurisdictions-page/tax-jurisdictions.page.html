@@ -11,25 +11,26 @@
   <section class="table-panel panel">
     <div class="table-header">
       <div>
-        <h2>ISO 3166-1 countries</h2>
-        <span>{{ totalCount }} supported {{ totalCount === 1 ? 'country' : 'countries' }}</span>
+        <h2>Countries and regions</h2>
+        <span>{{ totalCount }} supported {{ totalCount === 1 ? 'jurisdiction' : 'jurisdictions' }}</span>
       </div>
     </div>
     @if (!rows.length) {
       <div class="empty-state">
         <span class="empty-icon"><i class="fa-solid fa-earth-americas" aria-hidden="true"></i></span>
         <h3>No jurisdictions available</h3>
-        <p>Supported country jurisdictions are loaded with the application reference data.</p>
+        <p>Supported country and Canadian provincial/territorial jurisdictions are loaded with the application reference data.</p>
       </div>
     } @else {
       <div class="table-scroll">
         <table>
-          <thead><tr><th>Country</th><th>Jurisdiction code</th></tr></thead>
+          <thead><tr><th>Jurisdiction</th><th>Code</th><th>Country code</th></tr></thead>
           <tbody>
             @for (jurisdiction of rows; track jurisdiction.id) {
               <tr>
-                <td>{{ countryName(jurisdiction.countryCode) }}</td>
+                <td>{{ jurisdictionName(jurisdiction) }}</td>
                 <td>{{ jurisdiction.code }}</td>
+                <td>{{ jurisdiction.countryCode }}</td>
               </tr>
             }
           </tbody>

@@ -125,7 +125,8 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
         !String(line.description ?? '').trim() ||
         !Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0 ||
         !Number.isFinite(Number(line.unitPrice)) || Number(line.unitPrice) < 0 ||
-        (line.taxCodeId !== null && line.taxCodeId !== undefined && !isPositiveId(Number(line.taxCodeId))))) {
+        (line.taxCodeId !== null && line.taxCodeId !== undefined && !isPositiveId(Number(line.taxCodeId))) ||
+        (line.taxCodeIds?.some(id => !isPositiveId(Number(id))) ?? false))) {
       this.error = 'Complete the invoice details and add valid invoice lines.';
       return;
     }
@@ -139,7 +140,8 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
       exchangeRate,
       lines: this.documentLines.map(line => ({
         accountId: Number(line.accountId),
-        taxCodeId: line.taxCodeId ? Number(line.taxCodeId) : null,
+        taxCodeId: selectedTaxCodeIds(line)[0] ?? null,
+        taxCodeIds: selectedTaxCodeIds(line),
         description: line.description.trim(),
         quantity: Number(line.quantity),
         unitPrice: Number(line.unitPrice),
@@ -195,6 +197,12 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
     return this.formatNumber(Number(line.quantity) * Number(line.unitPrice));
   }
 
+  taxCodeLabel(line: SalesInvoiceLine): string {
+    const components = line.taxComponents?.map(component => component.code);
+    if (components?.length) return components.join(' + ');
+    return this.optionLabel('taxCodes', line.taxCodeId);
+  }
+
   hasOutstandingBalance(invoice: SalesInvoice | null): boolean {
     return invoice?.status === 'Posted' &&
       Number(invoice.grandTotal) - Number(invoice.allocatedTotal) > 0 &&
@@ -210,7 +218,9 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
     this.invoices.getById(invoice.id).subscribe({
       next: detail => {
         this.postingTaxCodeIds = [...new Set((detail.lines ?? [])
-          .map(line => Number(line.taxCodeId))
+          .flatMap(line => line.taxComponents?.length
+            ? line.taxComponents.map(component => Number(component.taxCodeId))
+            : line.taxCodeId === null ? [] : [Number(line.taxCodeId)])
           .filter(id => isPositiveId(id)))];
         this.postingFields = [
           { key: 'journalId', label: 'Journal', type: 'select', required: true, optionSource: 'journals' },
@@ -359,6 +369,8 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
         this.documentLines = invoice.lines.map(line => ({
           accountId: line.accountId,
           taxCodeId: line.taxCodeId,
+          taxCodeIds: line.taxComponents?.map(component => component.taxCodeId) ??
+            (line.taxCodeId === null ? [] : [line.taxCodeId]),
           description: line.description,
           quantity: Number(line.quantity),
           unitPrice: Number(line.unitPrice),
@@ -378,7 +390,14 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
 }
 
 function newDocumentLine(): DocumentLineForm {
-  return { accountId: null, taxCodeId: null, description: '', quantity: 1, unitPrice: 0 };
+  return { accountId: null, taxCodeId: null, taxCodeIds: [], description: '', quantity: 1, unitPrice: 0 };
+}
+
+function selectedTaxCodeIds(line: DocumentLineForm): number[] {
+  const ids = line.taxCodeIds?.length
+    ? line.taxCodeIds
+    : line.taxCodeId === null ? [] : [line.taxCodeId];
+  return [...new Set(ids.map(Number).filter(isPositiveId))];
 }
 
 function toRecordId(params: ParamMap): number | null {

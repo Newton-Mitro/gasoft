@@ -5,6 +5,7 @@ using Gasoft.Application.Inventory;
 using Gasoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using System.Text.Json;
 
 namespace Gasoft.Infrastructure.Persistence;
 
@@ -86,7 +87,8 @@ public sealed partial class BillingService
                 NetAmount = line.NetAmount,
                 TaxRatePercent = line.TaxRatePercent,
                 TaxAmount = line.TaxAmount,
-                GrossAmount = line.GrossAmount
+                GrossAmount = line.GrossAmount,
+                TaxComponentsJson = JsonSerializer.Serialize(line.TaxComponents)
             }).ToList()
         };
         EnsureAmounts(bill.NetTotal, bill.TaxTotal, bill.GrandTotal);
@@ -141,7 +143,8 @@ public sealed partial class BillingService
                 NetAmount = line.NetAmount,
                 TaxRatePercent = line.TaxRatePercent,
                 TaxAmount = line.TaxAmount,
-                GrossAmount = line.GrossAmount
+                GrossAmount = line.GrossAmount,
+                TaxComponentsJson = JsonSerializer.Serialize(line.TaxComponents)
             });
         EnsureAmounts(bill.NetTotal, bill.TaxTotal, bill.GrandTotal);
         bill.Revision++;
@@ -182,14 +185,24 @@ public sealed partial class BillingService
         var period = await GetPostingPeriodAsync(companyId, request.AccountingPeriodId, bill.BillDate, cancellationToken);
         await EnsureJournalAsync(companyId, request.JournalId, cancellationToken);
         await EnsureAccountAsync(companyId, request.PayableAccountId, "Liability", cancellationToken);
-        var taxAccounts = await ValidateTaxAccountsAsync(companyId, bill.Lines.Select(line => line.TaxCodeId), request.TaxAccounts, "Asset", cancellationToken);
+        var taxComponents = bill.Lines.SelectMany(line =>
+            GetTaxComponents(line.TaxComponentsJson, line.TaxCodeId, line.TaxRatePercent, line.TaxAmount));
+        var taxAccounts = await ValidateTaxAccountsAsync(
+            companyId, taxComponents.Select(component => (long?)component.TaxCodeId),
+            request.TaxAccounts, "Asset", cancellationToken);
 
         var journalEntry = CreateDocumentJournal(
             tenantId, companyId, request.JournalId, period.Id, bill.BillDate,
             $"Purchase bill {bill.BillNumber}", bill.CurrencyCode, bill.ExchangeRate,
             await GetCurrencyDecimalPlacesAsync(company.FunctionalCurrencyCode, cancellationToken),
             bill.GrandTotal,
-            bill.Lines.Select(line => (line.AccountId, line.TaxCodeId, line.NetAmount, line.TaxAmount, false)),
+            bill.Lines.Select(line => (
+                line.AccountId,
+                line.TaxCodeId,
+                line.NetAmount,
+                line.TaxAmount,
+                false,
+                GetTaxComponents(line.TaxComponentsJson, line.TaxCodeId, line.TaxRatePercent, line.TaxAmount))),
             request.PayableAccountId, taxAccounts);
         db.JournalEntries.Add(journalEntry);
         try

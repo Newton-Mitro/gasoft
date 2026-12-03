@@ -1,4 +1,5 @@
 using Gasoft.Application.Abstractions;
+using Gasoft.Application.Billing;
 using Gasoft.Application.Pos;
 using Gasoft.Domain.Entities;
 using Gasoft.Infrastructure.Persistence;
@@ -37,6 +38,73 @@ public sealed class PosSettingsServiceTests
         Assert.Null(await service.SaveAsync(57, ValidRequest(), CancellationToken.None));
     }
 
+    [Fact]
+    public async Task SaveValidatesAndPersistsTaxComponentAccountMappings()
+    {
+        await using var db = CreateContext();
+        SeedSettingsReferences(db);
+        db.TaxCodes.Add(new TaxCode
+        {
+            Id = 2001,
+            JurisdictionId = 124,
+            CategoryId = 1001,
+            Code = "GST-CA",
+            TaxType = "GST"
+        });
+        await db.SaveChangesAsync();
+        var service = new PosSettingsService(db, new CurrentTenantStub(12));
+        var request = ValidRequest() with
+        {
+            TaxAccounts = [new TaxAccountMapping(2001, 4)]
+        };
+
+        var invalid = await Assert.ThrowsAsync<PosSettingsValidationException>(() =>
+            service.SaveAsync(56, request, CancellationToken.None));
+        Assert.Contains("taxAccounts[0].accountId", invalid.Errors.Keys);
+
+        var saved = await service.SaveAsync(
+            56,
+            request with { TaxAccounts = [new TaxAccountMapping(2001, 7)] },
+            CancellationToken.None);
+
+        Assert.NotNull(saved);
+        Assert.Equal([new TaxAccountMapping(2001, 7)], saved.TaxAccounts);
+
+        var savedWithoutMappingsInRequest = await service.SaveAsync(
+            56,
+            request with { TaxAccounts = null },
+            CancellationToken.None);
+        Assert.NotNull(savedWithoutMappingsInRequest);
+        Assert.Equal([new TaxAccountMapping(2001, 7)], savedWithoutMappingsInRequest.TaxAccounts);
+    }
+
+    [Fact]
+    public async Task SaveDefaultsShippingAndCanadianTaxAccountsWhenMappingsAreEmpty()
+    {
+        await using var db = CreateContext();
+        SeedSettingsReferences(db);
+        db.TaxJurisdictions.Add(new TaxJurisdiction { Id = 124, Code = "CA", CountryCode = "CA" });
+        db.TaxCodes.Add(new TaxCode
+        {
+            Id = 2001,
+            JurisdictionId = 124,
+            CategoryId = 1001,
+            Code = "GST-CA",
+            TaxType = "GST"
+        });
+        await db.SaveChangesAsync();
+        var service = new PosSettingsService(db, new CurrentTenantStub(12));
+
+        var saved = await service.SaveAsync(
+            56,
+            ValidRequest() with { TaxAccounts = [] },
+            CancellationToken.None);
+
+        Assert.NotNull(saved);
+        Assert.Equal(8, saved.ShippingRevenueAccountId);
+        Assert.Equal([new TaxAccountMapping(2001, 9)], saved.TaxAccounts);
+    }
+
     private static SavePosSettingsRequest ValidRequest() =>
         new(1, 2, 3, 4, 5, 5, null, null, 5, 6, 5, 5, 5, 5, 7, 6);
 
@@ -49,6 +117,7 @@ public sealed class PosSettingsServiceTests
                 TenantId = 12,
                 Code = "TEST",
                 LegalName = "Test company",
+                Country = "CA",
                 FunctionalCurrencyCode = "USD"
             },
             new Company
@@ -87,7 +156,9 @@ public sealed class PosSettingsServiceTests
             CreateAccount(4, 10, "4000", "Revenue"),
             CreateAccount(5, 11, "1000", "Cash"),
             CreateAccount(6, 12, "6000", "Expense"),
-            CreateAccount(7, 13, "2000", "Loyalty liability"));
+            CreateAccount(7, 13, "2000", "Loyalty liability"),
+            CreateAccount(8, 10, "4300", "Shipping and delivery revenue"),
+            CreateAccount(9, 13, "2110", "GST payable"));
     }
 
     private static AccountGroup CreateGroup(long id, string code, string accountType) =>

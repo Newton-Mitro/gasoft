@@ -100,6 +100,42 @@
   align-self: start;
 }
 
+.editable-line .line-tax-codes {
+  display: flex;
+  min-width: 0;
+  max-height: 132px;
+  flex-direction: column;
+  gap: 6px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 10px;
+}
+
+.editable-line .line-tax-codes legend {
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.editable-line .line-tax-codes label {
+  display: flex;
+  min-height: 24px;
+  grid-template-rows: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.editable-line .line-tax-codes input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
 .remove-line {
   align-self: start;
   width: 38px;

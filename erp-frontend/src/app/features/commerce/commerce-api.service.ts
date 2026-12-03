@@ -116,6 +116,14 @@ export interface CommerceOrderLine {
   variantOptions?: Record<string, string> | null;
 }
 
+export interface CommerceTaxComponent {
+  taxCodeId: number;
+  code: string;
+  taxType: string;
+  ratePercent: number;
+  amount: number;
+}
+
 export interface CommerceOrder {
   id?: number;
   storeSlug?: string;
@@ -137,6 +145,7 @@ export interface CommerceOrder {
   discountTotal?: number;
   shippingTotal?: number;
   taxTotal?: number;
+  taxComponents?: CommerceTaxComponent[];
   deliveryMethod?: string;
   couponCode?: string | null;
   grandTotal: number;

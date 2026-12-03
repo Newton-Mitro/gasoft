@@ -50,6 +50,8 @@ export interface PosCompany {
   id: number;
   legalName: string;
   functionalCurrencyCode: string;
+  cityRegion?: string | null;
+  country?: string | null;
 }
 
 export interface PosSettings {
@@ -57,6 +59,7 @@ export interface PosSettings {
   journalId: number | null;
   accountingPeriodId: number | null;
   revenueAccountId: number | null;
+  shippingRevenueAccountId: number | null;
   receivableAccountId: number | null;
   settlementAccountId: number | null;
   cardSettlementAccountId: number | null;
@@ -65,6 +68,7 @@ export interface PosSettings {
   otherSettlementAccountId: number | null;
   taxCodeId: number | null;
   taxAccountId: number | null;
+  taxAccounts: Array<{ taxCodeId: number; accountId: number }>;
   inventoryAccountId: number | null;
   costOfGoodsSoldAccountId: number | null;
   loyaltyLiabilityAccountId: number | null;

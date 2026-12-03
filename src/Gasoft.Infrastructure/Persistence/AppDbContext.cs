@@ -347,6 +347,7 @@ public sealed class AppDbContext(
         {
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => new { x.TenantId, x.CompanyId }).IsUnique();
+            entity.Property(x => x.TaxAccountsJson).HasMaxLength(4000).HasDefaultValue("[]").IsRequired();
             entity.HasOne<Company>()
                 .WithMany()
                 .HasForeignKey(x => new { x.TenantId, x.CompanyId })
@@ -416,6 +417,7 @@ public sealed class AppDbContext(
             entity.Property(x => x.GrandTotal).HasPrecision(20, 6);
             entity.Property(x => x.DeliveryMethod).HasMaxLength(120).HasDefaultValue("Standard delivery").IsRequired();
             entity.Property(x => x.CouponCode).HasMaxLength(40);
+            entity.Property(x => x.TaxBreakdownJson).HasMaxLength(4000).HasDefaultValue("[]").IsRequired();
             entity.Property(x => x.LinesJson).IsRequired();
             entity.Property(x => x.CheckoutRequestJson).IsRequired();
             entity.HasOne<Company>()
@@ -551,6 +553,7 @@ public sealed class AppDbContext(
             entity.HasIndex(x => x.Code).IsUnique();
             entity.Property(x => x.Code).HasMaxLength(40).IsRequired();
             entity.Property(x => x.CountryCode).HasMaxLength(2).IsFixedLength().IsRequired();
+            entity.Property(x => x.RegionCode).HasMaxLength(3);
             entity.HasData(TaxJurisdictionSeed.All);
         });
 
@@ -560,6 +563,7 @@ public sealed class AppDbContext(
             entity.HasIndex(x => x.Code).IsUnique();
             entity.Property(x => x.Code).HasMaxLength(40).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.HasData(TaxCategorySeed.All);
         });
 
         builder.Entity<TaxCode>(entity =>
@@ -578,6 +582,7 @@ public sealed class AppDbContext(
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_TaxCodes_CompanyScope",
                 "(\"TenantId\" IS NULL AND \"CompanyId\" IS NULL) OR (\"TenantId\" IS NOT NULL AND \"CompanyId\" IS NOT NULL)"));
+            entity.HasData(CanadianTaxSeed.Codes);
         });
 
         builder.Entity<TaxRate>(entity =>
@@ -586,6 +591,7 @@ public sealed class AppDbContext(
             entity.Property(x => x.RatePercent).HasPrecision(9, 6);
             entity.HasOne<TaxCode>().WithMany().HasForeignKey(x => x.TaxCodeId).OnDelete(DeleteBehavior.Restrict);
             entity.ToTable(table => table.HasCheckConstraint("CK_TaxRates_RatePercent", "\"RatePercent\" >= 0 AND \"RatePercent\" <= 100"));
+            entity.HasData(CanadianTaxSeed.Rates);
         });
 
         builder.Entity<TenantTaxRegistration>(entity =>
@@ -1163,6 +1169,7 @@ public sealed class AppDbContext(
         builder.Entity<SalesInvoiceLine>(entity =>
         {
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.TaxComponentsJson).HasMaxLength(4000).HasDefaultValue("[]").IsRequired();
             entity.Property(x => x.Description).HasMaxLength(500).IsRequired();
             entity.Property(x => x.Quantity).HasPrecision(20, 6);
             entity.Property(x => x.UnitPrice).HasPrecision(20, 6);
@@ -1308,6 +1315,7 @@ public sealed class AppDbContext(
         builder.Entity<SalesCreditNoteLine>(entity =>
         {
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.TaxComponentsJson).HasMaxLength(4000).HasDefaultValue("[]").IsRequired();
             entity.Property(x => x.Description).HasMaxLength(500).IsRequired();
             entity.Property(x => x.Quantity).HasPrecision(20, 6);
             entity.Property(x => x.UnitPrice).HasPrecision(20, 6);
@@ -1376,6 +1384,7 @@ public sealed class AppDbContext(
         builder.Entity<SalesQuoteLine>(entity =>
         {
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.TaxComponentsJson).HasMaxLength(4000).HasDefaultValue("[]").IsRequired();
             entity.Property(x => x.Description).HasMaxLength(500).IsRequired();
             entity.Property(x => x.Quantity).HasPrecision(20, 6);
             entity.Property(x => x.UnitPrice).HasPrecision(20, 6);
@@ -1439,6 +1448,7 @@ public sealed class AppDbContext(
         builder.Entity<PurchaseBillLine>(entity =>
         {
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.TaxComponentsJson).HasMaxLength(4000).HasDefaultValue("[]").IsRequired();
             entity.Property(x => x.Description).HasMaxLength(500).IsRequired();
             entity.Property(x => x.Quantity).HasPrecision(20, 6);
             entity.Property(x => x.UnitPrice).HasPrecision(20, 6);
@@ -1711,6 +1721,11 @@ public sealed class AppDbContext(
             entity.Property(x => x.CostingMethod).HasMaxLength(20).IsRequired();
             entity.Property(x => x.ImageUrl).HasMaxLength(500);
             entity.Property(x => x.VariantOptionsJson).HasDefaultValue("[]").IsRequired();
+            entity.Property(x => x.TaxCategoryId).HasDefaultValue(TaxCategorySeed.StandardId);
+            entity.HasOne<TaxCategory>()
+                .WithMany()
+                .HasForeignKey(x => x.TaxCategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<ItemCategory>()
                 .WithMany()
                 .HasForeignKey(x => new { x.TenantId, x.CategoryId })

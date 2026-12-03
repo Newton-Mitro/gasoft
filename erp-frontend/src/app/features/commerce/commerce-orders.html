@@ -25,7 +25,11 @@
                 <td><span [title]="orderItemsSummary(order)">{{ order.lines.length }} item{{ order.lines.length === 1 ? '' : 's' }}</span><small class="sub-cell order-lines-summary">{{ orderItemsSummary(order) }}</small></td>
                 <td><span class="payment-method">{{ order.paymentMethod === 'CashOnDelivery' ? 'Cash on delivery' : order.paymentMethod }} · {{ order.paymentStatus }}</span><small class="sub-cell">{{ order.deliveryMethod }}@if (order.couponCode) { · {{ order.couponCode }} }</small></td>
                 <td><span [class]="'status-pill ' + statusClass(order.status)">{{ order.status }}</span></td>
-                <td><strong>{{ order.grandTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</strong><small class="sub-cell">Items {{ order.subtotal | currency:order.currencyCode:'symbol':'1.2-2' }} · −{{ order.discountTotal | currency:order.currencyCode:'symbol':'1.2-2' }} · Delivery {{ order.shippingTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</small></td>
+                <td><strong>{{ order.grandTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</strong><small class="sub-cell">Items {{ order.subtotal | currency:order.currencyCode:'symbol':'1.2-2' }} · −{{ order.discountTotal | currency:order.currencyCode:'symbol':'1.2-2' }} · Delivery {{ order.shippingTotal | currency:order.currencyCode:'symbol':'1.2-2' }} · Tax {{ order.taxTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</small>
+                  @for (component of order.taxComponents ?? []; track component.taxCodeId) {
+                    <small class="sub-cell">{{ component.code }} ({{ component.ratePercent }}%): {{ component.amount | currency:order.currencyCode:'symbol':'1.2-2' }}</small>
+                  }
+                </td>
                 <td class="action-cell">
                   @if (nextOrderStatus(order); as nextStatus) {
                     <button type="button" class="button primary table-action fulfill-action" [disabled]="saving" (click)="advanceOrder(order)">{{ nextStatus === 'Confirmed' ? 'Confirm payment' : nextStatus === 'Processing' ? 'Start processing' : 'Mark ' + nextStatus }}</button>

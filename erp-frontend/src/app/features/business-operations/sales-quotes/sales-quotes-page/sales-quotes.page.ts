@@ -125,6 +125,8 @@ export class SalesQuotesPageComponent implements OnInit {
     this.lines = quote.lines.map(line => ({
       accountId: line.accountId,
       taxCodeId: line.taxCodeId,
+      taxCodeIds: line.taxComponents?.map(component => component.taxCodeId) ??
+        (line.taxCodeId === null ? [] : [line.taxCodeId]),
       description: line.description,
       quantity: Number(line.quantity),
       unitPrice: Number(line.unitPrice),
@@ -136,6 +138,30 @@ export class SalesQuotesPageComponent implements OnInit {
   addLine(): void {
     this.formValidation.clear();
     this.lines = [...this.lines, emptyLine()];
+  }
+
+  selectedTaxCodeIds(line: DocumentLineForm): number[] {
+    return line.taxCodeIds?.length
+      ? line.taxCodeIds
+      : line.taxCodeId === null ? [] : [line.taxCodeId];
+  }
+
+  isTaxCodeSelected(line: DocumentLineForm, value: string | number): boolean {
+    return this.selectedTaxCodeIds(line).includes(Number(value));
+  }
+
+  updateTaxCode(index: number, value: string | number, checked: boolean): void {
+    const line = this.lines[index];
+    if (!line) return;
+    const taxCodeId = Number(value);
+    if (!Number.isSafeInteger(taxCodeId) || taxCodeId <= 0) return;
+    const selected = this.selectedTaxCodeIds(line);
+    const taxCodeIds = checked
+      ? [...new Set([...selected, taxCodeId])]
+      : selected.filter(id => id !== taxCodeId);
+    this.lines = this.lines.map((item, lineIndex) => lineIndex === index
+      ? { ...item, taxCodeId: taxCodeIds[0] ?? null, taxCodeIds }
+      : item);
   }
 
   removeLine(index: number): void {
@@ -159,7 +185,8 @@ export class SalesQuotesPageComponent implements OnInit {
       exchangeRate: Number(this.exchangeRate),
       lines: this.lines.map(line => ({
         accountId: Number(line.accountId),
-        taxCodeId: line.taxCodeId ? Number(line.taxCodeId) : null,
+        taxCodeId: this.selectedTaxCodeIds(line)[0] ?? null,
+        taxCodeIds: this.selectedTaxCodeIds(line),
         description: line.description.trim(),
         quantity: Number(line.quantity),
         unitPrice: Number(line.unitPrice),
@@ -355,6 +382,9 @@ function validateQuote(page: SalesQuotesPageComponent): FormValidationErrors {
     if (!Number.isFinite(Number(line.unitPrice)) || Number(line.unitPrice) < 0) {
       errors[`price-${index}`] = ['Unit price cannot be negative.'];
     }
+    if (line.taxCodeIds?.some(id => !Number.isSafeInteger(Number(id)) || Number(id) <= 0)) {
+      errors[`tax-${index}`] = ['Choose valid tax codes.'];
+    }
   });
   return errors;
 }
@@ -401,7 +431,7 @@ function isDateOnly(value: string): boolean {
 }
 
 function emptyLine(): DocumentLineForm {
-  return { accountId: null, taxCodeId: null, description: '', quantity: 1, unitPrice: 0 };
+  return { accountId: null, taxCodeId: null, taxCodeIds: [], description: '', quantity: 1, unitPrice: 0 };
 }
 
 function isCustomerOption(value: unknown): value is CustomerOption {

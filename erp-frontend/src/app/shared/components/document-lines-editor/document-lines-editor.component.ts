@@ -33,7 +33,7 @@ export class DocumentLinesEditorComponent {
     this.linesChange.emit(this.lines.filter((_, lineIndex) => lineIndex !== index));
   }
 
-  updateLine(index: number, key: keyof DocumentLineForm, value: unknown): void {
+  updateLine(index: number, key: Exclude<keyof DocumentLineForm, 'taxCodeIds'>, value: unknown): void {
     const line = this.lines[index];
     if (!line) return;
     const updated = this.lines.map(item => ({ ...item }));
@@ -46,6 +46,34 @@ export class DocumentLinesEditorComponent {
       target[key] = String(value ?? '');
     }
     this.linesChange.emit(updated);
+  }
+
+  updateTaxCode(index: number, value: string | number, checked: boolean): void {
+    const line = this.lines[index];
+    if (!line) return;
+    const taxCodeId = Number(value);
+    if (!Number.isSafeInteger(taxCodeId) || taxCodeId <= 0) return;
+    const selected = this.selectedTaxCodeIds(line);
+    const taxCodeIds = checked
+      ? [...new Set([...selected, taxCodeId])]
+      : selected.filter(id => id !== taxCodeId);
+    const updated = this.lines.map(item => ({ ...item }));
+    updated[index] = {
+      ...updated[index],
+      taxCodeId: taxCodeIds[0] ?? null,
+      taxCodeIds,
+    };
+    this.linesChange.emit(updated);
+  }
+
+  selectedTaxCodeIds(line: DocumentLineForm): number[] {
+    return line.taxCodeIds?.length
+      ? line.taxCodeIds
+      : line.taxCodeId === null ? [] : [line.taxCodeId];
+  }
+
+  isTaxCodeSelected(line: DocumentLineForm, value: string | number): boolean {
+    return this.selectedTaxCodeIds(line).includes(Number(value));
   }
 
   get subtotal(): number {
@@ -62,6 +90,6 @@ export class DocumentLinesEditorComponent {
   }
 
   private newLine(): DocumentLineForm {
-    return { accountId: null, taxCodeId: null, description: '', quantity: 1, unitPrice: 0 };
+    return { accountId: null, taxCodeId: null, taxCodeIds: [], description: '', quantity: 1, unitPrice: 0 };
   }
 }

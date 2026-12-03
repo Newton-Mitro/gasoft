@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Gasoft.Application.Abstractions;
+using Gasoft.Application.Billing;
 using Gasoft.Domain.Entities;
 using Gasoft.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -114,6 +116,83 @@ public sealed class AdditionalReportTests
         Assert.Equal(-20m, currency.Transactions[1].Amount);
         Assert.Equal(130m, currency.Transactions[1].Balance);
         Assert.Equal(130m, currency.ClosingBalance);
+    }
+
+    [Fact]
+    public async Task TaxSummaryReportsEachSavedTaxComponentSeparately()
+    {
+        await using var db = CreateContext();
+        db.Currencies.Add(new Currency { Code = "USD", Name = "US Dollar", DecimalPlaces = 2 });
+        db.Companies.Add(new Company
+        {
+            Id = 56,
+            TenantId = 12,
+            Code = "TEST",
+            LegalName = "Test company",
+            FunctionalCurrencyCode = "USD"
+        });
+        db.TaxCategories.Add(new TaxCategory { Id = 1001, Code = "STANDARD", Name = "Standard" });
+        db.TaxCodes.AddRange(
+            new TaxCode { Id = 2201, JurisdictionId = 124, CategoryId = 1001, Code = "GST-TEST", TaxType = "GST" },
+            new TaxCode { Id = 2202, JurisdictionId = 1002, CategoryId = 1001, Code = "PST-TEST", TaxType = "PST" });
+        db.SalesInvoices.Add(new SalesInvoice
+        {
+            Id = 90,
+            TenantId = 12,
+            CompanyId = 56,
+            CustomerId = 78,
+            InvoiceNumber = "INV-TAX",
+            InvoiceDate = new DateOnly(2026, 11, 29),
+            DueDate = new DateOnly(2026, 11, 29),
+            CurrencyCode = "USD",
+            ExchangeRate = 1,
+            GrandTotal = 11.2m,
+            Status = "Posted"
+        });
+        db.SalesInvoiceLines.Add(new SalesInvoiceLine
+        {
+            Id = 91,
+            TenantId = 12,
+            CompanyId = 56,
+            SalesInvoiceId = 90,
+            AccountId = 111,
+            TaxCodeId = 2201,
+            Description = "Taxed item",
+            Quantity = 1,
+            UnitPrice = 10,
+            NetAmount = 10,
+            TaxRatePercent = 12,
+            TaxAmount = 1.2m,
+            GrossAmount = 11.2m,
+            TaxComponentsJson = JsonSerializer.Serialize(new[]
+            {
+                new TaxComponentDto(2201, "GST-TEST", "GST", 5, 0.5m),
+                new TaxComponentDto(2202, "PST-TEST", "PST", 7, 0.7m)
+            })
+        });
+        await db.SaveChangesAsync();
+
+        var report = await new ReportingService(db).GetTaxSummaryAsync(
+            56,
+            new DateOnly(2026, 11, 1),
+            new DateOnly(2026, 11, 30),
+            CancellationToken.None);
+
+        Assert.NotNull(report);
+        Assert.Collection(
+            report!.Rows,
+            row =>
+            {
+                Assert.Equal("GST-TEST", row.TaxCode);
+                Assert.Equal(10m, row.TaxableAmount);
+                Assert.Equal(0.5m, row.TaxAmount);
+            },
+            row =>
+            {
+                Assert.Equal("PST-TEST", row.TaxCode);
+                Assert.Equal(10m, row.TaxableAmount);
+                Assert.Equal(0.7m, row.TaxAmount);
+            });
     }
 
     private static StockMovement CreateMovement(

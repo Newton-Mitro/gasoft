@@ -675,6 +675,13 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         .HasPrecision(20, 6)
                         .HasColumnType("numeric(20,6)");
 
+                    b.Property<string>("TaxBreakdownJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]");
+
                     b.Property<decimal>("TaxTotal")
                         .HasPrecision(20, 6)
                         .HasColumnType("numeric(20,6)");
@@ -2035,6 +2042,11 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<long>("TaxCategoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1001L);
+
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint");
 
@@ -2047,6 +2059,8 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BaseUnitCode");
+
+                    b.HasIndex("TaxCategoryId");
 
                     b.HasIndex("TenantId", "CategoryId");
 
@@ -2764,8 +2778,18 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.Property<long>("SettlementAccountId")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("ShippingRevenueAccountId")
+                        .HasColumnType("bigint");
+
                     b.Property<long?>("TaxAccountId")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("TaxAccountsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]");
 
                     b.Property<long?>("TaxCodeId")
                         .HasColumnType("bigint");
@@ -2907,6 +2931,13 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
 
                     b.Property<long?>("TaxCodeId")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("TaxComponentsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]");
 
                     b.Property<decimal>("TaxRatePercent")
                         .HasPrecision(9, 6)
@@ -3171,6 +3202,13 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.Property<long?>("TaxCodeId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("TaxComponentsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]");
+
                     b.Property<decimal>("TaxRatePercent")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)");
@@ -3330,6 +3368,13 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.Property<long?>("TaxCodeId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("TaxComponentsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]");
+
                     b.Property<decimal>("TaxRatePercent")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)");
@@ -3482,6 +3527,13 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.Property<long?>("TaxCodeId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("TaxComponentsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]");
+
                     b.Property<decimal>("TaxRatePercent")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)");
@@ -3614,6 +3666,32 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("TaxCategories");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1001L,
+                            Code = "STANDARD",
+                            Name = "Standard taxable"
+                        },
+                        new
+                        {
+                            Id = 1002L,
+                            Code = "ZERO_RATED",
+                            Name = "Zero-rated"
+                        },
+                        new
+                        {
+                            Id = 1003L,
+                            Code = "EXEMPT",
+                            Name = "Exempt"
+                        },
+                        new
+                        {
+                            Id = 1004L,
+                            Code = "PROVINCIAL_SPECIAL",
+                            Name = "Provincial special rate"
+                        });
                 });
 
             modelBuilder.Entity("Gasoft.Domain.Entities.TaxCode", b =>
@@ -3659,6 +3737,96 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_TaxCodes_CompanyScope", "(\"TenantId\" IS NULL AND \"CompanyId\" IS NULL) OR (\"TenantId\" IS NOT NULL AND \"CompanyId\" IS NOT NULL)");
                         });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 2001L,
+                            CategoryId = 1001L,
+                            Code = "GST-CA",
+                            JurisdictionId = 124L,
+                            TaxType = "GST"
+                        },
+                        new
+                        {
+                            Id = 2002L,
+                            CategoryId = 1001L,
+                            Code = "HST-ON",
+                            JurisdictionId = 1009L,
+                            TaxType = "HST"
+                        },
+                        new
+                        {
+                            Id = 2003L,
+                            CategoryId = 1001L,
+                            Code = "HST-NS",
+                            JurisdictionId = 1006L,
+                            TaxType = "HST"
+                        },
+                        new
+                        {
+                            Id = 2004L,
+                            CategoryId = 1001L,
+                            Code = "HST-NB",
+                            JurisdictionId = 1004L,
+                            TaxType = "HST"
+                        },
+                        new
+                        {
+                            Id = 2005L,
+                            CategoryId = 1001L,
+                            Code = "HST-NL",
+                            JurisdictionId = 1005L,
+                            TaxType = "HST"
+                        },
+                        new
+                        {
+                            Id = 2006L,
+                            CategoryId = 1001L,
+                            Code = "HST-PE",
+                            JurisdictionId = 1010L,
+                            TaxType = "HST"
+                        },
+                        new
+                        {
+                            Id = 2007L,
+                            CategoryId = 1001L,
+                            Code = "PST-BC",
+                            JurisdictionId = 1002L,
+                            TaxType = "PST"
+                        },
+                        new
+                        {
+                            Id = 2008L,
+                            CategoryId = 1001L,
+                            Code = "RST-MB",
+                            JurisdictionId = 1003L,
+                            TaxType = "RST"
+                        },
+                        new
+                        {
+                            Id = 2009L,
+                            CategoryId = 1001L,
+                            Code = "PST-SK",
+                            JurisdictionId = 1012L,
+                            TaxType = "PST"
+                        },
+                        new
+                        {
+                            Id = 2010L,
+                            CategoryId = 1001L,
+                            Code = "QST-QC",
+                            JurisdictionId = 1011L,
+                            TaxType = "QST"
+                        },
+                        new
+                        {
+                            Id = 2011L,
+                            CategoryId = 1002L,
+                            Code = "ZERO-CA",
+                            JurisdictionId = 124L,
+                            TaxType = "GST"
+                        });
                 });
 
             modelBuilder.Entity("Gasoft.Domain.Entities.TaxJurisdiction", b =>
@@ -3680,6 +3848,10 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("character(2)")
                         .IsFixedLength();
 
+                    b.Property<string>("RegionCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Code")
@@ -3688,6 +3860,97 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.ToTable("TaxJurisdictions");
 
                     b.HasData(
+                        new
+                        {
+                            Id = 1001L,
+                            Code = "CA-AB",
+                            CountryCode = "CA",
+                            RegionCode = "AB"
+                        },
+                        new
+                        {
+                            Id = 1002L,
+                            Code = "CA-BC",
+                            CountryCode = "CA",
+                            RegionCode = "BC"
+                        },
+                        new
+                        {
+                            Id = 1003L,
+                            Code = "CA-MB",
+                            CountryCode = "CA",
+                            RegionCode = "MB"
+                        },
+                        new
+                        {
+                            Id = 1004L,
+                            Code = "CA-NB",
+                            CountryCode = "CA",
+                            RegionCode = "NB"
+                        },
+                        new
+                        {
+                            Id = 1005L,
+                            Code = "CA-NL",
+                            CountryCode = "CA",
+                            RegionCode = "NL"
+                        },
+                        new
+                        {
+                            Id = 1006L,
+                            Code = "CA-NS",
+                            CountryCode = "CA",
+                            RegionCode = "NS"
+                        },
+                        new
+                        {
+                            Id = 1007L,
+                            Code = "CA-NT",
+                            CountryCode = "CA",
+                            RegionCode = "NT"
+                        },
+                        new
+                        {
+                            Id = 1008L,
+                            Code = "CA-NU",
+                            CountryCode = "CA",
+                            RegionCode = "NU"
+                        },
+                        new
+                        {
+                            Id = 1009L,
+                            Code = "CA-ON",
+                            CountryCode = "CA",
+                            RegionCode = "ON"
+                        },
+                        new
+                        {
+                            Id = 1010L,
+                            Code = "CA-PE",
+                            CountryCode = "CA",
+                            RegionCode = "PE"
+                        },
+                        new
+                        {
+                            Id = 1011L,
+                            Code = "CA-QC",
+                            CountryCode = "CA",
+                            RegionCode = "QC"
+                        },
+                        new
+                        {
+                            Id = 1012L,
+                            Code = "CA-SK",
+                            CountryCode = "CA",
+                            RegionCode = "SK"
+                        },
+                        new
+                        {
+                            Id = 1013L,
+                            Code = "CA-YT",
+                            CountryCode = "CA",
+                            RegionCode = "YT"
+                        },
                         new
                         {
                             Id = 20L,
@@ -5213,6 +5476,133 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_TaxRates_RatePercent", "\"RatePercent\" >= 0 AND \"RatePercent\" <= 100");
                         });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 3001L,
+                            RatePercent = 5m,
+                            TaxCodeId = 2001L,
+                            ValidFrom = new DateOnly(2008, 1, 1)
+                        },
+                        new
+                        {
+                            Id = 3002L,
+                            RatePercent = 13m,
+                            TaxCodeId = 2002L,
+                            ValidFrom = new DateOnly(2010, 7, 1)
+                        },
+                        new
+                        {
+                            Id = 3003L,
+                            RatePercent = 14m,
+                            TaxCodeId = 2003L,
+                            ValidFrom = new DateOnly(2025, 4, 1)
+                        },
+                        new
+                        {
+                            Id = 3004L,
+                            RatePercent = 15m,
+                            TaxCodeId = 2004L,
+                            ValidFrom = new DateOnly(2016, 7, 1)
+                        },
+                        new
+                        {
+                            Id = 3005L,
+                            RatePercent = 15m,
+                            TaxCodeId = 2005L,
+                            ValidFrom = new DateOnly(2016, 7, 1)
+                        },
+                        new
+                        {
+                            Id = 3006L,
+                            RatePercent = 15m,
+                            TaxCodeId = 2006L,
+                            ValidFrom = new DateOnly(2016, 10, 1)
+                        },
+                        new
+                        {
+                            Id = 3007L,
+                            RatePercent = 7m,
+                            TaxCodeId = 2007L,
+                            ValidFrom = new DateOnly(2013, 4, 1)
+                        },
+                        new
+                        {
+                            Id = 3008L,
+                            RatePercent = 7m,
+                            TaxCodeId = 2008L,
+                            ValidFrom = new DateOnly(2019, 7, 1)
+                        },
+                        new
+                        {
+                            Id = 3009L,
+                            RatePercent = 6m,
+                            TaxCodeId = 2009L,
+                            ValidFrom = new DateOnly(2017, 3, 23)
+                        },
+                        new
+                        {
+                            Id = 3010L,
+                            RatePercent = 9.975m,
+                            TaxCodeId = 2010L,
+                            ValidFrom = new DateOnly(2013, 1, 1)
+                        },
+                        new
+                        {
+                            Id = 3011L,
+                            RatePercent = 0m,
+                            TaxCodeId = 2011L,
+                            ValidFrom = new DateOnly(2008, 1, 1)
+                        },
+                        new
+                        {
+                            Id = 3012L,
+                            RatePercent = 15m,
+                            TaxCodeId = 2003L,
+                            ValidFrom = new DateOnly(2010, 7, 1),
+                            ValidTo = new DateOnly(2025, 3, 31)
+                        },
+                        new
+                        {
+                            Id = 3013L,
+                            RatePercent = 13m,
+                            TaxCodeId = 2004L,
+                            ValidFrom = new DateOnly(2010, 7, 1),
+                            ValidTo = new DateOnly(2016, 6, 30)
+                        },
+                        new
+                        {
+                            Id = 3014L,
+                            RatePercent = 13m,
+                            TaxCodeId = 2005L,
+                            ValidFrom = new DateOnly(2010, 7, 1),
+                            ValidTo = new DateOnly(2016, 6, 30)
+                        },
+                        new
+                        {
+                            Id = 3015L,
+                            RatePercent = 14m,
+                            TaxCodeId = 2006L,
+                            ValidFrom = new DateOnly(2013, 4, 1),
+                            ValidTo = new DateOnly(2016, 9, 30)
+                        },
+                        new
+                        {
+                            Id = 3016L,
+                            RatePercent = 8m,
+                            TaxCodeId = 2008L,
+                            ValidFrom = new DateOnly(2008, 7, 1),
+                            ValidTo = new DateOnly(2019, 6, 30)
+                        },
+                        new
+                        {
+                            Id = 3017L,
+                            RatePercent = 5m,
+                            TaxCodeId = 2009L,
+                            ValidFrom = new DateOnly(2006, 1, 1),
+                            ValidTo = new DateOnly(2017, 3, 22)
+                        });
                 });
 
             modelBuilder.Entity("Gasoft.Domain.Entities.Tenant", b =>
@@ -6324,6 +6714,12 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.HasOne("Gasoft.Domain.Entities.UnitOfMeasure", null)
                         .WithMany()
                         .HasForeignKey("BaseUnitCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Gasoft.Domain.Entities.TaxCategory", null)
+                        .WithMany()
+                        .HasForeignKey("TaxCategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

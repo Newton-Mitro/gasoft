@@ -4,6 +4,7 @@ using Gasoft.Application.Common;
 using Gasoft.Application.Inventory;
 using Gasoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using Npgsql;
 
 namespace Gasoft.Infrastructure.Persistence;
@@ -123,10 +124,17 @@ public sealed partial class BillingService
                 requested.Quantity * source.UnitPrice,
                 currencyDecimalPlaces,
                 MidpointRounding.AwayFromZero);
-            var tax = decimal.Round(
-                net * source.TaxRatePercent / 100m,
-                currencyDecimalPlaces,
-                MidpointRounding.AwayFromZero);
+            var taxComponents = GetTaxComponents(
+                    source.TaxComponentsJson, source.TaxCodeId, source.TaxRatePercent, source.TaxAmount)
+                .Select(component => component with
+                {
+                    Amount = decimal.Round(
+                        net * component.RatePercent / 100m,
+                        currencyDecimalPlaces,
+                        MidpointRounding.AwayFromZero)
+                })
+                .ToArray();
+            var tax = taxComponents.Sum(component => component.Amount);
             var gross = net + tax;
             if (gross <= 0)
                 throw Validation($"lines[{index}]", "Credit note line must have a positive amount.");
@@ -141,9 +149,10 @@ public sealed partial class BillingService
                 Quantity = requested.Quantity,
                 UnitPrice = source.UnitPrice,
                 NetAmount = net,
-                TaxRatePercent = source.TaxRatePercent,
+                TaxRatePercent = taxComponents.Sum(component => component.RatePercent),
                 TaxAmount = tax,
-                GrossAmount = gross
+                GrossAmount = gross,
+                TaxComponentsJson = JsonSerializer.Serialize(taxComponents)
             });
         }
         note.NetTotal = note.Lines.Sum(line => line.NetAmount);
@@ -175,7 +184,10 @@ public sealed partial class BillingService
         var period = await GetPostingPeriodAsync(companyId, request.AccountingPeriodId, note.CreditNoteDate, cancellationToken);
         await EnsureJournalAsync(companyId, request.JournalId, cancellationToken);
         await EnsureAccountAsync(companyId, request.ReceivableAccountId, "Asset", cancellationToken);
-        var taxAccounts = await ValidateTaxAccountsAsync(companyId, note.Lines.Select(line => line.TaxCodeId),
+        var taxComponents = note.Lines.SelectMany(line =>
+            GetTaxComponents(line.TaxComponentsJson, line.TaxCodeId, line.TaxRatePercent, line.TaxAmount));
+        var taxAccounts = await ValidateTaxAccountsAsync(companyId,
+            taxComponents.Select(component => (long?)component.TaxCodeId),
             request.TaxAccounts, "Liability", cancellationToken);
 
         var credited = await (

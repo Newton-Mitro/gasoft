@@ -83,7 +83,7 @@ public sealed partial class InventoryService
             .OrderBy(item => item.Sku)
             .Select(item => new ItemDto(
                 item.Id, item.CategoryId, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod, null, null,
-                item.ImageUrl, item.Description))
+                item.ImageUrl, item.Description, null, item.TaxCategoryId))
             .ToListAsync(cancellationToken);
     }
 
@@ -97,7 +97,7 @@ public sealed partial class InventoryService
             pageSize,
             item => new ItemDto(
                 item.Id, item.CategoryId, item.Sku, item.Name, item.BaseUnitCode, item.CostingMethod, null, null,
-                item.ImageUrl, item.Description),
+                item.ImageUrl, item.Description, null, item.TaxCategoryId),
             cancellationToken);
     }
 
@@ -163,6 +163,7 @@ public sealed partial class InventoryService
         var company = await EnsureCompanyAsync(companyId, cancellationToken);
         var fields = await ValidateItemFieldsAsync(
             request.CategoryId,
+            request.TaxCategoryId,
             request.Sku,
             request.Name,
             request.BaseUnitCode,
@@ -175,6 +176,7 @@ public sealed partial class InventoryService
         {
             TenantId = tenantId,
             CategoryId = request.CategoryId,
+            TaxCategoryId = fields.TaxCategoryId,
             Sku = fields.Sku,
             Name = fields.Name,
             BaseUnitCode = fields.UnitCode,
@@ -208,6 +210,7 @@ public sealed partial class InventoryService
 
         var fields = await ValidateItemFieldsAsync(
             request.CategoryId,
+            request.TaxCategoryId,
             request.Sku,
             request.Name,
             request.BaseUnitCode,
@@ -221,6 +224,7 @@ public sealed partial class InventoryService
             throw new InventoryConflictException("The unit and costing method cannot change after stock movements exist.");
 
         item.CategoryId = request.CategoryId;
+        item.TaxCategoryId = fields.TaxCategoryId;
         item.Sku = fields.Sku;
         item.Name = fields.Name;
         item.BaseUnitCode = fields.UnitCode;

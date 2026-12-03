@@ -43,7 +43,8 @@ public sealed record PublicStoreDto(
     bool StripeEnabled,
     IReadOnlyList<PublicStoreProductDto> Products,
     string? LogoUrl = null,
-    IReadOnlyList<CommerceDeliveryMethodDto>? DeliveryMethods = null);
+    IReadOnlyList<CommerceDeliveryMethodDto>? DeliveryMethods = null,
+    string? HomeCountryCode = null);
 
 public sealed record PublicStoreProductDto(
     long Id,
@@ -105,7 +106,8 @@ public sealed record StoreCustomerOrderDto(
     decimal DiscountTotal = 0,
     decimal ShippingTotal = 0,
     string? DeliveryMethod = null,
-    string? CouponCode = null);
+    string? CouponCode = null,
+    IReadOnlyList<TaxComponentDto>? TaxComponents = null);
 
 public sealed record CommerceOrderLineDto(
     long ProductId,
@@ -131,7 +133,8 @@ public sealed record PublicCommerceOrderDto(
     IReadOnlyList<CommerceOrderLineDto> Lines,
     string? GatewayUrl,
     string? DeliveryMethod = null,
-    string? CouponCode = null);
+    string? CouponCode = null,
+    IReadOnlyList<TaxComponentDto>? TaxComponents = null);
 
 public sealed record CommerceOrderAdminDto(
     long Id,
@@ -159,7 +162,8 @@ public sealed record CommerceOrderAdminDto(
     long? SalesInvoiceId,
     IReadOnlyList<CommerceOrderLineDto> Lines,
     string DeliveryMethod,
-    string? CouponCode);
+    string? CouponCode,
+    IReadOnlyList<TaxComponentDto>? TaxComponents = null);
 
 public sealed record FulfillCommerceOrderRequest(bool PaymentReceived);
 public sealed record UpdateCommerceOrderStatusRequest(string Status, bool PaymentReceived = false);

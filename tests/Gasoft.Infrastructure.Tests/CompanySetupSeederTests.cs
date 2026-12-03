@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Gasoft.Application.Abstractions;
+using Gasoft.Application.Billing;
 using Gasoft.Domain.Entities;
 using Gasoft.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -105,6 +107,68 @@ public sealed class CompanySetupSeederTests
             .SingleAsync(account => account.CompanyId == company.Id && account.Code == "1000");
         Assert.Equal("Custom cash account", cashAccount.Name);
         Assert.False(cashAccount.AllowPosting);
+    }
+
+    [Fact]
+    public async Task SeederBackfillsEmptyShippingAndCanadianTaxMappings()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+            .Options;
+        await using var db = new AppDbContext(options, new CurrentTenantStub());
+        var company = new Company
+        {
+            TenantId = 12,
+            Code = "NORTH",
+            LegalName = "North Ltd",
+            Country = "CA",
+            FunctionalCurrencyCode = "CAD"
+        };
+        db.Companies.Add(company);
+        db.TaxJurisdictions.Add(new TaxJurisdiction { Id = 124, Code = "CA", CountryCode = "CA" });
+        db.TaxCodes.AddRange(
+            new TaxCode
+            {
+                Id = 2001,
+                JurisdictionId = 124,
+                CategoryId = 1001,
+                Code = "GST-CA",
+                TaxType = "GST"
+            },
+            new TaxCode
+            {
+                Id = 2002,
+                JurisdictionId = 124,
+                CategoryId = 1001,
+                Code = "RST-CA",
+                TaxType = "RST"
+            });
+        await db.SaveChangesAsync();
+        var settings = new PosSettings
+        {
+            TenantId = company.TenantId,
+            CompanyId = company.Id,
+            TaxAccountsJson = "[]"
+        };
+        db.PosSettings.Add(settings);
+        await db.SaveChangesAsync();
+
+        await CompanySetupSeeder.SeedLedgerDefaultsAsync(
+            db,
+            company.TenantId,
+            company.Id,
+            CancellationToken.None);
+
+        var seededAccounts = await db.ChartOfAccounts.IgnoreQueryFilters()
+            .Where(account => account.CompanyId == company.Id)
+            .ToDictionaryAsync(account => account.Code, account => account.Id);
+        var taxMappings = JsonSerializer.Deserialize<TaxAccountMapping[]>(settings.TaxAccountsJson)
+            ?? throw new InvalidOperationException("The saved POS tax account mappings are invalid.");
+        var mappingsByTaxCode = taxMappings.ToDictionary(mapping => mapping.TaxCodeId, mapping => mapping.AccountId);
+        Assert.Equal(seededAccounts["4300"], settings.ShippingRevenueAccountId);
+        Assert.Equal(seededAccounts["2110"], mappingsByTaxCode[2001]);
+        Assert.Equal(seededAccounts["2150"], mappingsByTaxCode[2002]);
     }
 
     private sealed class CurrentTenantStub : ICurrentTenant

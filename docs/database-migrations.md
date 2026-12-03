@@ -1,0 +1,55 @@
+# Database migrations
+
+The current schema is consolidated into the EF Core migration
+`20261203054534_InitialBaseline`. New databases can be initialized with:
+
+```sh
+dotnet ef database update \
+  --project src/Gasoft.Infrastructure/Gasoft.Infrastructure.csproj \
+  --startup-project src/Gasoft.Api/Gasoft.Api.csproj
+```
+
+Future schema changes should use incremental migrations after this baseline.
+
+## Existing databases
+
+Back up each existing database first. The baseline creates the current schema
+from scratch, so do not run it against an existing database without first
+reconciling its migration history. Only use the following adoption steps after
+confirming that the database has the complete pre-squash schema.
+
+The SQL adds the shipping-account column if it is missing, removes the previous
+migration-history entries, and records the consolidated baseline. It does not
+drop or recreate application tables or data:
+
+```sql
+BEGIN;
+
+ALTER TABLE "PosSettings"
+    ADD COLUMN IF NOT EXISTS "ShippingRevenueAccountId" bigint;
+
+DELETE FROM "__EFMigrationsHistory"
+WHERE "MigrationId" IN (
+    '20261202055755_InitialCreate',
+    '20261202111148_AddStripePaymentProvider',
+    '20261202111320_IncreaseGatewayTransactionIdLength',
+    '20261203041803_CommerceCheckoutWorkflow',
+    '20261203050122_CanadianSalesTaxSupport',
+    '20261203050422_CanadianTaxComponents',
+    '20261203050742_CommerceOrderTaxBreakdown',
+    '20261203051139_PosTaxAccountMappings',
+    '20261203051327_CanadianTaxRateHistory',
+    '20261203060542_ShippingRevenueAccountMapping'
+);
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261203054534_InitialBaseline', '10.0.14')
+ON CONFLICT ("MigrationId") DO NOTHING;
+
+COMMIT;
+```
+
+This adoption also applies to databases that have already run the shipping
+account migration: the column remains in place while its separate history row
+is removed. Databases that have not applied the complete pre-squash schema
+must be upgraded and validated separately before adopting the baseline.
