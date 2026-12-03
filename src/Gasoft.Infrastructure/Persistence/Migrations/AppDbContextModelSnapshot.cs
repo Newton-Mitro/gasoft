@@ -2553,6 +2553,10 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                         .HasPrecision(20, 10)
                         .HasColumnType("numeric(20,10)");
 
+                    b.Property<string>("ExternalReference")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<long?>("JournalEntryId")
                         .HasColumnType("bigint");
 

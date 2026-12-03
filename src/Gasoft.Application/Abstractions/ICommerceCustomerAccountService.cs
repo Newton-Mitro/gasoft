@@ -1,3 +1,4 @@
+using Gasoft.Application.Common;
 using Gasoft.Application.Ecommerce;
 
 namespace Gasoft.Application.Abstractions;
@@ -36,10 +37,12 @@ public interface ICommerceCustomerAccountService
         long companyId,
         CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<StoreCustomerOrderDto>?> GetOrdersAsync(
+    Task<PagedResultDto<StoreCustomerOrderDto>?> GetOrdersPageAsync(
         string storeSlug,
         long userId,
         long tenantId,
         long companyId,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken);
 }

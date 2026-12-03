@@ -265,7 +265,8 @@ public sealed record PosSaleLineRequest(
 public sealed record PosPaymentTenderRequest(
     string Method,
     decimal Amount,
-    long SettlementAccountId);
+    long SettlementAccountId,
+    string? ExternalReference = null);
 
 public sealed record PosSaleQuoteRequest(
     long? PartyId,
@@ -386,7 +387,8 @@ public sealed record PaymentDto(
     decimal Amount,
     decimal AllocatedAmount,
     string Status,
-    string? PaymentMethod = null);
+    string? PaymentMethod = null,
+    string? ExternalReference = null);
 
 public sealed class BillingValidationException(IReadOnlyDictionary<string, string[]> errors)
     : Exception("The billing request is invalid.")

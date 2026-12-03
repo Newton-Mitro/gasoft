@@ -1,4 +1,4 @@
-import { HttpHeaders, HttpClient } from '@angular/common/http';
+import { HttpHeaders, HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -149,6 +149,14 @@ export interface StoreCustomerOrder {
   taxComponents?: CommerceTaxComponent[];
 }
 
+export interface PagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CommerceApiService {
   constructor(private readonly http: HttpClient) {}
@@ -231,10 +239,16 @@ export class CommerceApiService {
     );
   }
 
-  getStoreCustomerOrders(slug: string, accessToken: string): Observable<StoreCustomerOrder[]> {
-    return this.http.get<StoreCustomerOrder[]>(
+  getStoreCustomerOrders(
+    slug: string,
+    accessToken: string,
+    page: number,
+    pageSize: number,
+  ): Observable<PagedResult<StoreCustomerOrder>> {
+    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    return this.http.get<PagedResult<StoreCustomerOrder>>(
       `/api/v1/public/stores/${encodeURIComponent(slug)}/account/orders`,
-      { headers: this.customerAuthorization(accessToken) },
+      { headers: this.customerAuthorization(accessToken), params },
     );
   }
 

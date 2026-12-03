@@ -59,13 +59,14 @@ public static class PartyEndpoints
             IPartyService service,
             CancellationToken cancellationToken) =>
         {
-            if (string.IsNullOrWhiteSpace(request.PartyNo) ||
+            if (request.PartyNo?.Trim().Length > 40 ||
                 string.IsNullOrWhiteSpace(request.DisplayName) ||
+                request.DisplayName.Trim().Length > 200 ||
                 (!request.IsCustomer && !request.IsSupplier))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
-                    ["party"] = ["A party number, display name, and at least one party role are required."]
+                    ["party"] = ["A display name and at least one party role are required; party numbers must be at most 40 characters."]
                 });
             }
 
@@ -81,6 +82,10 @@ public static class PartyEndpoints
                 {
                     ["defaultCurrencyCode"] = [exception.Message]
                 });
+            }
+            catch (PartyValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors);
             }
             catch (PartyConflictException exception)
             {

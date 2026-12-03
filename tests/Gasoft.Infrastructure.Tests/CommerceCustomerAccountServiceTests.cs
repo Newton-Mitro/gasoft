@@ -62,7 +62,7 @@ public sealed class CommerceCustomerAccountServiceTests
     }
 
     [Fact]
-    public async Task CustomerOrderHistoryIsLimitedToItsRegisteredStoreAndPasswordResetWorks()
+    public async Task CustomerOrderHistoryIsPagedAndLimitedToItsRegisteredStoreAndPasswordResetWorks()
     {
         await using var provider = CreateProvider();
         using var scope = provider.CreateScope();
@@ -84,17 +84,34 @@ public sealed class CommerceCustomerAccountServiceTests
             new StoreCustomerEmailTokenRequest("customer@example.test", confirmationToken),
             CancellationToken.None));
 
+        var firstOrder = CreateOrder(10, 20, "sample", "customer@example.test", "EC-0000000000000001");
+        firstOrder.CreatedAt = DateTimeOffset.UtcNow.AddDays(-1);
+        var latestOrder = CreateOrder(10, 20, "sample", "customer@example.test", "EC-0000000000000004");
+        var olderOrder = CreateOrder(10, 20, "sample", "customer@example.test", "EC-0000000000000005");
+        olderOrder.CreatedAt = DateTimeOffset.UtcNow.AddDays(-2);
         db.CommerceOrders.AddRange(
-            CreateOrder(10, 20, "sample", "customer@example.test", "EC-0000000000000001"),
+            firstOrder,
             CreateOrder(11, 21, "other", "customer@example.test", "EC-0000000000000002"),
-            CreateOrder(10, 20, "sample", "another@example.test", "EC-0000000000000003"));
+            CreateOrder(10, 20, "sample", "another@example.test", "EC-0000000000000003"),
+            latestOrder,
+            olderOrder);
         await db.SaveChangesAsync();
 
         Assert.True(await service.CanAccessStoreAsync("sample", user.Id, 10, 20, CancellationToken.None));
         Assert.False(await service.CanAccessStoreAsync("other", user.Id, 10, 20, CancellationToken.None));
-        var orders = await service.GetOrdersAsync("sample", user.Id, 10, 20, CancellationToken.None);
-        Assert.Equal("EC-0000000000000001", Assert.Single(orders!).OrderNumber);
-        Assert.Null(await service.GetOrdersAsync("other", user.Id, 10, 20, CancellationToken.None));
+        var firstPage = await service.GetOrdersPageAsync("sample", user.Id, 10, 20, 1, 2, CancellationToken.None);
+        Assert.NotNull(firstPage);
+        Assert.Equal(3, firstPage.TotalCount);
+        Assert.Equal(2, firstPage.TotalPages);
+        Assert.Equal(
+            ["EC-0000000000000004", "EC-0000000000000001"],
+            firstPage.Items.Select(order => order.OrderNumber));
+
+        var secondPage = await service.GetOrdersPageAsync("sample", user.Id, 10, 20, 2, 2, CancellationToken.None);
+        Assert.NotNull(secondPage);
+        Assert.Equal(2, secondPage.Page);
+        Assert.Equal("EC-0000000000000005", Assert.Single(secondPage.Items).OrderNumber);
+        Assert.Null(await service.GetOrdersPageAsync("other", user.Id, 10, 21, 1, 25, CancellationToken.None));
 
         var resetToken = await users.GeneratePasswordResetTokenAsync(user);
         var errors = await service.ResetPasswordAsync(

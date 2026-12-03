@@ -47,7 +47,7 @@ export interface Invoice {
 }
 
 export interface CreateCustomer {
-  partyNo: string;
+  partyNo?: string | null;
   displayName: string;
   isCustomer: boolean;
   isSupplier: boolean;
@@ -327,10 +327,16 @@ export class CommerceApiService {
     );
   }
 
-  getStoreCustomerOrders(slug: string, accessToken: string): Observable<StoreCustomerOrder[]> {
-    return this.http.get<StoreCustomerOrder[]>(
+  getStoreCustomerOrders(
+    slug: string,
+    accessToken: string,
+    page: number,
+    pageSize: number,
+  ): Observable<PagedResult<StoreCustomerOrder>> {
+    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    return this.http.get<PagedResult<StoreCustomerOrder>>(
       `/api/v1/public/stores/${encodeURIComponent(slug)}/account/orders`,
-      { headers: this.customerAuthorization(accessToken) },
+      { headers: this.customerAuthorization(accessToken), params },
     );
   }
 

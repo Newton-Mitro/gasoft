@@ -176,7 +176,7 @@ public sealed class PosCheckoutTests
                 116,
                 [
                     new PosPaymentTenderRequest("Cash", 10, 113),
-                    new PosPaymentTenderRequest("Card", 6, 114)
+                    new PosPaymentTenderRequest("Card", 6, 114, "TERM-APPROVAL-42")
                 ]),
             CancellationToken.None);
 
@@ -185,6 +185,10 @@ public sealed class PosCheckoutTests
         Assert.Equal(3, sale.Payments.Count);
         Assert.Equal(["Cash", "Card", "Loyalty points"], sale.Payments.Select(payment => payment.PaymentMethod));
         Assert.Equal([10m, 6m, 2m], sale.Payments.Select(payment => payment.Amount));
+        Assert.Equal("TERM-APPROVAL-42", sale.Payments[1].ExternalReference);
+        Assert.Equal(
+            "TERM-APPROVAL-42",
+            db.Payments.Single(payment => payment.PaymentNumber == "POS-PAY-1-02").ExternalReference);
         Assert.All(sale.Payments, payment => Assert.Equal("Posted", payment.Status));
         Assert.Equal(200, sale.PointsRedeemed);
         Assert.Equal(16, sale.PointsEarned);
@@ -202,6 +206,48 @@ public sealed class PosCheckoutTests
         Assert.Contains(
             db.JournalEntries.SelectMany(entry => entry.Lines),
             line => line.AccountId == 115 && line.Credit == 0.16m);
+    }
+
+    [Fact]
+    public async Task CheckoutRejectsExternalReferencesLongerThan120Characters()
+    {
+        await using var db = CreateContext();
+        await SeedQuoteAsync(db, earnedPoints: 0);
+        SeedCheckoutAccountsAndPeriod(db);
+        await db.SaveChangesAsync();
+        var service = new BillingService(
+            db,
+            new CurrentTenantStub(12, 34),
+            DispatchProxy.Create<IInventoryService, CheckoutInventoryService>());
+
+        var exception = await Assert.ThrowsAsync<BillingValidationException>(() =>
+            service.CheckoutPosSaleAsync(
+                56,
+                new CheckoutPosSaleRequest(
+                    78,
+                    "POS-INV-REFERENCE",
+                    "POS-PAY-REFERENCE",
+                    new DateOnly(2026, 11, 29),
+                    "USD",
+                    1,
+                    [new PosSaleLineRequest(90, "Item", 111, null, 2, 10)],
+                    501,
+                    130,
+                    131,
+                    112,
+                    [],
+                    113,
+                    117,
+                    118,
+                    "None",
+                    0,
+                    0,
+                    115,
+                    116,
+                    [new PosPaymentTenderRequest("Card", 20, 114, new string('R', 121))]),
+                CancellationToken.None));
+
+        Assert.Contains("tenders[0].externalReference", exception.Errors.Keys);
     }
 
     [Fact]

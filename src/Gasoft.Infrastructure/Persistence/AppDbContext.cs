@@ -1608,6 +1608,7 @@ public sealed class AppDbContext(
             entity.Property(x => x.PaymentNumber).HasMaxLength(40).IsRequired();
             entity.Property(x => x.Direction).HasMaxLength(10).IsRequired();
             entity.Property(x => x.PaymentMethod).HasMaxLength(30);
+            entity.Property(x => x.ExternalReference).HasMaxLength(120);
             entity.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsRequired();
             entity.Property(x => x.ExchangeRate).HasPrecision(20, 10);
             entity.Property(x => x.Amount).HasPrecision(20, 6);

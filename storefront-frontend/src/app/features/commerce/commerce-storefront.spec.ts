@@ -61,6 +61,7 @@ describe('CommerceStorefront checkout', () => {
   let api: {
     getPublicStore: ReturnType<typeof vi.fn>;
     getPublicOrder: ReturnType<typeof vi.fn>;
+    getStoreCustomerOrders: ReturnType<typeof vi.fn>;
     createPublicOrder: ReturnType<typeof vi.fn>;
     getCheckoutQuote: ReturnType<typeof vi.fn>;
   };
@@ -72,6 +73,7 @@ describe('CommerceStorefront checkout', () => {
     api = {
       getPublicStore: vi.fn(),
       getPublicOrder: vi.fn(),
+      getStoreCustomerOrders: vi.fn(),
       createPublicOrder: vi.fn(),
       getCheckoutQuote: vi.fn(),
     };
@@ -393,6 +395,29 @@ describe('CommerceStorefront checkout', () => {
       .toContain('Your bag is taking a breather.');
   });
 
+  it('clears the bag from the drawer and keeps the empty drawer open', () => {
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: createProducts(1),
+    };
+    page.cart.set('1:[]', { productId: 1, quantity: 2, variantOptions: {} });
+    page.cartDrawerOpen = true;
+    page.loading = false;
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('.cart-drawer-clear').click();
+    fixture.detectChanges();
+
+    expect(page.cart.size).toBe(0);
+    expect(page.cartDrawerOpen).toBe(true);
+    expect(fixture.nativeElement.querySelector('.cart-drawer-empty')).not.toBeNull();
+  });
+
   it('renders checkout in the page instead of a modal', () => {
     page.page = 'checkout';
     page.store = {
@@ -413,6 +438,75 @@ describe('CommerceStorefront checkout', () => {
     expect(fixture.nativeElement.querySelector('.checkout-order-sidebar')?.textContent)
       .toContain('Item 01');
     expect(fixture.nativeElement.querySelector('.checkout-backdrop')).toBeNull();
+  });
+
+  it('loads customer orders page by page and keeps each order collapsed by default', () => {
+    routeState.snapshot.routeConfig.path = 'shop/:storeSlug/account/orders';
+    page.storeSlug = 'apple';
+    page.page = 'orders';
+    sessionStorage.setItem('gasoft.storeCustomer.apple.token', 'customer-token');
+    sessionStorage.setItem('gasoft.storeCustomer.apple.email', 'shopper@example.test');
+    sessionStorage.setItem('gasoft.storeCustomer.apple.displayName', 'Shopper');
+    api.getPublicStore.mockReturnValue(of({
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: createProducts(1),
+    }));
+    const order = {
+      orderNumber: 'ORD-1001',
+      status: 'Confirmed',
+      paymentMethod: 'CashOnDelivery',
+      paymentStatus: 'Due',
+      currencyCode: 'CAD',
+      grandTotal: 10,
+      createdAt: '2026-01-01T00:00:00Z',
+      lines: [{
+        productId: 1,
+        sku: 'ITEM-1',
+        name: 'Item 01',
+        quantity: 1,
+        unitPrice: 10,
+        total: 10,
+      }],
+      discountTotal: 0,
+      shippingTotal: 0,
+      deliveryMethod: 'Standard delivery',
+      couponCode: null,
+    };
+    api.getStoreCustomerOrders.mockReturnValue(of({
+      items: [order],
+      page: 1,
+      pageSize: 25,
+      totalCount: 51,
+      totalPages: 3,
+    }));
+
+    fixture.detectChanges();
+
+    expect(api.getStoreCustomerOrders).toHaveBeenCalledWith('apple', 'customer-token', 1, 25);
+    expect(page.customerOrdersTotalCount).toBe(51);
+    expect(fixture.nativeElement.querySelector('.account-order')?.tagName).toBe('DETAILS');
+    expect(fixture.nativeElement.querySelector('.account-order')?.open).toBe(false);
+    expect(fixture.nativeElement.querySelector('.account-orders-pagination')?.textContent)
+      .toContain('Page 1 of 3');
+
+    api.getStoreCustomerOrders.mockReturnValue(of({
+      items: [{ ...order, orderNumber: 'ORD-1026' }],
+      page: 2,
+      pageSize: 25,
+      totalCount: 51,
+      totalPages: 3,
+    }));
+    fixture.nativeElement.querySelector('.account-orders-pagination button:last-child').click();
+    fixture.detectChanges();
+
+    expect(api.getStoreCustomerOrders).toHaveBeenLastCalledWith('apple', 'customer-token', 2, 25);
+    expect(page.customerOrdersPage).toBe(2);
+    expect(fixture.nativeElement.querySelector('.account-order')?.textContent).toContain('ORD-1026');
   });
 
   it('initializes delivery and payment defaults when checkout is opened directly', () => {

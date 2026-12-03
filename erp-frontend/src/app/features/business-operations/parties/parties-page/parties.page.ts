@@ -26,9 +26,9 @@ export class PartiesPageComponent implements OnInit, OnDestroy {
     return 'Customers & suppliers';
   }
   get description(): string {
-    if (this.partyKind === 'customer') return 'Maintain the customer directory for your tenant.';
-    if (this.partyKind === 'supplier') return 'Maintain the supplier directory for your tenant.';
-    return 'Maintain the customer and supplier directory for your tenant.';
+    if (this.partyKind === 'customer') return 'Maintain your customer directory. Customer numbers are assigned automatically.';
+    if (this.partyKind === 'supplier') return 'Maintain your supplier directory. Supplier numbers are assigned automatically.';
+    return 'Maintain your customer and supplier directory. Party numbers are assigned automatically.';
   }
   get singularTitle(): string {
     if (this.partyKind === 'customer') return 'customer';
@@ -44,6 +44,7 @@ export class PartiesPageComponent implements OnInit, OnDestroy {
     { key: 'phone', label: 'Phone' },
     { key: 'defaultCurrencyCode', label: 'Default currency', type: 'select', optionSource: 'currencies' },
   ];
+  private readonly createFields = this.fields.filter(field => field.key !== 'partyNo');
   get indexPath(): string {
     if (this.partyKind === 'customer') return '/customers';
     if (this.partyKind === 'supplier') return '/suppliers';
@@ -102,6 +103,10 @@ export class PartiesPageComponent implements OnInit, OnDestroy {
 
   get formMode(): RecordFormMode {
     return this.view === 'edit' ? 'edit' : 'create';
+  }
+
+  get formFields(): Field[] {
+    return this.view === 'create' ? this.createFields : this.fields;
   }
 
   setFormValue(key: string, value: unknown): void {

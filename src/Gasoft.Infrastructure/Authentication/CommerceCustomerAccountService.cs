@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using Gasoft.Application.Abstractions;
 using Gasoft.Application.Billing;
+using Gasoft.Application.Common;
 using Gasoft.Application.Ecommerce;
 using Gasoft.Domain.Entities;
 using Gasoft.Infrastructure.Persistence;
@@ -225,11 +226,13 @@ public sealed class CommerceCustomerAccountService(
                await HasAccountMappingAsync(userId, store, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<StoreCustomerOrderDto>?> GetOrdersAsync(
+    public async Task<PagedResultDto<StoreCustomerOrderDto>?> GetOrdersPageAsync(
         string storeSlug,
         long userId,
         long tenantId,
         long companyId,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken)
     {
         var store = await ResolveStoreAsync(storeSlug, cancellationToken);
@@ -243,34 +246,44 @@ public sealed class CommerceCustomerAccountService(
         if (user?.Email is null || !user.EmailConfirmed) return null;
         var normalizedEmail = user.Email.ToUpperInvariant();
 
-        var orders = await db.CommerceOrders.IgnoreQueryFilters().AsNoTracking()
+        var query = db.CommerceOrders.IgnoreQueryFilters().AsNoTracking()
             .Where(order =>
                 order.TenantId == store.TenantId &&
                 order.CompanyId == store.CompanyId &&
                 order.StoreSlug == store.StoreSlug &&
-                order.CustomerEmail.ToUpper() == normalizedEmail)
+                order.CustomerEmail.ToUpper() == normalizedEmail);
+        var totalCount = await query.CountAsync(cancellationToken);
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+        var normalizedPage = totalPages == 0 ? 1 : Math.Min(page, totalPages);
+        var orders = await query
             .OrderByDescending(order => order.CreatedAt)
             .ThenByDescending(order => order.Id)
-            .Take(50)
+            .Skip((normalizedPage - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        return orders.Select(order => new StoreCustomerOrderDto(
-            order.OrderNumber,
-            order.Status,
-            order.PaymentMethod,
-            order.PaymentStatus,
-            order.CurrencyCode,
-            order.GrandTotal,
-            order.CreatedAt,
-            JsonSerializer.Deserialize<List<CommerceOrderLineDto>>(order.LinesJson, JsonOptions)
-                ?? throw new InvalidOperationException("The saved commerce order lines are invalid."),
-            order.DiscountTotal,
-            order.ShippingTotal,
-            order.DeliveryMethod,
-            order.CouponCode,
-            JsonSerializer.Deserialize<TaxComponentDto[]>(order.TaxBreakdownJson, JsonOptions)
-                ?? throw new InvalidOperationException("The saved commerce order tax breakdown is invalid.")))
-            .ToList();
+        return new PagedResultDto<StoreCustomerOrderDto>(
+            orders.Select(order => new StoreCustomerOrderDto(
+                order.OrderNumber,
+                order.Status,
+                order.PaymentMethod,
+                order.PaymentStatus,
+                order.CurrencyCode,
+                order.GrandTotal,
+                order.CreatedAt,
+                JsonSerializer.Deserialize<List<CommerceOrderLineDto>>(order.LinesJson, JsonOptions)
+                    ?? throw new InvalidOperationException("The saved commerce order lines are invalid."),
+                order.DiscountTotal,
+                order.ShippingTotal,
+                order.DeliveryMethod,
+                order.CouponCode,
+                JsonSerializer.Deserialize<TaxComponentDto[]>(order.TaxBreakdownJson, JsonOptions)
+                    ?? throw new InvalidOperationException("The saved commerce order tax breakdown is invalid.")))
+                .ToList(),
+            normalizedPage,
+            pageSize,
+            totalCount,
+            totalPages);
     }
 
     private async Task<ResolvedStore?> ResolveStoreAsync(

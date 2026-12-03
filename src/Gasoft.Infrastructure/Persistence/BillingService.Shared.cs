@@ -592,7 +592,7 @@ public sealed partial class BillingService
         new(payment.Id, payment.CompanyId, payment.PartyId, payment.JournalEntryId,
             payment.PaymentNumber, payment.Direction, payment.PaymentDate, payment.CurrencyCode,
             payment.ExchangeRate, payment.Amount, payment.AllocatedAmount, payment.Status,
-            payment.PaymentMethod);
+            payment.PaymentMethod, payment.ExternalReference);
 
     private sealed record CalculatedLine(
         long AccountId,

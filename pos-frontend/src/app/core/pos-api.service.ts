@@ -46,6 +46,13 @@ export interface PosCustomer {
   phone?: string | null;
 }
 
+export interface CreatePosCustomerInput {
+  partyNo: null;
+  displayName: string;
+  email: string | null;
+  phone: string | null;
+}
+
 export interface PosCompany {
   id: number;
   legalName: string;
@@ -116,7 +123,13 @@ export interface PosSaleResult {
     currencyCode: string;
     lines: Array<{ description: string; quantity: number | string; grossAmount: number | string }>;
   };
-  payments: Array<{ id: number; paymentNumber: string; paymentMethod: string | null; amount: number | string }>;
+  payments: Array<{
+    id: number;
+    paymentNumber: string;
+    paymentMethod: string | null;
+    amount: number | string;
+    externalReference?: string | null;
+  }>;
   discountAmount: number | string;
   pointsRedeemed: number;
   pointsRedemptionAmount: number | string;
@@ -169,6 +182,7 @@ export interface PosTender {
   method: 'Cash' | 'Card' | 'Bank transfer' | 'Mobile wallet' | 'Other';
   amount: number;
   settlementAccountId: number;
+  externalReference?: string | null;
 }
 
 export interface PosSaleInput extends PosQuoteInput {
@@ -242,6 +256,18 @@ export class PosApiService {
       customers: result.parties.filter(party => party.isCustomer),
       walkInCustomer: result.walkInCustomer,
     })));
+  }
+
+  createCustomer(customer: CreatePosCustomerInput): Observable<PosCustomer> {
+    return this.http.post<unknown>('/api/v1/parties', {
+      ...customer,
+      isCustomer: true,
+      isSupplier: false,
+      defaultCurrencyCode: null,
+    }).pipe(map(value => {
+      if (!isCustomer(value)) throw new Error('The created customer response contains an invalid record.');
+      return value;
+    }));
   }
 
   loadSettings(companyId: number): Observable<PosSettings> {

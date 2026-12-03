@@ -252,49 +252,70 @@
               </section>
             } @else {
               <section class="account-orders account-orders-page" aria-label="Order history">
-                <div class="account-orders-heading"><strong>Your orders</strong><span>Latest 50 orders</span></div>
+                <div class="account-orders-heading">
+                  <strong>Your orders</strong>
+                  @if (!ordersLoading) {
+                    <span>Showing {{ customerOrdersRangeStart }}–{{ customerOrdersRangeEnd }} of {{ customerOrdersTotalCount }}</span>
+                  } @else {
+                    <span>Loading orders…</span>
+                  }
+                </div>
                 @if (ordersLoading) {
                   <p class="account-empty" role="status">Loading your order history…</p>
                 } @else if (accountMessage) {
                   <p class="account-message" role="alert">{{ accountMessage }}</p>
                 } @else if (customerOrders.length) {
                   @for (customerOrder of customerOrders; track customerOrder.orderNumber) {
-                    <article class="account-order">
-                      <header class="account-order-header">
+                    <details class="account-order">
+                      <summary class="account-order-summary">
                         <div class="account-order-reference">
                           <span class="account-order-label">ORDER</span>
                           <strong>{{ customerOrder.orderNumber }}</strong>
                           <time [attr.datetime]="customerOrder.createdAt">{{ customerOrder.createdAt | date:'mediumDate' }}</time>
                         </div>
+                        <div class="account-order-summary-status">
+                          <span>{{ customerOrder.status }}</span>
+                          <small>{{ customerOrder.paymentStatus }}</small>
+                        </div>
                         <div class="account-order-total">
                           <span>Order total</span>
                           <strong>{{ customerOrder.grandTotal | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</strong>
                         </div>
-                      </header>
-                      <div class="account-order-statuses" aria-label="Order and payment status">
-                        <span class="account-order-status"><span>Order</span><strong>{{ customerOrder.status }}</strong></span>
-                        <span class="account-order-status"><span>Payment</span><strong>{{ customerOrder.paymentStatus }}</strong></span>
-                        <span class="account-order-method">{{ paymentMethodLabel(customerOrder.paymentMethod) }}</span>
-                      </div>
-                      <p class="account-order-delivery">{{ customerOrder.deliveryMethod }}@if (customerOrder.couponCode) { · {{ customerOrder.couponCode }} · saved {{ customerOrder.discountTotal | currency:customerOrder.currencyCode:'symbol':'1.2-2' }} } · delivery {{ customerOrder.shippingTotal | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</p>
-                      @for (component of customerOrder.taxComponents ?? []; track component.taxCodeId) {
-                        <p class="account-order-delivery">{{ component.code }} ({{ component.ratePercent }}%): {{ component.amount | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</p>
-                      }
-                      <div class="account-order-items">
-                        <div class="account-order-items-heading">
-                          <strong>Items</strong><span>{{ customerOrder.lines.length }} item{{ customerOrder.lines.length === 1 ? '' : 's' }}</span>
+                        <span class="account-order-expand">Details <b aria-hidden="true">⌄</b></span>
+                      </summary>
+                      <div class="account-order-details">
+                        <div class="account-order-statuses" aria-label="Order and payment status">
+                          <span class="account-order-status"><span>Order</span><strong>{{ customerOrder.status }}</strong></span>
+                          <span class="account-order-status"><span>Payment</span><strong>{{ customerOrder.paymentStatus }}</strong></span>
+                          <span class="account-order-method">{{ paymentMethodLabel(customerOrder.paymentMethod) }}</span>
                         </div>
-                        @for (line of customerOrder.lines; track line.productId) {
-                          <div class="account-order-item">
-                            <div>
-                              <strong>{{ line.name }}</strong>
-                              <span>{{ line.quantity }} × {{ line.unitPrice | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</span>
-                            </div>
-                            <strong class="account-order-line-total">{{ line.total | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</strong>
-                          </div>
+                        <p class="account-order-delivery">{{ customerOrder.deliveryMethod }}@if (customerOrder.couponCode) { · {{ customerOrder.couponCode }} · saved {{ customerOrder.discountTotal | currency:customerOrder.currencyCode:'symbol':'1.2-2' }} } · delivery {{ customerOrder.shippingTotal | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</p>
+                        @for (component of customerOrder.taxComponents ?? []; track component.taxCodeId) {
+                          <p class="account-order-delivery">{{ component.code }} ({{ component.ratePercent }}%): {{ component.amount | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</p>
                         }
+                        <div class="account-order-items">
+                          <div class="account-order-items-heading">
+                            <strong>Items</strong><span>{{ customerOrder.lines.length }} item{{ customerOrder.lines.length === 1 ? '' : 's' }}</span>
+                          </div>
+                          @for (line of customerOrder.lines; track line.productId) {
+                            <div class="account-order-item">
+                              <div>
+                                <strong>{{ line.name }}</strong>
+                                <span>{{ line.quantity }} × {{ line.unitPrice | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</span>
+                              </div>
+                              <strong class="account-order-line-total">{{ line.total | currency:customerOrder.currencyCode:'symbol':'1.2-2' }}</strong>
+                            </div>
+                          }
+                        </div>
                       </div>
-                    </article>
+                    </details>
+                  }
+                  @if (customerOrdersTotalPages > 1) {
+                    <nav class="account-orders-pagination" aria-label="Order history pagination">
+                      <button type="button" [disabled]="customerOrdersPage <= 1" (click)="goToCustomerOrdersPage(customerOrdersPage - 1)">← Previous</button>
+                      <span>Page <strong>{{ customerOrdersPage }}</strong> of {{ customerOrdersTotalPages }}</span>
+                      <button type="button" [disabled]="customerOrdersPage >= customerOrdersTotalPages" (click)="goToCustomerOrdersPage(customerOrdersPage + 1)">Next →</button>
+                    </nav>
                   }
                 } @else {
                   <div class="account-orders-empty">
@@ -531,12 +552,25 @@
       <div class="cart-drawer-backdrop" (click)="closeCartDrawer()" (keydown.escape)="closeCartDrawer()">
         <aside class="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" (click)="$event.stopPropagation()">
           <header class="cart-drawer-header">
-            <div>
-              <span class="store-eyebrow">YOUR EDIT</span>
-              <h2 id="cart-drawer-title">Shopping bag <span>{{ cartCount }}</span></h2>
-              <p>{{ cartCount }} item{{ cartCount === 1 ? '' : 's' }} from {{ store.storeName }}</p>
+            <div class="cart-drawer-title-group">
+              <span class="cart-drawer-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+                  <path d="M5.5 8.5h13l1.2 11H4.3l1.2-11Z" />
+                  <path d="M9 9V6.8a3 3 0 0 1 6 0V9" />
+                </svg>
+              </span>
+              <div>
+                <span class="store-eyebrow">YOUR EDIT · {{ store.storeName | uppercase }}</span>
+                <h2 id="cart-drawer-title">Shopping bag <span>{{ cartCount }}</span></h2>
+                <p>{{ cartCount }} item{{ cartCount === 1 ? '' : 's' }} selected for you</p>
+              </div>
             </div>
-            <button class="checkout-close" type="button" aria-label="Close shopping bag" (click)="closeCartDrawer()">×</button>
+            <div class="cart-drawer-header-actions">
+              @if (cartLines.length) {
+                <button class="cart-drawer-clear" type="button" (click)="clearCartFromDrawer()">Clear bag</button>
+              }
+              <button class="checkout-close" type="button" aria-label="Close shopping bag" (click)="closeCartDrawer()">×</button>
+            </div>
           </header>
           @if (cartLines.length) {
             <div class="cart-drawer-items">
@@ -575,6 +609,12 @@
             </footer>
           } @else {
             <div class="cart-drawer-empty">
+              <span class="cart-drawer-empty-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+                  <path d="M5.5 8.5h13l1.2 11H4.3l1.2-11Z" />
+                  <path d="M9 9V6.8a3 3 0 0 1 6 0V9" />
+                </svg>
+              </span>
               <span class="store-eyebrow">ROOM FOR SOMETHING LOVELY</span>
               <h3>Your bag is taking a breather.</h3>
               <p>Add a product and it will be waiting here.</p>

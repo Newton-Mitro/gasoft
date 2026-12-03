@@ -135,15 +135,59 @@
             <button type="button" class="text-button" [disabled]="!cart.length" (click)="clearOrder()">Clear all</button>
           </div>
 
-          <label class="customer-select">
+          <div class="customer-select">
             <span>Customer</span>
-            <select name="customer" [(ngModel)]="selectedCustomerId" [disabled]="customersLoading || !customersLoaded">
-              @if (customersLoading) { <option [ngValue]="null">Loading customers…</option> }
-              @else if (walkInCustomer) { <option [ngValue]="walkInCustomer.id">{{ walkInCustomer.displayName }} · walk-in</option> }
-              @for (customer of customers; track customer.id) { <option [ngValue]="customer.id">{{ customer.displayName }}</option> }
-              @if (!customersLoading && !walkInCustomer) { <option [ngValue]="null">No customers available</option> }
-            </select>
-          </label>
+            <div class="customer-picker">
+              <div class="customer-picker-controls">
+                <input
+                  type="search"
+                  name="customerSearch"
+                  aria-label="Search customers"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-controls="customer-search-results"
+                  [attr.aria-expanded]="customerDropdownOpen"
+                  placeholder="Search name, number, phone or email"
+                  [(ngModel)]="customerSearch"
+                  [disabled]="customersLoading || !customersLoaded"
+                  (focus)="customerDropdownOpen = true"
+                  (ngModelChange)="customerDropdownOpen = true"
+                  (keydown.escape)="customerDropdownOpen = false" />
+                <button
+                  class="customer-add-button"
+                  type="button"
+                  [disabled]="customersLoading"
+                  (click)="openNewCustomerForm()">+ Add customer</button>
+              </div>
+              @if (customerDropdownOpen) {
+                <div class="customer-results" id="customer-search-results" role="listbox" aria-label="Customer results">
+                  @for (customer of filteredCustomers; track customer.id) {
+                    <button
+                      class="customer-option"
+                      type="button"
+                      role="option"
+                      [attr.aria-selected]="selectedCustomerId === customer.id"
+                      (click)="selectCustomer(customer)">
+                      <strong>{{ customer.displayName }}</strong>
+                      <small>{{ customer.partyNo }}@if (customer.phone) { · {{ customer.phone }} }@if (customer.email) { · {{ customer.email }} }</small>
+                    </button>
+                  } @empty {
+                    <p class="customer-no-results">No matching customers. Add a new customer to continue.</p>
+                  }
+                  @if (hasMoreCustomerResults) {
+                    <p class="customer-result-limit">Showing the first 50 matches. Refine your search to see others.</p>
+                  }
+                </div>
+              }
+              @if (selectedCustomer; as customer) {
+                <div class="selected-customer">
+                  <span>Selected</span>
+                  <strong>{{ customer.displayName }}</strong>
+                  <small>{{ customer.partyNo }}</small>
+                </div>
+              }
+            </div>
+          </div>
 
           <div class="order-body">
             <div class="basket-lines">
@@ -219,6 +263,37 @@
       </div>
   </section>
 
+  @if (customerFormOpen) {
+    <div class="overlay">
+      <section class="customer-dialog" role="dialog" aria-modal="true" aria-labelledby="customer-dialog-title">
+        <header class="dialog-heading">
+          <div>
+            <span class="mini-label">CUSTOMER</span>
+            <h2 id="customer-dialog-title">Add a customer.</h2>
+            <p>Create a customer record and select them for this order. A customer number will be assigned automatically.</p>
+          </div>
+          <button class="close-button" type="button" aria-label="Close customer form" [disabled]="customerSaving" (click)="closeNewCustomerForm()">×</button>
+        </header>
+        <form class="customer-form" (ngSubmit)="saveNewCustomer()">
+          <label>Customer name
+            <input name="newCustomerDisplayName" required maxlength="200" autocomplete="name" [(ngModel)]="customerForm.displayName" />
+          </label>
+          <label>Email <span>Optional</span>
+            <input name="newCustomerEmail" type="email" maxlength="320" autocomplete="email" [(ngModel)]="customerForm.email" />
+          </label>
+          <label>Phone <span>Optional</span>
+            <input name="newCustomerPhone" type="tel" maxlength="40" autocomplete="tel" [(ngModel)]="customerForm.phone" />
+          </label>
+          @if (customerFormError) { <p class="form-error" role="alert">{{ customerFormError }}</p> }
+          <div class="customer-form-actions">
+            <button class="secondary-button" type="button" [disabled]="customerSaving" (click)="closeNewCustomerForm()">Cancel</button>
+            <button class="primary-button" type="submit" [disabled]="customerSaving">{{ customerSaving ? 'Adding customer…' : 'Add customer' }}</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+
   @if (selectedItem !== null) {
     @let item = selectedItem;
     <div class="overlay product-detail-overlay" (click)="closeItemDetails()" (keydown.escape)="closeItemDetails()">
@@ -259,14 +334,25 @@
   @if (paymentOpen && quote; as totals) {
     <div class="overlay payment-overlay">
       <section class="payment-dialog" role="dialog" aria-modal="true" aria-labelledby="payment-title">
-        <header class="dialog-heading">
-          <div><span class="mini-label">PAYMENT</span><h2 id="payment-title">Wrap it up.</h2><p>Choose how this customer would like to pay.</p></div>
+        <header class="dialog-heading payment-heading">
+          <div class="payment-heading-copy">
+            <span class="payment-kicker"><span></span>CHECKOUT <b>FINAL STEP</b></span>
+            <h2 id="payment-title">Complete your sale</h2>
+            <p>Choose a payment method and confirm the amount.</p>
+          </div>
           <button class="close-button" type="button" aria-label="Back to order" (click)="closePayment()">×</button>
         </header>
         <div class="payment-layout">
           <div class="payment-summary">
-            <span class="mini-label">AMOUNT TO COLLECT</span>
-            <strong class="amount-due">{{ formatMoney(totals.amountDue) }}</strong>
+            <div class="payment-summary-heading">
+              <span class="mini-label">ORDER SUMMARY</span>
+              <span class="payment-ready"><i></i>READY</span>
+            </div>
+            <div class="payment-due-card">
+              <span>Order total</span>
+              <strong class="amount-due">{{ formatMoney(totals.amountDue) }}</strong>
+              <small>Includes applicable tax and discounts</small>
+            </div>
             <div class="quote-breakdown">
               <div><span>Items</span><strong>{{ formatMoney(totals.subtotal) }}</strong></div>
               @if (isPositiveAmount(totals.discountAmount)) { <div><span>Discount</span><strong>−{{ formatMoney(totals.discountAmount) }}</strong></div> }
@@ -274,7 +360,17 @@
               @if (totals.pointsRedeemed > 0) { <div><span>Points used</span><strong>−{{ formatMoney(totals.pointsRedemptionAmount) }}</strong></div> }
               <div class="quote-total"><span>Total</span><strong>{{ formatMoney(totals.grandTotal) }}</strong></div>
             </div>
-            <p class="customer-chip"><span class="customer-avatar">{{ selectedCustomer?.displayName?.slice(0, 1) }}</span>{{ selectedCustomer?.displayName }}</p>
+            <section class="payment-customer-card" aria-label="Customer details">
+              <div class="payment-customer-heading">
+                <span class="customer-avatar">{{ selectedCustomer?.displayName?.slice(0, 1) || 'W' }}</span>
+                <span class="payment-customer-name"><small>PAYING CUSTOMER</small><strong>{{ selectedCustomer?.displayName || 'Walk-in customer' }}</strong></span>
+                <span class="payment-customer-number">{{ selectedCustomer?.partyNo || 'WALK-IN' }}</span>
+              </div>
+              <div class="payment-customer-contacts">
+                <div><small>PHONE</small><strong>{{ selectedCustomer?.phone || 'Not provided' }}</strong></div>
+                <div><small>EMAIL</small><strong>{{ selectedCustomer?.email || 'Not provided' }}</strong></div>
+              </div>
+            </section>
           </div>
           <div class="payment-controls">
             @if (selectedCustomer !== null && selectedCustomer.partyNo !== 'WALK-IN') {
@@ -305,13 +401,18 @@
               <button type="button" [class.mode-selected]="paymentMode === 'split'" (click)="startSplitPayment()">Split payment</button>
             </div>
             @if (paymentMode === 'single') {
-              <span class="mini-label">PAYMENT METHOD</span>
+              <div class="payment-section-heading"><span class="mini-label">PAYMENT METHOD</span><span>Select one option</span></div>
               <p class="payment-exact" [hidden]="!installmentPlanEnabled">Collecting the initial amount only; the remaining balance stays on the invoice.</p>
               <div class="method-grid">
                 @for (method of paymentMethods; track method) {
-                  <button type="button" [class.method-selected]="paymentMethod === method" (click)="paymentMethod = method"><span>{{ method === 'Cash' ? '¤' : method === 'Card' ? '▤' : method === 'Bank transfer' ? '⇄' : method === 'Mobile wallet' ? '▣' : method === 'SSLCOMMERZ' || method === 'Stripe' ? '↗' : '•••' }}</span>{{ method }}</button>
+                  <button type="button" [class.method-selected]="paymentMethod === method" (click)="setPaymentMethod(method)"><span>{{ method === 'Cash' ? '¤' : method === 'Card' ? '▤' : method === 'Bank transfer' ? '⇄' : method === 'Mobile wallet' ? '▣' : '•••' }}</span>{{ method === 'Card' ? 'Card swipe' : method }}</button>
                 }
               </div>
+              @if (paymentMethod !== 'Cash' && paymentMethod !== 'SSLCOMMERZ' && paymentMethod !== 'Stripe') {
+                <label class="payment-reference-field">Reference / Transaction ID <span>Optional</span>
+                  <input type="text" name="paymentReference" maxlength="120" autocomplete="off" [(ngModel)]="paymentReference" placeholder="Enter the terminal or transfer reference" />
+                </label>
+              }
               @if (paymentMethod === 'SSLCOMMERZ') {
                 <div class="gateway-customer-details">
                   <span class="mini-label">BILLING DETAILS</span>
@@ -332,19 +433,24 @@
                   <p>Your customer will complete payment using the methods enabled for your Stripe account.</p>
                 </div>
               }
-              <label class="amount-field">{{ installmentPlanEnabled ? 'Amount due now' : 'Payment amount' }}
+              <label class="amount-field">{{ paymentMethod === 'Cash' ? 'Cash received' : installmentPlanEnabled ? 'Amount due now' : 'Payment amount' }}
                 <span><small>{{ currencyCode }}</small><input type="number" min="0" step="0.01" [(ngModel)]="paymentAmount" name="paymentAmount" /></span>
               </label>
-              <p class="payment-exact">The payment amount must match the {{ installmentPlanEnabled ? 'initial amount due' : 'total due' }}.</p>
+              @if (paymentMethod === 'Cash') {
+                <div class="cash-change" role="status"><span>Change due</span><strong>{{ formatMoney(cashChangeDue) }}</strong></div>
+                <p class="payment-exact">Enter the amount received. The sale will record only the amount due.</p>
+              } @else {
+                <p class="payment-exact">The payment amount must match the {{ installmentPlanEnabled ? 'initial amount due' : 'total due' }}.</p>
+              }
             } @else {
-              <span class="mini-label">SPLIT ACROSS METHODS</span>
+              <div class="payment-section-heading"><span class="mini-label">SPLIT PAYMENT</span><span>Allocate the full amount</span></div>
               <div class="split-tenders">
                 @for (tender of splitTenders; track $index; let index = $index) {
                   <div class="split-tender-row">
                     <label class="split-method-field">Method
-                      <select [name]="'splitMethod' + index" [(ngModel)]="tender.method">
+                      <select [name]="'splitMethod' + index" [ngModel]="tender.method" (ngModelChange)="setSplitTenderMethod(tender, $event)">
                         @for (method of splitPaymentMethods; track method) {
-                          <option [value]="method" [disabled]="isSplitMethodInUse(method, index)">{{ method }}</option>
+                          <option [value]="method" [disabled]="isSplitMethodInUse(method, index)">{{ method === 'Card' ? 'Card swipe' : method }}</option>
                         }
                       </select>
                     </label>
@@ -353,6 +459,11 @@
                     </label>
                     @if (splitTenders.length > 2) {
                       <button class="remove-tender" type="button" [attr.aria-label]="'Remove ' + tender.method + ' payment'" (click)="removeSplitTender(index)">×</button>
+                    }
+                    @if (tender.method !== 'Cash' && tender.method !== 'Stripe') {
+                      <label class="split-reference-field">Reference / Transaction ID <span>Optional</span>
+                        <input [name]="'splitReference' + index" type="text" maxlength="120" autocomplete="off" [(ngModel)]="tender.externalReference" placeholder="Terminal or transfer reference" />
+                      </label>
                     }
                   </div>
                 }
@@ -392,9 +503,16 @@
           @if (sale.payments.length) {
             @for (payment of sale.payments; track payment.id) {
               <div class="receipt-total"><span>Paid {{ payment.paymentMethod || 'Payment' }}</span><strong>{{ formatMoney(payment.amount) }}</strong></div>
+              @if (payment.externalReference) {
+                <div class="receipt-total"><span>{{ payment.paymentMethod || 'Payment' }} reference</span><strong>{{ payment.externalReference }}</strong></div>
+              }
             }
           } @else if (!sale.installmentSaleId) {
             <div class="receipt-total"><span>Paid</span><strong>{{ formatMoney(sale.invoice.grandTotal) }}</strong></div>
+          }
+          @if (lastCashReceived > 0) {
+            <div class="receipt-total"><span>Cash received</span><strong>{{ formatMoney(lastCashReceived) }}</strong></div>
+            <div class="receipt-total"><span>Change due</span><strong>{{ formatMoney(lastCashChangeDue) }}</strong></div>
           }
           @if (sale.installmentSaleId) {
             <div class="receipt-total"><span>Balance on plan</span><strong>{{ formatMoney(installmentBalance(sale)) }}</strong></div>

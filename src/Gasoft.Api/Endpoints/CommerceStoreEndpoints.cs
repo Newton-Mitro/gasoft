@@ -188,17 +188,23 @@ public static class CommerceStoreEndpoints
             string storeSlug,
             ClaimsPrincipal user,
             ICommerceCustomerAccountService service,
-            CancellationToken cancellationToken) =>
+            CancellationToken cancellationToken,
+            int page = 1,
+            int pageSize = 25) =>
         {
+            if (page < 1 || pageSize is < 1 or > 100)
+                return Results.BadRequest(new { error = "Page must be positive and page size must be between 1 and 100." });
             if (!long.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
                 !long.TryParse(user.FindFirstValue("tenant_id"), out var tenantId) ||
                 !long.TryParse(user.FindFirstValue("company_id"), out var companyId))
                 return Results.Unauthorized();
-            var orders = await service.GetOrdersAsync(
+            var orders = await service.GetOrdersPageAsync(
                 storeSlug,
                 userId,
                 tenantId,
                 companyId,
+                page,
+                pageSize,
                 cancellationToken);
             return orders is null ? Results.NotFound() : Results.Ok(orders);
         }).RequireAuthorization("StoreCustomer");

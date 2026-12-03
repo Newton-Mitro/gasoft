@@ -12,6 +12,7 @@ describe('CounterPage', () => {
   let itemsResult: Subject<PosItem[]>;
   let settingsResult: Subject<PosSettings>;
   let checkoutCall: ReturnType<typeof vi.fn>;
+  let createCustomerCall: ReturnType<typeof vi.fn>;
   let stripePaymentCall: ReturnType<typeof vi.fn>;
   let quoteCall: ReturnType<typeof vi.fn>;
   let clearConfirmation = false;
@@ -22,6 +23,7 @@ describe('CounterPage', () => {
     itemsResult = new Subject<PosItem[]>();
     settingsResult = new Subject<PosSettings>();
     checkoutCall = vi.fn(() => NEVER);
+    createCustomerCall = vi.fn(() => NEVER);
     stripePaymentCall = vi.fn(() => NEVER);
     quoteCall = vi.fn(() => NEVER);
     clearConfirmation = false;
@@ -40,6 +42,7 @@ describe('CounterPage', () => {
             getBalances: () => NEVER,
             loadSettings: () => settingsResult.asObservable(),
             loadCustomers: () => NEVER,
+            createCustomer: createCustomerCall,
             quote: quoteCall,
             checkout: checkoutCall,
             startStripePayment: stripePaymentCall,
@@ -151,6 +154,63 @@ describe('CounterPage', () => {
     expect(page.filteredItems).toEqual([]);
   });
 
+  it('searches customers by number and limits large result lists', () => {
+    const page = fixture.componentInstance;
+    page.customers = Array.from({ length: 60 }, (_, index) => ({
+      id: index + 1,
+      partyNo: `C-${String(index + 1).padStart(4, '0')}`,
+      displayName: `Customer ${index + 1}`,
+      isCustomer: true,
+    }));
+    page.walkInCustomer = {
+      id: 1000,
+      partyNo: 'WALK-IN',
+      displayName: 'Walk-in Customer',
+      isCustomer: true,
+    };
+    page.customerSearch = 'C-0042';
+    expect(page.filteredCustomers.map(customer => customer.id)).toEqual([42]);
+
+    page.customerSearch = '';
+    expect(page.filteredCustomers).toHaveLength(50);
+    expect(page.hasMoreCustomerResults).toBe(true);
+  });
+
+  it('creates a customer and selects them for the current sale', () => {
+    const page = fixture.componentInstance;
+    const createdCustomer = {
+      id: 55,
+      partyNo: 'C-55',
+      displayName: 'New Customer',
+      isCustomer: true,
+      email: 'new@example.test',
+      phone: '555-0100',
+    };
+    createCustomerCall.mockReturnValue(of(createdCustomer));
+    page.openNewCustomerForm();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[name="newCustomerPartyNo"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.customer-dialog')?.textContent)
+      .toContain('customer number will be assigned automatically');
+    page.customerForm = {
+      displayName: 'New Customer',
+      email: 'new@example.test',
+      phone: '555-0100',
+    };
+
+    page.saveNewCustomer();
+
+    expect(createCustomerCall).toHaveBeenCalledWith({
+      partyNo: null,
+      displayName: 'New Customer',
+      email: 'new@example.test',
+      phone: '555-0100',
+    });
+    expect(page.selectedCustomerId).toBe(55);
+    expect(page.selectedCustomer?.displayName).toBe('New Customer');
+    expect(page.customerFormOpen).toBe(false);
+  });
+
   it('loads ERP register settings without showing setup controls or warnings in POS', () => {
     settingsResult.next({
       warehouseId: 1,
@@ -217,22 +277,37 @@ describe('CounterPage', () => {
       .toContain('active company registration');
   });
 
-  it('starts split payment with register and Stripe methods, but not SSLCOMMERZ', () => {
+  it('offers physical register methods and excludes online gateways from choices', () => {
     const page = fixture.componentInstance;
     page.quote = paymentQuote(100);
     page.paymentOpen = true;
-    page.paymentMethod = 'SSLCOMMERZ';
+    fixture.detectChanges();
+
+    expect(page.paymentMethod).toBe('Cash');
+    expect(page.paymentMethods).toEqual([
+      'Cash',
+      'Card',
+      'Bank transfer',
+      'Mobile wallet',
+      'Other',
+    ]);
+    expect(fixture.nativeElement.querySelector('.method-grid')?.textContent).toContain('Card swipe');
+    expect(fixture.nativeElement.querySelector('.method-grid')?.textContent).not.toContain('Stripe');
+    expect(fixture.nativeElement.querySelector('.method-grid')?.textContent).not.toContain('SSLCOMMERZ');
 
     page.startSplitPayment();
     fixture.detectChanges();
-
     expect(page.splitTenders).toEqual([
       { method: 'Cash', amount: 100 },
       { method: 'Card', amount: 0 },
     ]);
-    expect(fixture.nativeElement.textContent).not.toContain('SSLCOMMERZ');
-    expect(fixture.nativeElement.querySelectorAll('.split-tender-row')).toHaveLength(2);
-    expect(page.splitPaymentMethods).toContain('Stripe');
+    expect(page.splitPaymentMethods).toEqual([
+      'Cash',
+      'Card',
+      'Bank transfer',
+      'Mobile wallet',
+      'Other',
+    ]);
   });
 
   it('submits each split tender with its settlement account', () => {
@@ -240,18 +315,112 @@ describe('CounterPage', () => {
     configurePayment(page);
     page.paymentMode = 'split';
     page.splitTenders = [
-      { method: 'Cash', amount: 60 },
-      { method: 'Card', amount: 40 },
+      { method: 'Card', amount: 60, externalReference: 'TERM-42' },
+      { method: 'Bank transfer', amount: 40, externalReference: 'BANK-9' },
     ];
 
     page.chargeCustomer();
 
     expect(checkoutCall).toHaveBeenCalledWith(1, expect.objectContaining({
       tenders: [
-        { method: 'Cash', amount: 60, settlementAccountId: 16 },
-        { method: 'Card', amount: 40, settlementAccountId: 17 },
+        { method: 'Card', amount: 60, settlementAccountId: 17, externalReference: 'TERM-42' },
+        { method: 'Bank transfer', amount: 40, settlementAccountId: 18, externalReference: 'BANK-9' },
       ],
     }));
+  });
+
+  it('records a physical card swipe against the card settlement account', () => {
+    const page = fixture.componentInstance;
+    configurePayment(page);
+    page.paymentMethod = 'Card';
+    page.paymentAmount = 100;
+    page.paymentReference = 'TERM-ONE-42';
+    page.paymentOpen = true;
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.payment-reference-field')?.textContent)
+      .toContain('Reference / Transaction ID');
+    page.chargeCustomer();
+
+    expect(checkoutCall).toHaveBeenCalledWith(1, expect.objectContaining({
+      tenders: [{
+        method: 'Card',
+        amount: 100,
+        settlementAccountId: 17,
+        externalReference: 'TERM-ONE-42',
+      }],
+    }));
+  });
+
+  it('shows the selected customer number and contact details in payment', () => {
+    const page = fixture.componentInstance;
+    configurePayment(page);
+    page.customers = [{
+      id: 9,
+      partyNo: 'CUST-009',
+      displayName: 'Alex Customer',
+      isCustomer: true,
+      phone: '+880 1700 000000',
+      email: 'alex@example.com',
+    }];
+    page.selectedCustomerId = 9;
+    page.paymentOpen = true;
+    fixture.detectChanges();
+
+    const details = fixture.nativeElement.querySelector('.payment-customer-card')?.textContent ?? '';
+    expect(details).toContain('Alex Customer');
+    expect(details).toContain('CUST-009');
+    expect(details).toContain('+880 1700 000000');
+    expect(details).toContain('alex@example.com');
+  });
+
+  it('calculates and displays change for a cash overpayment while recording only the amount due', () => {
+    const page = fixture.componentInstance;
+    configurePayment(page);
+    page.paymentOpen = true;
+    page.paymentAmount = 125;
+    checkoutCall.mockReturnValue(of({
+      invoice: {
+        id: 1,
+        invoiceNumber: 'POS-TEST',
+        grandTotal: 100,
+        currencyCode: 'BDT',
+        lines: [],
+      },
+      payments: [{ id: 1, paymentNumber: 'PAY-TEST', paymentMethod: 'Cash', amount: 100 }],
+      discountAmount: 0,
+      pointsRedeemed: 0,
+      pointsRedemptionAmount: 0,
+      pointsEarned: 0,
+      pointsBalance: 0,
+    }));
+    fixture.detectChanges();
+
+    expect(page.cashChangeDue).toBe(25);
+    expect(fixture.nativeElement.querySelector('.payment-reference-field')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.amount-field')?.textContent).toContain('Cash received');
+    expect(fixture.nativeElement.querySelector('.cash-change')?.textContent).toContain('Change due');
+
+    page.chargeCustomer();
+    fixture.detectChanges();
+
+    expect(checkoutCall).toHaveBeenCalledWith(1, expect.objectContaining({
+      tenders: [{ method: 'Cash', amount: 100, settlementAccountId: 16 }],
+    }));
+    expect(page.lastCashReceived).toBe(125);
+    expect(page.lastCashChangeDue).toBe(25);
+    expect(fixture.nativeElement.querySelector('.receipt-dialog')?.textContent).toContain('Change due');
+  });
+
+  it('rejects a cash amount below the amount due', () => {
+    const page = fixture.componentInstance;
+    configurePayment(page);
+    page.paymentAmount = 90;
+
+    page.chargeCustomer();
+
+    expect(checkoutCall).not.toHaveBeenCalled();
+    expect(page.error).toContain('Cash received must cover the amount due');
   });
 
   it('charges only the Stripe portion while submitting other split tenders with the sale', () => {
@@ -259,7 +428,7 @@ describe('CounterPage', () => {
     configurePayment(page);
     page.paymentMode = 'split';
     page.splitTenders = [
-      { method: 'Cash', amount: 60 },
+      { method: 'Bank transfer', amount: 60 },
       { method: 'Stripe', amount: 40 },
     ];
 
@@ -268,22 +437,20 @@ describe('CounterPage', () => {
     expect(stripePaymentCall).toHaveBeenCalledWith(1, expect.objectContaining({
       stripeAmount: 40,
       sale: expect.objectContaining({
-        tenders: [{ method: 'Cash', amount: 60, settlementAccountId: 16 }],
+        tenders: [{ method: 'Bank transfer', amount: 60, settlementAccountId: 18 }],
       }),
     }));
     expect(checkoutCall).not.toHaveBeenCalled();
   });
 
-  it('prevents combining a manual card tender with Stripe', () => {
+  it('uses cash as the default after returning from split payment', () => {
     const page = fixture.componentInstance;
-    page.quote = paymentQuote(100);
-    page.splitTenders = [
-      { method: 'Card', amount: 60 },
-      { method: 'Stripe', amount: 40 },
-    ];
+    page.paymentMode = 'split';
+    page.splitTenders = [];
 
-    expect(page.splitPaymentBalanced).toBe(false);
-    expect(page.splitBalanceMessage).toContain('Stripe is recorded as the card tender');
+    page.useSinglePayment();
+
+    expect(page.paymentMethod).toBe('Cash');
   });
 
   it('only shows installment checkout when a named customer is selected', () => {

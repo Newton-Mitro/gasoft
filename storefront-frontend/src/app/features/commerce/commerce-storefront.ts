@@ -45,6 +45,7 @@ const HOME_PRODUCTS_BATCH_SIZE = 4;
 const HOME_PRODUCTS_INITIAL_COUNT = 3;
 const COLLECTION_PRODUCTS_BATCH_SIZE = 8;
 const COLLECTION_PRODUCTS_INITIAL_COUNT = 8;
+const CUSTOMER_ORDERS_PAGE_SIZE = 25;
 const STRIPE_STATUS_POLL_INTERVAL_MS = 1500;
 const STRIPE_STATUS_POLL_MAX_ATTEMPTS = 20;
 
@@ -100,6 +101,10 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   accountMode: CustomerAccountMode = 'login';
   customerSession: StoreCustomerSession | null = null;
   customerOrders: StoreCustomerOrder[] = [];
+  customerOrdersPage = 1;
+  customerOrdersPageSize = CUSTOMER_ORDERS_PAGE_SIZE;
+  customerOrdersTotalCount = 0;
+  customerOrdersTotalPages = 0;
   homeProductsVisibleCount = HOME_PRODUCTS_INITIAL_COUNT;
   collectionProductsVisibleCount = COLLECTION_PRODUCTS_INITIAL_COUNT;
   private productsObserver: IntersectionObserver | null = null;
@@ -433,7 +438,13 @@ export class CommerceStorefront implements OnInit, OnDestroy {
 
   clearCart(): void {
     this.cart.clear();
+    this.invalidateCoupon();
     this.closeCheckoutIfCartEmpty();
+  }
+
+  clearCartFromDrawer(): void {
+    this.cart.clear();
+    this.invalidateCoupon();
   }
 
   openCartDrawer(): void {
@@ -952,12 +963,40 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   }
 
   private loadCustomerOrders(): void {
+    this.loadCustomerOrdersPage(1);
+  }
+
+  get customerOrdersRangeStart(): number {
+    return this.customerOrdersTotalCount === 0
+      ? 0
+      : (this.customerOrdersPage - 1) * this.customerOrdersPageSize + 1;
+  }
+
+  get customerOrdersRangeEnd(): number {
+    return Math.min(this.customerOrdersPage * this.customerOrdersPageSize, this.customerOrdersTotalCount);
+  }
+
+  goToCustomerOrdersPage(page: number): void {
+    if (page < 1 || page > this.customerOrdersTotalPages || page === this.customerOrdersPage) return;
+    this.loadCustomerOrdersPage(page);
+  }
+
+  private loadCustomerOrdersPage(page: number): void {
     if (!this.customerSession) return;
     this.ordersLoading = true;
-    this.api.getStoreCustomerOrders(this.storeSlug, this.customerSession.accessToken).subscribe({
-      next: orders => {
+    this.accountMessage = '';
+    this.api.getStoreCustomerOrders(
+      this.storeSlug,
+      this.customerSession.accessToken,
+      page,
+      this.customerOrdersPageSize,
+    ).subscribe({
+      next: result => {
         this.ordersLoading = false;
-        this.customerOrders = orders;
+        this.customerOrders = result.items;
+        this.customerOrdersPage = result.page;
+        this.customerOrdersTotalCount = result.totalCount;
+        this.customerOrdersTotalPages = result.totalPages;
         this.changeDetector.markForCheck();
       },
       error: error => {

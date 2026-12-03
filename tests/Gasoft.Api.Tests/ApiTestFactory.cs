@@ -115,13 +115,15 @@ public sealed class FakeCommerceCustomerAccountService : ICommerceCustomerAccoun
         CancellationToken cancellationToken) =>
         Task.FromResult(true);
 
-    public Task<IReadOnlyList<StoreCustomerOrderDto>?> GetOrdersAsync(
+    public Task<PagedResultDto<StoreCustomerOrderDto>?> GetOrdersPageAsync(
         string storeSlug,
         long userId,
         long tenantId,
         long companyId,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<StoreCustomerOrderDto>?>([]);
+        Task.FromResult<PagedResultDto<StoreCustomerOrderDto>?>(new([], page, pageSize, 0, 0));
 }
 
 public sealed class FakeTenantUserService : ITenantUserService

@@ -9,6 +9,7 @@ export interface Payment {
   amount: number | string;
   allocatedAmount: number | string;
   status: string;
+  externalReference?: string | null;
 }
 
 export interface PaymentPayload {

@@ -104,10 +104,22 @@ public sealed class PartyService(AppDbContext dbContext, ICurrentTenant currentT
     public async Task<PartyDto> CreateAsync(CreatePartyRequest request, CancellationToken cancellationToken)
     {
         var tenantId = EnsureTenant();
+        var partyNo = NormalizeOptional(request.PartyNo);
+        if (partyNo?.Length > 40 ||
+            string.IsNullOrWhiteSpace(request.DisplayName) ||
+            request.DisplayName.Trim().Length > 200 ||
+            (!request.IsCustomer && !request.IsSupplier))
+        {
+            throw new PartyValidationException(new Dictionary<string, string[]>
+            {
+                ["party"] = ["A display name and at least one party role are required; party numbers must be at most 40 characters."]
+            });
+        }
+
         var party = new Party
         {
             TenantId = tenantId,
-            PartyNo = request.PartyNo.Trim(),
+            PartyNo = partyNo ?? $"AUTO-{Guid.NewGuid():N}",
             DisplayName = request.DisplayName.Trim(),
             IsCustomer = request.IsCustomer,
             IsSupplier = request.IsSupplier,
@@ -124,6 +136,9 @@ public sealed class PartyService(AppDbContext dbContext, ICurrentTenant currentT
             throw new CurrencyNotConfiguredException(party.DefaultCurrencyCode);
         }
 
+        if (partyNo is null)
+            return await CreateWithGeneratedPartyNoAsync(party, tenantId, cancellationToken);
+
         dbContext.Parties.Add(party);
         await SaveAsync(cancellationToken);
         return ToDto(party);
@@ -138,7 +153,7 @@ public sealed class PartyService(AppDbContext dbContext, ICurrentTenant currentT
         var party = await dbContext.Parties.SingleOrDefaultAsync(item => item.Id == partyId, cancellationToken);
         if (party is null) return null;
         if (string.IsNullOrWhiteSpace(request.PartyNo) ||
-            request.PartyNo.Trim().Length > 50 ||
+            request.PartyNo.Trim().Length > 40 ||
             string.IsNullOrWhiteSpace(request.DisplayName) ||
             request.DisplayName.Trim().Length > 200 ||
             (!request.IsCustomer && !request.IsSupplier))
@@ -341,6 +356,53 @@ public sealed class PartyService(AppDbContext dbContext, ICurrentTenant currentT
 
     private long EnsureTenant() =>
         currentTenant.TenantId ?? throw new UnauthorizedAccessException("A tenant-scoped access token is required.");
+
+    private async Task<PartyDto> CreateWithGeneratedPartyNoAsync(
+        Party party,
+        long tenantId,
+        CancellationToken cancellationToken)
+    {
+        dbContext.Parties.Add(party);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await SaveAsync(cancellationToken);
+            party.PartyNo = await GeneratePartyNoAsync(party, tenantId, cancellationToken);
+            await SaveAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return ToDto(party);
+        }
+        catch
+        {
+            try
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+            }
+            finally
+            {
+                dbContext.Entry(party).State = EntityState.Detached;
+            }
+            throw;
+        }
+    }
+
+    private async Task<string> GeneratePartyNoAsync(
+        Party party,
+        long tenantId,
+        CancellationToken cancellationToken)
+    {
+        var prefix = party.IsCustomer && party.IsSupplier ? "PTY-" : party.IsCustomer ? "CUS-" : "SUP-";
+        var baseNumber = $"{prefix}{party.Id:D6}";
+        var candidate = baseNumber;
+        var suffix = 1;
+        while (await dbContext.Parties.AnyAsync(
+                   item => item.TenantId == tenantId && item.PartyNo == candidate,
+                   cancellationToken))
+        {
+            candidate = $"{baseNumber}-{suffix++}";
+        }
+        return candidate;
+    }
 
     private sealed record AddressValues(
         string AddressType,

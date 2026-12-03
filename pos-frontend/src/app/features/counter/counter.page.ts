@@ -6,6 +6,7 @@ import { PosAuthService } from '../../core/pos-auth.service';
 import { PosThemeService } from '../../core/pos-theme.service';
 import { PosNotificationService } from '../../core/pos-notification.service';
 import {
+  CreatePosCustomerInput,
   PosApiService,
   PosBalance,
   PosCategory,
@@ -29,16 +30,20 @@ interface CartLine {
 }
 
 interface SplitTenderLine {
-  method: PosTender['method'] | 'Stripe';
+  method: RegisterTenderMethod | 'Stripe';
   amount: number | null;
+  externalReference?: string;
 }
 
 type SettingKey = Exclude<keyof PosSettings, 'taxAccounts'>;
 
-type PaymentMethod = PosTender['method'] | 'SSLCOMMERZ' | 'Stripe';
+type RegisterTenderMethod = PosTender['method'];
+type PaymentMethod = RegisterTenderMethod | 'SSLCOMMERZ' | 'Stripe';
 type PaymentMode = 'single' | 'split';
 const SSL_PENDING_ORDER_KEY = 'gasoft.pos.pending-sslcommerz';
 const STRIPE_PENDING_ORDER_KEY = 'gasoft.pos.pending-stripe';
+const DEFAULT_PAYMENT_METHOD: PaymentMethod = 'Cash';
+const CUSTOMER_SEARCH_RESULT_LIMIT = 50;
 
 interface PendingPaymentOrder {
   transactionId: string;
@@ -81,8 +86,6 @@ const PAYMENT_METHODS: PaymentMethod[] = [
   'Bank transfer',
   'Mobile wallet',
   'Other',
-  'SSLCOMMERZ',
-  'Stripe',
 ];
 
 const SPLIT_PAYMENT_METHODS: SplitTenderLine['method'][] = [
@@ -91,7 +94,6 @@ const SPLIT_PAYMENT_METHODS: SplitTenderLine['method'][] = [
   'Bank transfer',
   'Mobile wallet',
   'Other',
-  'Stripe',
 ];
 
 @Component({
@@ -134,6 +136,12 @@ export class CounterPage implements OnInit, OnDestroy {
   balances: PosBalance[] = [];
   customers: PosCustomer[] = [];
   walkInCustomer: PosCustomer | null = null;
+  customerSearch = '';
+  customerDropdownOpen = false;
+  customerFormOpen = false;
+  customerSaving = false;
+  customerFormError = '';
+  customerForm = { displayName: '', email: '', phone: '' };
   companyName = '';
   company: PosCompany | null = null;
   currencyCode = '';
@@ -150,8 +158,11 @@ export class CounterPage implements OnInit, OnDestroy {
   installmentCount = 3;
   installmentCadence: 'Monthly' | 'Weekly' = 'Monthly';
   paymentMode: PaymentMode = 'single';
-  paymentMethod: PaymentMethod = 'Cash';
+  paymentMethod: PaymentMethod = DEFAULT_PAYMENT_METHOD;
   paymentAmount = 0;
+  paymentReference = '';
+  lastCashReceived = 0;
+  lastCashChangeDue = 0;
   splitTenders: SplitTenderLine[] = [];
   payerEmail = '';
   payerPhone = '';
@@ -383,6 +394,78 @@ export class CounterPage implements OnInit, OnDestroy {
       .find(customer => customer.id === this.selectedCustomerId) ?? null;
   }
 
+  get matchingCustomers(): PosCustomer[] {
+    const query = this.customerSearch.trim().toLowerCase();
+    const customers = [...(this.walkInCustomer ? [this.walkInCustomer] : []), ...this.customers];
+    if (!query) return customers;
+    return customers.filter(customer =>
+      [customer.displayName, customer.partyNo, customer.email ?? '', customer.phone ?? '']
+        .some(value => value.toLowerCase().includes(query)),
+    );
+  }
+
+  get filteredCustomers(): PosCustomer[] {
+    return this.matchingCustomers.slice(0, CUSTOMER_SEARCH_RESULT_LIMIT);
+  }
+
+  get hasMoreCustomerResults(): boolean {
+    return this.matchingCustomers.length > CUSTOMER_SEARCH_RESULT_LIMIT;
+  }
+
+  selectCustomer(customer: PosCustomer): void {
+    this.selectedCustomerId = customer.id;
+    this.customerSearch = '';
+    this.customerDropdownOpen = false;
+  }
+
+  openNewCustomerForm(): void {
+    this.customerFormError = '';
+    this.customerForm = { displayName: '', email: '', phone: '' };
+    this.customerFormOpen = true;
+    this.customerDropdownOpen = false;
+  }
+
+  closeNewCustomerForm(): void {
+    if (this.customerSaving) return;
+    this.customerFormOpen = false;
+    this.customerFormError = '';
+  }
+
+  saveNewCustomer(): void {
+    if (this.customerSaving) return;
+    const customer: CreatePosCustomerInput = {
+      partyNo: null,
+      displayName: this.customerForm.displayName.trim(),
+      email: this.customerForm.email.trim() || null,
+      phone: this.customerForm.phone.trim() || null,
+    };
+    if (!customer.displayName || customer.displayName.length > 200) {
+      this.customerFormError = 'Enter a customer name (up to 200 characters).';
+      return;
+    }
+
+    this.customerSaving = true;
+    this.customerFormError = '';
+    this.api.createCustomer(customer).subscribe({
+      next: createdCustomer => {
+        this.customers = [...this.customers, createdCustomer]
+          .sort((left, right) => left.displayName.localeCompare(right.displayName));
+        this.selectedCustomerId = createdCustomer.id;
+        this.customerSearch = '';
+        this.customerDropdownOpen = false;
+        this.customerFormOpen = false;
+        this.customerForm = { displayName: '', email: '', phone: '' };
+        this.customerSaving = false;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: error => {
+        this.customerSaving = false;
+        this.customerFormError = message(error, 'Could not add the customer.');
+        this.changeDetectorRef.markForCheck();
+      },
+    });
+  }
+
   get subtotal(): number {
     return this.cart.reduce((sum, line) => sum + line.quantity * Number(line.item.unitSellingPrice), 0);
   }
@@ -451,13 +534,18 @@ export class CounterPage implements OnInit, OnDestroy {
     return this.splitTenders.reduce((sum, tender) => sum + Number(tender.amount ?? 0), 0);
   }
 
+  get cashChangeDue(): number {
+    if (this.paymentMode !== 'single' || this.paymentMethod !== 'Cash') return 0;
+    const received = Number(this.paymentAmount);
+    return Number.isFinite(received) ? Math.max(0, received - this.amountToCollect) : 0;
+  }
+
   get splitPaymentBalanced(): boolean {
     const due = this.amountToCollect;
     const methods = this.splitTenders.map(tender => tender.method);
     return this.splitTenders.length >= 2 &&
       this.splitTenders.length <= 5 &&
       new Set(methods).size === methods.length &&
-      !(methods.includes('Card') && methods.includes('Stripe')) &&
       this.splitTenders.every(tender => Number.isFinite(tender.amount) && Number(tender.amount) > 0) &&
       Number.isFinite(due) &&
       Math.abs(this.splitTenderTotal - due) < 0.000001;
@@ -468,8 +556,6 @@ export class CounterPage implements OnInit, OnDestroy {
     if (this.splitTenders.some(tender => !Number.isFinite(tender.amount) || Number(tender.amount) <= 0))
       return 'Enter a positive amount for each method.';
     const methods = this.splitTenders.map(tender => tender.method);
-    if (methods.includes('Card') && methods.includes('Stripe'))
-      return 'Stripe is recorded as the card tender; choose another method for the remainder.';
     if (new Set(methods).size !== this.splitTenders.length)
       return 'Use each payment method once.';
     if (Math.abs(difference) < 0.000001) return 'Fully allocated';
@@ -495,10 +581,9 @@ export class CounterPage implements OnInit, OnDestroy {
 
   startSplitPayment(): void {
     if (this.paymentMode === 'split') return;
-    const firstMethod =
-      this.paymentMethod === 'SSLCOMMERZ' || this.paymentMethod === 'Stripe'
-        ? 'Cash'
-        : this.paymentMethod;
+    const firstMethod = this.paymentMethod === 'SSLCOMMERZ' || this.paymentMethod === 'Stripe'
+      ? SPLIT_PAYMENT_METHODS[0]
+      : this.paymentMethod;
     const secondMethod = SPLIT_PAYMENT_METHODS.find(method => method !== firstMethod);
     if (!secondMethod) return;
     this.paymentMode = 'split';
@@ -511,11 +596,22 @@ export class CounterPage implements OnInit, OnDestroy {
 
   useSinglePayment(): void {
     const firstTender = this.splitTenders[0];
-    this.paymentMethod = firstTender?.method ?? 'Cash';
+    this.paymentMethod = firstTender?.method ?? DEFAULT_PAYMENT_METHOD;
+    this.paymentReference = firstTender?.externalReference ?? '';
     this.paymentAmount = this.amountToCollect;
     this.splitTenders = [];
     this.paymentMode = 'single';
     this.error = '';
+  }
+
+  setPaymentMethod(method: PaymentMethod): void {
+    if (method !== this.paymentMethod) this.paymentReference = '';
+    this.paymentMethod = method;
+  }
+
+  setSplitTenderMethod(tender: SplitTenderLine, method: SplitTenderLine['method']): void {
+    if (method !== tender.method) delete tender.externalReference;
+    tender.method = method;
   }
 
   addSplitTender(): void {
@@ -538,9 +634,7 @@ export class CounterPage implements OnInit, OnDestroy {
     const otherMethods = this.splitTenders
       .filter((_, index) => index !== currentIndex)
       .map(tender => tender.method);
-    return otherMethods.includes(method) ||
-      method === 'Stripe' && otherMethods.includes('Card') ||
-      method === 'Card' && otherMethods.includes('Stripe');
+    return otherMethods.includes(method);
   }
 
   setInstallmentPlanEnabled(enabled: boolean): void {
@@ -648,7 +742,10 @@ export class CounterPage implements OnInit, OnDestroy {
         this.installmentCount = 3;
         this.installmentCadence = 'Monthly';
         this.paymentAmount = Number(quote.amountDue);
-        this.paymentMethod = 'Cash';
+        this.paymentReference = '';
+        this.lastCashReceived = 0;
+        this.lastCashChangeDue = 0;
+        this.paymentMethod = DEFAULT_PAYMENT_METHOD;
         this.paymentMode = 'single';
         this.splitTenders = [];
         this.payerEmail = this.selectedCustomer?.email ?? '';
@@ -679,10 +776,17 @@ export class CounterPage implements OnInit, OnDestroy {
         : 'Enter a down payment below the invoice total that covers points redeemed, and choose 2–120 payments.';
       return;
     }
-    if (due > 0 && this.paymentMode === 'single' &&
-        (!Number.isFinite(this.paymentAmount) || Math.abs(this.paymentAmount - due) >= 0.000001)) {
-      this.error = 'Payment must match the exact amount due.';
-      return;
+    if (due > 0 && this.paymentMode === 'single') {
+      const received = Number(this.paymentAmount);
+      if (!Number.isFinite(received) ||
+          (this.paymentMethod === 'Cash'
+            ? received + 0.000001 < due
+            : Math.abs(received - due) >= 0.000001)) {
+        this.error = this.paymentMethod === 'Cash'
+          ? 'Cash received must cover the amount due.'
+          : 'Payment must match the exact amount due.';
+        return;
+      }
     }
     if (due > 0 && this.paymentMode === 'split' && !this.splitPaymentBalanced) {
       this.error = 'Split payment amounts must be positive and add up to the exact amount due.';
@@ -702,6 +806,9 @@ export class CounterPage implements OnInit, OnDestroy {
               method: tender.method,
               amount: Number(tender.amount),
               settlementAccountId: this.accountForMethod(tender.method),
+              ...(tender.method !== 'Cash' && tender.externalReference?.trim()
+                ? { externalReference: tender.externalReference.trim() }
+                : {}),
             }];
           })
         : this.paymentMethod === 'Stripe'
@@ -710,6 +817,9 @@ export class CounterPage implements OnInit, OnDestroy {
             method,
             amount: due,
             settlementAccountId: this.accountForMethod(method),
+            ...(method !== 'Cash' && this.paymentReference.trim()
+              ? { externalReference: this.paymentReference.trim() }
+              : {}),
           }];
     const payload: PosSaleInput = {
       ...this.quotePayload(),
@@ -810,8 +920,14 @@ export class CounterPage implements OnInit, OnDestroy {
 
     this.saving = true;
     this.error = '';
+    const cashReceived = this.paymentMode === 'single' && this.paymentMethod === 'Cash'
+      ? Number(this.paymentAmount)
+      : 0;
+    const cashChange = this.cashChangeDue;
     this.api.checkout(companyId, payload).subscribe({
       next: result => {
+        this.lastCashReceived = cashReceived;
+        this.lastCashChangeDue = cashChange;
         this.finishSale(result, companyId);
       },
       error: error => {
@@ -1093,6 +1209,7 @@ function message(error: unknown, fallback: string): string {
   if (error && typeof error === 'object' && 'error' in error) {
     const body = error.error;
     if (body && typeof body === 'object') {
+      if ('error' in body && typeof body.error === 'string') return body.error;
       if ('detail' in body && typeof body.detail === 'string') return body.detail;
       if ('message' in body && typeof body.message === 'string') return body.message;
       if ('errors' in body && body.errors && typeof body.errors === 'object') {

@@ -273,6 +273,7 @@ public sealed partial class BillingService
                 postedInvoice,
                 $"{request.PaymentNumber}-{paymentNumber:00}",
                 tender.Method,
+                tender.ExternalReference,
                 tender.Amount,
                 tender.SettlementAccountId,
                 installmentPlan?.Id,
@@ -289,6 +290,7 @@ public sealed partial class BillingService
                 postedInvoice,
                 $"{request.PaymentNumber}-{paymentNumber:00}",
                 "Loyalty points",
+                null,
                 quote.PointsRedemptionAmount,
                 request.LoyaltyLiabilityAccountId,
                 installmentPlan?.Id,
@@ -416,6 +418,7 @@ public sealed partial class BillingService
         InvoiceDto invoice,
         string paymentNumber,
         string method,
+        string? externalReference,
         decimal amount,
         long settlementAccountId,
         long? installmentSaleId,
@@ -437,6 +440,7 @@ public sealed partial class BillingService
             item => item.Id == payment.Id && item.CompanyId == companyId,
             cancellationToken);
         paymentEntity.PaymentMethod = method;
+        paymentEntity.ExternalReference = externalReference;
         await db.SaveChangesAsync(cancellationToken);
 
         var allocate = installmentSaleId.HasValue
@@ -497,13 +501,17 @@ public sealed partial class BillingService
             var method = Normalize(tender.Method);
             if (!allowedMethods.Contains(method))
                 throw Validation($"tenders[{index}].method", "Choose a supported payment method.");
+            var externalReference = Normalize(tender.ExternalReference);
+            if (externalReference.Length > 120)
+                throw Validation($"tenders[{index}].externalReference", "Payment reference must be at most 120 characters.");
             if (tender.Amount <= 0)
                 throw Validation($"tenders[{index}].amount", "Each payment amount must be greater than zero.");
             if (tender.SettlementAccountId <= 0)
                 throw Validation($"tenders[{index}].settlementAccountId", "Choose a settlement account.");
             return tender with
             {
-                Method = allowedMethods.Single(value => string.Equals(value, method, StringComparison.OrdinalIgnoreCase))
+                Method = allowedMethods.Single(value => string.Equals(value, method, StringComparison.OrdinalIgnoreCase)),
+                ExternalReference = externalReference.Length == 0 ? null : externalReference
             };
         }).ToArray();
         if (normalized.Select(tender => tender.Method).Distinct(StringComparer.OrdinalIgnoreCase).Count() != normalized.Length)

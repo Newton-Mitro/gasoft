@@ -227,7 +227,7 @@ public sealed class ApiSurfaceTests : IClassFixture<ApiTestFactory>
         var response = await client.PostAsJsonAsync("/api/v1/parties", new
         {
             partyNo = "",
-            displayName = "",
+            displayName = "Invalid customer",
             isCustomer = false,
             isSupplier = false,
             email = (string?)null,
@@ -238,8 +238,7 @@ public sealed class ApiSurfaceTests : IClassFixture<ApiTestFactory>
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var body = await response.Content.ReadAsStringAsync();
-        Assert.Contains("\"partyNo\"", body);
-        Assert.Contains("\"displayName\"", body);
+        Assert.Contains("\"party\"", body);
     }
 
     [Theory]

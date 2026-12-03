@@ -11,7 +11,7 @@ public sealed record PartyDto(
     string? DefaultCurrencyCode);
 
 public sealed record CreatePartyRequest(
-    string PartyNo,
+    string? PartyNo,
     string DisplayName,
     bool IsCustomer,
     bool IsSupplier,

@@ -10,6 +10,28 @@ namespace Gasoft.Infrastructure.Tests;
 public sealed class PartyServiceTests
 {
     [Fact]
+    public async Task CreateAutomaticallyGeneratesPartyNumbersForEachPartyRole()
+    {
+        await using var db = CreateContext(CreateOptions(), 12);
+        var service = new PartyService(db, new CurrentTenantStub(12));
+
+        var customer = await service.CreateAsync(
+            new CreatePartyRequest(null, "Customer One", true, false, null, null, null),
+            CancellationToken.None);
+        var supplier = await service.CreateAsync(
+            new CreatePartyRequest("", "Supplier One", false, true, null, null, null),
+            CancellationToken.None);
+        var both = await service.CreateAsync(
+            new CreatePartyRequest(null, "Customer and Supplier", true, true, null, null, null),
+            CancellationToken.None);
+
+        Assert.Equal("CUS-000001", customer.PartyNo);
+        Assert.Equal("SUP-000002", supplier.PartyNo);
+        Assert.Equal("PTY-000003", both.PartyNo);
+        Assert.All(await db.Parties.ToListAsync(), party => Assert.DoesNotContain("AUTO-", party.PartyNo));
+    }
+
+    [Fact]
     public async Task CreatePersistsNormalizedPartyAndScopesReadsToTenant()
     {
         var options = CreateOptions();

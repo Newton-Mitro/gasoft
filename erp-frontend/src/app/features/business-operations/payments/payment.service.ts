@@ -63,7 +63,10 @@ function isPayment(value: unknown): value is Payment {
     isNumericValue(row['exchangeRate']) &&
     isNumericValue(row['amount']) &&
     isNumericValue(row['allocatedAmount']) &&
-    typeof row['status'] === 'string';
+    typeof row['status'] === 'string' &&
+    (row['externalReference'] === undefined ||
+      row['externalReference'] === null ||
+      typeof row['externalReference'] === 'string');
 }
 
 function isNumericValue(value: unknown): value is number | string {
