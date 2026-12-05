@@ -176,6 +176,31 @@ public sealed class PartyServiceTests
                 TenantId = 12, CompanyId = 77, PartyId = 101, SalesInvoiceId = 3,
                 Type = "Earn", Points = 900, CurrencyAmount = 9, TransactionDate = new DateOnly(2026, 12, 3)
             });
+        db.CommerceOrders.Add(new CommerceOrder
+        {
+            TenantId = 12,
+            CompanyId = 56,
+            PartyId = 101,
+            StoreSlug = "test",
+            OrderNumber = "EC-RESERVED-1",
+            Status = "PendingPayment",
+            PaymentMethod = "Stripe",
+            PaymentStatus = "Initiated",
+            CustomerName = "Customer One",
+            CustomerEmail = "customer@example.test",
+            CustomerPhone = "5551234567",
+            AddressLine1 = "1 Main Street",
+            City = "Toronto",
+            CountryCode = "CA",
+            CurrencyCode = "USD",
+            Subtotal = 20,
+            GrandTotal = 19,
+            DeliveryMethod = "Standard delivery",
+            LinesJson = "[]",
+            CheckoutRequestJson = "{\"pointsToRedeem\":50}",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
         await db.SaveChangesAsync();
         var service = new PartyService(db, new CurrentTenantStub(12));
 
@@ -184,7 +209,7 @@ public sealed class PartyServiceTests
             1, 25, CancellationToken.None, isCustomer: true, companyId: 56);
 
         Assert.All(unscopedPage.Items, party => Assert.Null(party.LoyaltyPoints));
-        Assert.Equal(180, page.Items.Single(party => party.Id == 101).LoyaltyPoints);
+        Assert.Equal(130, page.Items.Single(party => party.Id == 101).LoyaltyPoints);
         Assert.Equal(0, page.Items.Single(party => party.Id == 102).LoyaltyPoints);
     }
 

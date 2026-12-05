@@ -56,6 +56,8 @@ describe('PosApiService', () => {
       costOfGoodsSoldAccountId: 12,
       loyaltyLiabilityAccountId: 13,
       loyaltyExpenseAccountId: 14,
+      taxCalculationEnabled: true,
+      loyaltyEnabled: true,
     };
     let loaded: PosSettings | undefined;
 

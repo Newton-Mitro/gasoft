@@ -33,14 +33,22 @@ public sealed partial class BillingService
         long companyId,
         PosSaleQuoteRequest request,
         CancellationToken cancellationToken,
-        bool resolveCanadianPosTaxCodes = true)
+        bool resolveCanadianPosTaxCodes = true,
+        bool? taxCalculationEnabledOverride = null,
+        bool? loyaltyEnabledOverride = null)
     {
         if (request.Lines is null || request.Lines.Count is < 1 or > 100)
             throw Validation("lines", "A POS sale must contain 1–100 lines.");
         var company = await EnsureCompanyAsync(companyId, cancellationToken);
+        var featureSettings = await db.CommerceStoreSettings.AsNoTracking()
+            .Where(settings => settings.CompanyId == companyId)
+            .Select(settings => new { settings.TaxCalculationEnabled, settings.LoyaltyEnabled })
+            .SingleOrDefaultAsync(cancellationToken);
+        var taxCalculationEnabled = taxCalculationEnabledOverride ?? featureSettings?.TaxCalculationEnabled ?? true;
+        var loyaltyEnabled = loyaltyEnabledOverride ?? featureSettings?.LoyaltyEnabled ?? true;
         request = request with
         {
-            Lines = resolveCanadianPosTaxCodes
+            Lines = resolveCanadianPosTaxCodes && taxCalculationEnabled
                 ? await ResolveCanadianPosTaxCodesAsync(
                     company,
                     request.Lines,
@@ -56,6 +64,8 @@ public sealed partial class BillingService
             throw Validation("currencyCode", "POS sales must use the company's functional currency.");
         if (request.PointsToRedeem < 0)
             throw Validation("pointsToRedeem", "Points to redeem cannot be negative.");
+        if (!loyaltyEnabled && request.PointsToRedeem > 0)
+            throw Validation("pointsToRedeem", "Loyalty points are disabled for this company.");
 
         var party = request.PartyId.HasValue
             ? await db.Parties.SingleOrDefaultAsync(
@@ -92,7 +102,8 @@ public sealed partial class BillingService
             request.CurrencyCode,
             originalRequests,
             true,
-            cancellationToken);
+            cancellationToken,
+            taxCalculationEnabledOverride: taxCalculationEnabled);
         var decimalPlaces = await GetCurrencyDecimalPlacesAsync(
             company.FunctionalCurrencyCode,
             cancellationToken);
@@ -114,7 +125,8 @@ public sealed partial class BillingService
             request.CurrencyCode,
             discountedRequests,
             true,
-            cancellationToken);
+            cancellationToken,
+            taxCalculationEnabledOverride: taxCalculationEnabled);
         var netTotal = invoiceLines.Sum(line => line.NetAmount);
         var expectedNetTotal = subtotal - discountAmount;
         if (netTotal != expectedNetTotal)
@@ -134,7 +146,8 @@ public sealed partial class BillingService
                 request.CurrencyCode,
                 discountedRequests,
                 true,
-                cancellationToken);
+                cancellationToken,
+                taxCalculationEnabledOverride: taxCalculationEnabled);
             netTotal = invoiceLines.Sum(line => line.NetAmount);
             if (netTotal != expectedNetTotal)
                 throw Validation("discountValue", "The discount cannot be represented for these item quantities.");
@@ -145,9 +158,10 @@ public sealed partial class BillingService
         if (grandTotal <= 0)
             throw Validation("discountValue", "The sale total must remain greater than zero.");
 
-        var availablePoints = party is null
+        var availablePoints = party is null || !loyaltyEnabled
             ? 0
-            : await GetLoyaltyPointBalanceAsync(companyId, party.Id, cancellationToken);
+            : await GetLoyaltyPointBalanceAsync(
+                companyId, party.Id, request.LoyaltyReservationOrderId, cancellationToken);
         if (request.PointsToRedeem > 0 && (party is null || party.PartyNo == "WALK-IN"))
             throw Validation("pointsToRedeem", "Loyalty points are available only for named customers.");
         if (request.PointsToRedeem > availablePoints)
@@ -163,7 +177,7 @@ public sealed partial class BillingService
             throw Validation("pointsToRedeem", "Redeemed points cannot exceed the sale total.");
 
         var eligibleSalesAmount = Math.Max(0, netTotal - pointsValue);
-        var pointsEarned = party is null || party.PartyNo == "WALK-IN"
+        var pointsEarned = party is null || party.PartyNo == "WALK-IN" || !loyaltyEnabled
             ? 0
             : decimal.ToInt64(decimal.Floor(eligibleSalesAmount));
         var pointsBalance = availablePoints - request.PointsToRedeem + pointsEarned;
@@ -400,6 +414,7 @@ public sealed partial class BillingService
     private async Task<long> GetLoyaltyPointBalanceAsync(
         long companyId,
         long partyId,
+        long? excludedReservationOrderId,
         CancellationToken cancellationToken)
     {
         var earned = await db.LoyaltyPointTransactions
@@ -412,7 +427,14 @@ public sealed partial class BillingService
                             entry.PartyId == partyId &&
                             entry.Type == "Redeem")
             .SumAsync(entry => (long?)entry.Points, cancellationToken) ?? 0;
-        return Math.Max(0, earned - redeemed);
+        var reservations = await CommerceOrderLoyaltyReservations.GetReservedPointsByPartyAsync(
+            db,
+            EnsureTenant(),
+            companyId,
+            [partyId],
+            cancellationToken,
+            excludedReservationOrderId);
+        return Math.Max(0, earned - redeemed - reservations.GetValueOrDefault(partyId));
     }
 
     private static CreateDocumentLineRequest ToInvoiceLine(PosSaleLineRequest line) =>

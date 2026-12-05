@@ -97,6 +97,7 @@ export class Shell {
         { label: 'Store orders', path: '/commerce/orders', icon: 'fa-bag-shopping', adminOnly: true },
         { label: 'Sales activity', path: '/commerce/sales', icon: 'fa-chart-line', adminOnly: true },
         { label: 'Store profile', path: '/commerce/store-settings/profile', icon: 'fa-gear', adminOnly: true },
+        { label: 'Features', path: '/commerce/store-settings/features', icon: 'fa-sliders', adminOnly: true },
         { label: 'Payment methods', path: '/commerce/store-settings/payments', icon: 'fa-credit-card', adminOnly: true },
         { label: 'Delivery methods', path: '/commerce/store-settings/delivery', icon: 'fa-truck-fast', adminOnly: true },
         { label: 'Coupons', path: '/commerce/store-settings/coupons', icon: 'fa-ticket', adminOnly: true },

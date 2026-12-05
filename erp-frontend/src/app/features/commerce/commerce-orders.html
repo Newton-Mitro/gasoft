@@ -17,7 +17,7 @@
         } @else if (ordersError) {
           <div class="error-inline" role="alert">{{ ordersError }}</div>
         } @else if (orders.length) {
-          <div class="table-scroll"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>ITEMS</th><th>PAYMENT & DELIVERY</th><th>STATUS</th><th>TOTAL</th><th></th></tr></thead><tbody>
+          <div class="table-scroll"><table class="commerce-orders-table"><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>ITEMS</th><th>PAYMENT & DELIVERY</th><th>STATUS</th><th>TOTAL</th><th>ACTIONS</th></tr></thead><tbody>
             @for (order of orders; track order.id) {
               <tr>
                 <td><strong class="row-title">{{ order.orderNumber }}</strong><small class="sub-cell">{{ order.createdAt | date:'mediumDate' }}</small></td>
@@ -31,9 +31,12 @@
                   }
                 </td>
                 <td class="action-cell">
-                  @if (nextOrderStatus(order); as nextStatus) {
-                    <button type="button" class="button primary table-action fulfill-action" [disabled]="saving" (click)="advanceOrder(order)">{{ nextStatus === 'Confirmed' ? 'Confirm payment' : nextStatus === 'Processing' ? 'Start processing' : 'Mark ' + nextStatus }}</button>
-                  }
+                  <div class="order-row-actions">
+                    <button type="button" class="button secondary table-action" [attr.aria-label]="'View order ' + order.orderNumber" (click)="openOrderDetails(order)">View</button>
+                    @if (nextOrderStatus(order); as nextStatus) {
+                      <button type="button" class="button primary table-action fulfill-action" [disabled]="saving" (click)="advanceOrder(order)">{{ nextStatus === 'Confirmed' ? 'Confirm payment' : nextStatus === 'Processing' ? 'Start processing' : 'Mark ' + nextStatus }}</button>
+                    }
+                  </div>
                 </td>
               </tr>
             }
@@ -50,6 +53,81 @@
           (pageChange)="onOrderPageChange($event)"
         />
       </section>
+      <dialog #orderDetailDialog class="order-detail-dialog" aria-labelledby="order-detail-title" (cancel)="cancelOrderDetails($event)" (close)="onOrderDetailsClosed()">
+        @if (selectedOrder; as order) {
+          <div class="order-detail-dialog-header">
+            <div class="order-detail-title-group">
+              <span class="order-detail-icon"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i></span>
+              <div><p class="eyebrow">STORE ORDER</p><h2 id="order-detail-title">{{ order.orderNumber }}</h2></div>
+            </div>
+            <div class="order-detail-header-actions">
+              <span [class]="'status-pill ' + statusClass(order.status)">{{ order.status }}</span>
+              <button type="button" class="icon-button order-detail-close" aria-label="Close order details" (click)="closeOrderDetails()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          <div class="order-detail-dialog-body">
+            <section class="order-detail-section">
+              <div class="order-detail-section-heading"><h3><i class="fa-solid fa-receipt" aria-hidden="true"></i>Order information</h3><span>{{ order.createdAt ? (order.createdAt | date:'medium') : 'Date unavailable' }}</span></div>
+              <div class="order-detail-info-grid">
+                <div><span>Order status</span><strong>{{ order.status }}</strong></div>
+                <div><span>Payment</span><strong>{{ order.paymentMethod === 'CashOnDelivery' ? 'Cash on delivery' : order.paymentMethod }}</strong><small>{{ order.paymentStatus }}</small></div>
+                <div><span>Delivery</span><strong>{{ order.deliveryMethod || '—' }}</strong></div>
+                @if (order.fulfilledAt) { <div><span>Fulfilled</span><strong>{{ order.fulfilledAt | date:'medium' }}</strong></div> }
+                @if (order.salesInvoiceId) { <div><span>Sales invoice</span><strong>#{{ order.salesInvoiceId }}</strong></div> }
+                @if (order.couponCode) { <div><span>Coupon</span><strong class="order-coupon-code">{{ order.couponCode }}</strong></div> }
+              </div>
+            </section>
+
+            <div class="order-customer-grid">
+              <section class="order-detail-section">
+                <h3><i class="fa-regular fa-user" aria-hidden="true"></i>Customer</h3>
+                <strong class="order-customer-name">{{ order.customerName || 'Guest customer' }}</strong>
+                @if (order.customerEmail) { <a [href]="'mailto:' + order.customerEmail">{{ order.customerEmail }}</a> }
+                @if (order.customerPhone) { <a [href]="'tel:' + order.customerPhone">{{ order.customerPhone }}</a> }
+              </section>
+              <section class="order-detail-section">
+                <h3><i class="fa-solid fa-location-dot" aria-hidden="true"></i>Delivery address</h3>
+                <p>{{ order.addressLine1 || 'No delivery address provided.' }}</p>
+                @if (order.addressLine2) { <p>{{ order.addressLine2 }}</p> }
+                @if (order.city || order.region) { <p>{{ order.city }}@if (order.region) {, {{ order.region }}}</p> }
+                @if (order.postalCode || order.countryCode) { <p>{{ order.postalCode }}@if (order.countryCode) { {{ order.countryCode }}}</p> }
+              </section>
+            </div>
+
+            <section class="order-detail-section order-detail-items">
+              <div class="order-detail-section-heading"><h3><i class="fa-solid fa-box-open" aria-hidden="true"></i>Items</h3><span>{{ order.lines.length }} item{{ order.lines.length === 1 ? '' : 's' }}</span></div>
+              <div class="table-scroll">
+                <table class="order-detail-line-table">
+                  <thead><tr><th>Product</th><th class="numeric">Quantity</th><th class="numeric">Unit price</th><th class="numeric">Total</th></tr></thead>
+                  <tbody>
+                    @for (line of order.lines; track $index) {
+                      <tr>
+                        <td><strong>{{ line.name }}</strong><small>SKU {{ line.sku }}</small>@for (option of line.variantOptions | keyvalue; track option.key) { <small>{{ option.key }}: {{ option.value }}</small> }</td>
+                        <td class="numeric">{{ line.quantity }}</td>
+                        <td class="numeric">{{ line.unitPrice | currency:order.currencyCode:'symbol':'1.2-2' }}</td>
+                        <td class="numeric">{{ line.total | currency:order.currencyCode:'symbol':'1.2-2' }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="4">No items were recorded for this order.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="order-detail-totals" aria-label="Order totals">
+              <div><span>Subtotal</span><strong>{{ (order.subtotal ?? 0) | currency:order.currencyCode:'symbol':'1.2-2' }}</strong></div>
+              <div><span>Discount</span><strong>−{{ (order.discountTotal ?? 0) | currency:order.currencyCode:'symbol':'1.2-2' }}</strong></div>
+              <div><span>Delivery</span><strong>{{ (order.shippingTotal ?? 0) | currency:order.currencyCode:'symbol':'1.2-2' }}</strong></div>
+              <div><span>Tax</span><strong>{{ (order.taxTotal ?? 0) | currency:order.currencyCode:'symbol':'1.2-2' }}</strong></div>
+              @for (component of order.taxComponents ?? []; track component.taxCodeId) {
+                <div class="order-tax-component"><span>{{ component.code }} ({{ component.ratePercent }}%)</span><strong>{{ component.amount | currency:order.currencyCode:'symbol':'1.2-2' }}</strong></div>
+              }
+              <div class="order-grand-total"><span>Grand total</span><strong>{{ order.grandTotal | currency:order.currencyCode:'symbol':'1.2-2' }}</strong></div>
+            </section>
+          </div>
+        }
+      </dialog>
     </div>
   }
 </div>

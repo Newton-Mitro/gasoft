@@ -278,7 +278,8 @@ public sealed record PosSaleQuoteRequest(
     IReadOnlyList<PosSaleLineRequest> Lines,
     string DiscountType,
     decimal DiscountValue,
-    long PointsToRedeem);
+    long PointsToRedeem,
+    long? LoyaltyReservationOrderId = null);
 
 public sealed record PosSaleQuoteDto(
     decimal Subtotal,
@@ -323,7 +324,10 @@ public sealed record CheckoutPosSaleRequest(
     bool ApplyLoyaltyRewards = true,
     InstallmentSaleTermsRequest? InstallmentSale = null,
     long? ShippingRevenueAccountId = null,
-    decimal? ShippingRevenueAmount = null);
+    decimal? ShippingRevenueAmount = null,
+    long? LoyaltyReservationOrderId = null,
+    bool TaxCalculationEnabledAtCheckout = true,
+    bool LoyaltyEnabledAtCheckout = true);
 
 public sealed record PosSaleDto(
     InvoiceDto Invoice,

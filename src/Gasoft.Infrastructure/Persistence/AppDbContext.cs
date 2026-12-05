@@ -362,6 +362,11 @@ public sealed class AppDbContext(
             entity.HasIndex(x => new { x.TenantId, x.CompanyId }).IsUnique();
             entity.HasIndex(x => x.StoreSlug).IsUnique();
             entity.Property(x => x.StoreSlug).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.TaxCalculationEnabled).HasDefaultValue(true);
+            entity.Property(x => x.CouponsEnabled).HasDefaultValue(true);
+            entity.Property(x => x.LoyaltyEnabled).HasDefaultValue(true);
+            entity.Property(x => x.CustomerAccountsEnabled).HasDefaultValue(true);
+            entity.Property(x => x.DeliveryMethodsEnabled).HasDefaultValue(true);
             entity.Property(x => x.DeliveryMethodsJson).HasDefaultValue("[]").IsRequired();
             entity.Property(x => x.CouponsJson).HasDefaultValue("[]").IsRequired();
             entity.HasOne<Company>()

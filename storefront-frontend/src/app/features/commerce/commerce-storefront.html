@@ -23,10 +23,12 @@
         </label>
       }
       <div class="store-actions">
-        <a class="customer-account-button" [routerLink]="accountRoute" [attr.aria-label]="customerSession ? 'Open account for ' + customerSession.displayName : 'Sign in or create an account'" [attr.aria-current]="page === 'account' || page === 'profile' || page === 'orders' ? 'page' : null">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" /><path d="M5.2 20c.5-3.5 3.2-5.7 6.8-5.7s6.3 2.2 6.8 5.7" /></svg>
-          <span>{{ customerSession ? customerSession.displayName : 'Account' }}</span>
-        </a>
+        @if (store.customerAccountsEnabled !== false) {
+          <a class="customer-account-button" [routerLink]="accountRoute" [attr.aria-label]="customerSession ? 'Open account for ' + customerSession.displayName : 'Sign in or create an account'" [attr.aria-current]="page === 'account' || page === 'profile' || page === 'orders' ? 'page' : null">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" /><path d="M5.2 20c.5-3.5 3.2-5.7 6.8-5.7s6.3 2.2 6.8 5.7" /></svg>
+            <span>{{ customerSession ? customerSession.displayName : 'Account' }}</span>
+          </a>
+        }
         <button class="bag-button" type="button" (click)="openCartDrawer()" [attr.aria-label]="'View shopping bag, ' + cartCount + ' items'">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5.5 8.5h13l1.2 11H4.3l1.2-11Z" /><path d="M9 9V6.8a3 3 0 0 1 6 0V9" /></svg>
           <span class="bag-label">Bag</span><span class="bag-count">{{ cartCount }}</span>
@@ -133,6 +135,13 @@
       </ng-template>
       @if (page === 'account' || page === 'profile' || page === 'orders') {
         <section class="account-page" [class.account-orders-route]="page === 'orders'" [attr.aria-labelledby]="'account-page-title'">
+          @if (store.customerAccountsEnabled === false) {
+            <header class="store-page-heading">
+              <span class="store-eyebrow">CUSTOMER ACCOUNTS</span>
+              <h1 id="account-page-title">Accounts are unavailable.</h1>
+              <p>This store currently accepts guest checkout only.</p>
+            </header>
+          } @else {
           @if (page === 'account' && customerSession) {
             <header class="store-page-heading">
               <span class="store-eyebrow">YOUR STORE ACCOUNT</span>
@@ -151,6 +160,19 @@
               </div>
               <button class="account-switch account-signout" type="button" (click)="logoutCustomer()">Sign out</button>
             </div>
+            @if (store.loyaltyEnabled !== false) {
+            <section class="account-loyalty-card" aria-label="Loyalty points">
+              <div>
+                <span class="store-eyebrow">LOYALTY REWARDS</span>
+                <strong>{{ loyaltyPointsLoading ? 'Loading…' : loyaltyPoints ?? '—' }}</strong>
+                <small>available points</small>
+              </div>
+              <p>Earn 1 point per 1 {{ store.currencyCode }} spent on eligible purchases. Redeem 100 points for 1 {{ store.currencyCode }}. Points are added after your order is paid or processed.</p>
+              @if (loyaltyPointsError) {
+                <p class="account-loyalty-error" role="alert">{{ loyaltyPointsError }}</p>
+              }
+            </section>
+            }
           } @else if (page === 'account') {
             <div class="account-auth-layout">
               <aside class="account-auth-intro">
@@ -327,6 +349,7 @@
                 }
               </section>
             }
+          }
           }
         </section>
       } @else if (page === 'product' || productId) {
@@ -549,8 +572,8 @@
     </footer>
 
     @if (cartDrawerOpen && store && !orderNumber && page !== 'checkout') {
-      <div class="cart-drawer-backdrop" (click)="closeCartDrawer()" (keydown.escape)="closeCartDrawer()">
-        <aside class="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" (click)="$event.stopPropagation()">
+      <div class="cart-drawer-backdrop" animate.enter="cart-drawer-backdrop-enter" animate.leave="cart-drawer-backdrop-leave" (click)="closeCartDrawer()" (keydown.escape)="closeCartDrawer()">
+        <aside class="cart-drawer" animate.enter="cart-drawer-enter" animate.leave="cart-drawer-leave" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" (click)="$event.stopPropagation()">
           <header class="cart-drawer-header">
             <div class="cart-drawer-title-group">
               <span class="cart-drawer-mark" aria-hidden="true">
@@ -696,12 +719,16 @@
                 <section class="checkout-step" aria-label="Delivery details">
                 <fieldset class="delivery-method-choice">
                   <legend>DELIVERY METHOD</legend>
-                  @for (method of availableDeliveryMethods; track method.name) {
-                    <label class="payment-option">
-                      <app-input type="radio" name="deliveryMethod" [value]="method.name" [ngModel]="selectedDeliveryMethod" (ngModelChange)="onDeliveryMethodChange($event)" />
-                      <span><strong>{{ method.name }}</strong><small>Delivery charge</small></span>
-                      <b>{{ method.charge | currency:store.currencyCode:'symbol':'1.2-2' }}</b>
-                    </label>
+                  @if (store.deliveryMethodsEnabled !== false) {
+                    @for (method of availableDeliveryMethods; track method.name) {
+                      <label class="payment-option">
+                        <app-input type="radio" name="deliveryMethod" [value]="method.name" [ngModel]="selectedDeliveryMethod" (ngModelChange)="onDeliveryMethodChange($event)" />
+                        <span><strong>{{ method.name }}</strong><small>Delivery charge</small></span>
+                        <b>{{ method.charge | currency:store.currencyCode:'symbol':'1.2-2' }}</b>
+                      </label>
+                    }
+                  } @else {
+                    <p class="checkout-validation-message">Standard delivery is included.</p>
                   }
                 </fieldset>
                 <div class="checkout-fields">
@@ -753,7 +780,7 @@
               @if (checkoutStep === 3) {
                 <div class="checkout-navigation">
                   <button type="button" class="checkout-back" (click)="goToCheckoutStep(2)">← Back to delivery</button>
-                  <button type="submit" class="store-button place-order" [disabled]="submitting || checkoutQuoteLoading || !checkoutQuote">{{ submitting ? 'Placing your order…' : selectedPaymentMethod === 'SslCommerz' ? 'Continue to secure payment' : selectedPaymentMethod === 'Stripe' ? 'Continue to Stripe' : 'Place order' }} <span>→</span></button>
+                  <button type="submit" class="store-button place-order" [disabled]="submitting || checkoutQuoteLoading || !checkoutQuote || (!!customerSession && checkoutQuote.pointsRedeemed !== pointsToRedeem)">{{ submitting ? 'Placing your order…' : selectedPaymentMethod === 'SslCommerz' ? 'Continue to secure payment' : selectedPaymentMethod === 'Stripe' ? 'Continue to Stripe' : 'Place order' }} <span>→</span></button>
                 </div>
               }
             </form>
@@ -782,21 +809,51 @@
                 </article>
               }
             </div>
-            <div class="checkout-order-coupon">
-              <label class="checkout-field">Discount code<app-input name="couponCode" maxlength="40" [(ngModel)]="couponCode" placeholder="Enter code" /></label>
-              <button class="checkout-coupon-apply" type="button" [disabled]="checkingCoupon || !couponCode.trim()" (click)="applyCoupon()">{{ checkingCoupon ? 'Checking…' : 'Apply' }}</button>
-            </div>
-            @if (couponMessage) { <p class="coupon-message" [class.coupon-success]="couponAppliedCode" role="status">{{ couponMessage }}</p> }
+            @if (store.couponsEnabled !== false) {
+              <div class="checkout-order-coupon">
+                <label class="checkout-field">Discount code<app-input name="couponCode" maxlength="40" [(ngModel)]="couponCode" placeholder="Enter code" /></label>
+                <button class="checkout-coupon-apply" type="button" [disabled]="checkingCoupon || !couponCode.trim()" (click)="applyCoupon()">{{ checkingCoupon ? 'Checking…' : 'Apply' }}</button>
+              </div>
+              @if (couponMessage) { <p class="coupon-message" [class.coupon-success]="couponAppliedCode" role="status">{{ couponMessage }}</p> }
+            }
+            @if (checkoutQuote; as loyaltyQuote) {
+              @if (store.loyaltyEnabled !== false && customerSession) {
+                <section class="checkout-loyalty" aria-label="Loyalty rewards">
+                  <div class="checkout-loyalty-balance">
+                    <span>AVAILABLE POINTS</span>
+                    <strong>{{ loyaltyQuote.availablePoints ?? loyaltyPoints ?? 0 }}</strong>
+                  </div>
+                  @if (loyaltyPointsLoading) { <p role="status">Refreshing your points balance…</p> }
+                  @if (loyaltyPointsError) { <p class="checkout-loyalty-error" role="alert">{{ loyaltyPointsError }}</p> }
+                  <label class="checkout-field">Points to redeem
+                    <app-input name="pointsToRedeem" type="number" min="0" step="1" [max]="loyaltyQuote.maxRedeemablePoints ?? 0" [(ngModel)]="pointsToRedeem" />
+                  </label>
+                  <div class="checkout-loyalty-actions">
+                    <button class="checkout-coupon-apply" type="button" [disabled]="checkoutQuoteLoading || loyaltyQuote.pointsRedeemed === pointsToRedeem" (click)="applyLoyaltyPoints()">Apply</button>
+                    <button class="checkout-coupon-apply" type="button" [disabled]="checkoutQuoteLoading || !(loyaltyQuote.maxRedeemablePoints ?? loyaltyQuote.availablePoints)" (click)="redeemMaximumLoyaltyPoints(loyaltyQuote.maxRedeemablePoints ?? loyaltyQuote.availablePoints ?? 0)">Redeem max</button>
+                  </div>
+                  @if (loyaltyQuote.pointsRedeemed) {
+                    <p class="checkout-loyalty-applied">Redeemed {{ loyaltyQuote.pointsRedeemed }} points ({{ loyaltyQuote.pointsRedemptionAmount | currency:loyaltyQuote.currencyCode:'symbol':'1.2-2' }} off).</p>
+                  }
+                  @if (loyaltyQuote.pointsEarned) {
+                    <p class="checkout-loyalty-applied">Estimated +{{ loyaltyQuote.pointsEarned }} points after your order is paid or processed.</p>
+                  }
+                </section>
+              } @else if (store.loyaltyEnabled !== false && store.customerAccountsEnabled !== false) {
+                <p class="checkout-loyalty-hint"><a [routerLink]="accountRoute">Sign in</a> to redeem and earn loyalty points. Points are added after an order is paid or processed.</p>
+              }
+            }
             <div class="checkout-order-totals">
               @if (checkoutQuote; as quote) {
                 <div><span>Subtotal</span><strong>{{ quote.subtotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
                 @if (quote.discountTotal) { <div><span>Discount@if (quote.couponCode) { · {{ quote.couponCode }} }</span><strong>−{{ quote.discountTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div> }
+                @if (quote.pointsRedeemed) { <div><span>Rewards redeemed</span><strong>−{{ quote.pointsRedemptionAmount | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div> }
                 <div><span>Delivery · {{ quote.deliveryMethod }}</span><strong>{{ quote.shippingTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
-                <div><span>Tax</span><strong>{{ quote.taxTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                <div><span>{{ store.taxCalculationEnabled === false ? 'Tax (disabled)' : 'Tax' }}</span><strong>{{ quote.taxTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
                 @for (component of quote.taxComponents; track component.taxCodeId) {
                   <div class="checkout-order-tax"><span>{{ component.code }} ({{ component.ratePercent }}%)</span><strong>{{ component.amount | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
                 }
-                <div class="checkout-order-grand-total"><span>Total <small>Tax based on delivery address</small></span><strong>{{ quote.grandTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
+                <div class="checkout-order-grand-total"><span>Total <small>{{ store.taxCalculationEnabled === false ? 'Tax calculation is disabled' : 'Tax based on delivery address' }}</small></span><strong>{{ quote.grandTotal | currency:quote.currencyCode:'symbol':'1.2-2' }}</strong></div>
               } @else {
                 <div><span>Subtotal</span><strong>{{ cartSubtotal | currency:store.currencyCode:'symbol':'1.2-2' }}</strong></div>
                 <p>{{ checkoutQuoteLoading ? 'Calculating your delivery and tax…' : 'Delivery and tax are calculated after you enter your address.' }}</p>

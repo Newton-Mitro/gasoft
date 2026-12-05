@@ -47,6 +47,60 @@ public sealed class StripePaymentServiceTests
     }
 
     [Fact]
+    public async Task CommerceOrderPaymentValidatesTheAmountDueAfterLoyaltyRedemption()
+    {
+        await using var db = CreateContext();
+        var (party, billing) = await SeedPosStripeCheckoutAsync(db, 19m);
+        billing.Quote = new PosSaleQuoteDto(20, 0, 20, 0, 20, 200, 100, 1, 19, 19);
+        db.CommerceOrders.Add(new CommerceOrder
+        {
+            Id = 88,
+            TenantId = 12,
+            CompanyId = 56,
+            PartyId = party.Id,
+            StoreSlug = "acme",
+            OrderNumber = "EC-STRIPE-LOYALTY",
+            Status = "PendingPayment",
+            PaymentMethod = "Stripe",
+            PaymentStatus = "Initiated",
+            DeliveryMethod = "Standard delivery",
+            CustomerName = "Test Customer",
+            CustomerEmail = "customer@example.test",
+            CustomerPhone = "5551234567",
+            AddressLine1 = "1 Main Street",
+            City = "Toronto",
+            CountryCode = "CA",
+            CurrencyCode = "CAD",
+            Subtotal = 20,
+            TaxTotal = 0,
+            GrandTotal = 19,
+            LinesJson = "[]",
+            CheckoutRequestJson = "{}",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var gateway = new StripeGatewayStub();
+        var service = CreateService(db, billing, gateway);
+        var sale = CreateCheckoutRequest() with
+        {
+            PartyId = party.Id,
+            CurrencyCode = "CAD",
+            PointsToRedeem = 100
+        };
+
+        await service.StartCommerceOrderAsync(
+            56,
+            88,
+            new StartStripePaymentRequest(sale, 19m, "customer@example.test"),
+            CancellationToken.None);
+
+        Assert.Equal(1900, gateway.CreatedRequest?.AmountMinor);
+        Assert.Equal(19m, (await db.PosGatewayPayments.SingleAsync()).Amount);
+    }
+
+    [Fact]
     public async Task StartChargesOnlyStripePortionAndPreservesCashTender()
     {
         await using var db = CreateContext();

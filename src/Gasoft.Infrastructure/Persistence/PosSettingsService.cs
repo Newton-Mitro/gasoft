@@ -220,6 +220,10 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
         long companyId,
         CancellationToken cancellationToken)
     {
+        var featureSettings = await db.CommerceStoreSettings.AsNoTracking()
+            .Where(item => item.CompanyId == companyId)
+            .Select(item => new { item.TaxCalculationEnabled, item.LoyaltyEnabled })
+            .SingleOrDefaultAsync(cancellationToken);
         var shippingRevenueAccountId = settings?.ShippingRevenueAccountId ??
             await PosLedgerAccountDefaults.GetShippingRevenueAccountIdAsync(
                 db, tenantId, companyId, cancellationToken);
@@ -237,6 +241,10 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
             ? new PosSettingsDto(
                 null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, taxMappings, shippingRevenueAccountId)
+              {
+                  TaxCalculationEnabled = featureSettings?.TaxCalculationEnabled ?? true,
+                  LoyaltyEnabled = featureSettings?.LoyaltyEnabled ?? true
+              }
             : new PosSettingsDto(
                 settings.WarehouseId,
                 settings.JournalId,
@@ -255,6 +263,10 @@ public sealed class PosSettingsService(AppDbContext db, ICurrentTenant currentTe
                 settings.LoyaltyLiabilityAccountId,
                 settings.LoyaltyExpenseAccountId,
                 taxMappings,
-                shippingRevenueAccountId);
+                shippingRevenueAccountId)
+              {
+                  TaxCalculationEnabled = featureSettings?.TaxCalculationEnabled ?? true,
+                  LoyaltyEnabled = featureSettings?.LoyaltyEnabled ?? true
+              };
     }
 }

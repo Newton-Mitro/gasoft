@@ -128,6 +128,22 @@ public sealed class CommerceCustomerAccountServiceTests
             CancellationToken.None));
     }
 
+    [Fact]
+    public async Task CustomerAccountsCannotRegisterWhenTheCompanyFeatureIsDisabled()
+    {
+        await using var provider = CreateProvider();
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SeedStoreAsync(db, 10, 20, "disabled", customerAccountsEnabled: false);
+        var service = CreateService(scope.ServiceProvider, new EmailSenderStub());
+
+        await Assert.ThrowsAsync<CommerceStoreNotFoundException>(() =>
+            service.RegisterAsync(
+                "disabled",
+                new RegisterStoreCustomerRequest("Customer Name", "customer@example.test", "StrongPassword1!"),
+                CancellationToken.None));
+    }
+
     private static CommerceCustomerAccountService CreateService(
         IServiceProvider services,
         IEmailSender emailSender) =>
@@ -144,7 +160,12 @@ public sealed class CommerceCustomerAccountServiceTests
             }),
             services.GetRequiredService<ILogger<CommerceCustomerAccountService>>());
 
-    private static async Task SeedStoreAsync(AppDbContext db, long tenantId, long companyId, string slug)
+    private static async Task SeedStoreAsync(
+        AppDbContext db,
+        long tenantId,
+        long companyId,
+        string slug,
+        bool customerAccountsEnabled = true)
     {
         if (!await db.Tenants.IgnoreQueryFilters().AnyAsync(item => item.Id == tenantId))
             db.Tenants.Add(new Tenant { Id = tenantId, Name = $"Tenant {tenantId}", Slug = slug });
@@ -161,7 +182,8 @@ public sealed class CommerceCustomerAccountServiceTests
             TenantId = tenantId,
             CompanyId = companyId,
             StoreSlug = slug,
-            IsEnabled = true
+            IsEnabled = true,
+            CustomerAccountsEnabled = customerAccountsEnabled
         });
         await db.SaveChangesAsync();
     }

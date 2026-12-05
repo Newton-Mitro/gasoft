@@ -302,6 +302,7 @@ public sealed class CommerceCustomerAccountService(
                 on settings.TenantId equals tenant.Id
             where settings.StoreSlug == slug &&
                   settings.IsEnabled &&
+                  settings.CustomerAccountsEnabled &&
                   tenant.Status == "active"
             select new ResolvedStore(
                 settings.TenantId,

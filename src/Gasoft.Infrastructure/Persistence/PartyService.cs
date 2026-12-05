@@ -72,7 +72,7 @@ public sealed class PartyService(AppDbContext dbContext, ICurrentTenant currentT
         string? search = null,
         long? companyId = null)
     {
-        EnsureTenant();
+        var tenantId = EnsureTenant();
         var parties = dbContext.Parties.AsNoTracking();
         if (isCustomer is true) parties = parties.Where(party => party.IsCustomer);
         if (isSupplier is true) parties = parties.Where(party => party.IsSupplier);
@@ -117,13 +117,21 @@ public sealed class PartyService(AppDbContext dbContext, ICurrentTenant currentT
                     transaction.Type == "Earn" ? transaction.Points : -transaction.Points)
             })
             .ToDictionaryAsync(balance => balance.PartyId, balance => balance.Points, cancellationToken);
+        var reservations = await CommerceOrderLoyaltyReservations.GetReservedPointsByPartyAsync(
+            dbContext,
+            tenantId,
+            loyaltyCompanyId,
+            partyIds,
+            cancellationToken);
 
         return result with
         {
             Items = result.Items
                 .Select(party => party with
                 {
-                    LoyaltyPoints = Math.Max(0, balances.GetValueOrDefault(party.Id))
+                    LoyaltyPoints = Math.Max(
+                        0,
+                        balances.GetValueOrDefault(party.Id) - reservations.GetValueOrDefault(party.Id))
                 })
                 .ToArray()
         };

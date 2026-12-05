@@ -161,6 +161,10 @@ kbd { padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; backg
 .adjustment-input input { padding-right: 55px; }
 .adjustment-input small { position: absolute; top: 50%; right: 27px; color: var(--muted); font-size: 8px; line-height: 1; pointer-events: none; transform: translateY(-50%); }
 .points-field { grid-column: 1 / -1; }
+.points-field > label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 9px; font-weight: 700; }
+.points-field > label small { color: var(--subtle); font-size: 8px; font-weight: 500; }
+.points-input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px; }
+.points-input-row > button { min-height: 36px; white-space: nowrap; }
 .order-total { display: grid; gap: 0; margin-top: 2px; padding: 13px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--surface-muted); }
 .order-total > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 10px; }
 .order-total > div:first-child { padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
@@ -723,7 +727,7 @@ html[data-theme='dark'] .art-disc {
 @media (max-width: 580px) {
   .topbar { height: 66px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding-inline: 14px; }
   .workspace-nav { justify-self: stretch; gap: 2px; padding: 3px; border-radius: 10px; }
-  .workspace-nav a { min-height: 32px; padding-inline: 5px; border-radius: 7px; font-size: 8px; }
+  .workspace-nav a { min-height: 36px; padding-inline: 5px; border-radius: 7px; font-size: 9px; }
   .brand { gap: 7px; }
 
   .brand-logo { width: 31px; height: 31px; flex-basis: 31px; }
@@ -733,7 +737,7 @@ html[data-theme='dark'] .art-disc {
   .cashier-profile { gap: 5px; padding: 3px; border-color: transparent; background: transparent; box-shadow: none; }
   .cashier-details, .profile-divider { display: none; }
   .cashier-avatar { width: 30px; height: 30px; flex-basis: 30px; font-size: 10px; }
-  .sign-out { min-height: 30px; padding-inline: 7px; font-size: 8px; }
+  .sign-out { min-height: 34px; padding-inline: 7px; font-size: 9px; }
   .work-area { padding: 25px 13px 32px; }
   .page-intro { min-height: 0; align-items: stretch; flex-direction: column; gap: 14px; margin-bottom: 16px; }
   .page-intro h1 { font-size: 31px; }
@@ -745,6 +749,8 @@ html[data-theme='dark'] .art-disc {
   .category-filter { width: 100%; }
   .product-grid { grid-template-columns: 1fr; }
   .product-card { min-height: 132px; }
+  .product-info strong { font-size: 13px; }
+  .product-info small { font-size: 10px; }
   .order-card { padding: 15px; }
   .overlay { align-items: end; padding: 0; }
   .settings-dialog, .receipt-dialog, .product-detail-dialog, .customer-dialog, .invoice-detail-dialog, .store-order-dialog { max-height: 93vh; padding: 20px 16px; border-radius: 13px 13px 0 0; }

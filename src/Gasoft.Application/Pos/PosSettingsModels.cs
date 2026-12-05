@@ -20,7 +20,11 @@ public sealed record PosSettingsDto(
     long? LoyaltyLiabilityAccountId,
     long? LoyaltyExpenseAccountId,
     IReadOnlyList<TaxAccountMapping> TaxAccounts,
-    long? ShippingRevenueAccountId);
+    long? ShippingRevenueAccountId)
+{
+    public bool TaxCalculationEnabled { get; init; } = true;
+    public bool LoyaltyEnabled { get; init; } = true;
+}
 
 public sealed record SavePosSettingsRequest(
     long? WarehouseId,

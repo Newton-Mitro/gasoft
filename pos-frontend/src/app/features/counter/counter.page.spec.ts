@@ -240,6 +240,8 @@ describe('CounterPage', () => {
       costOfGoodsSoldAccountId: 1,
       loyaltyLiabilityAccountId: 1,
       loyaltyExpenseAccountId: 1,
+      taxCalculationEnabled: true,
+      loyaltyEnabled: true,
     });
     settingsResult.complete();
     fixture.detectChanges();
@@ -604,6 +606,8 @@ function configurePayment(page: CounterPage): void {
     costOfGoodsSoldAccountId: 22,
     loyaltyLiabilityAccountId: 23,
     loyaltyExpenseAccountId: 24,
+    taxCalculationEnabled: true,
+    loyaltyEnabled: true,
   };
   page.settingsLoaded = true;
   page.currencyCode = 'BDT';

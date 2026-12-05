@@ -34,6 +34,11 @@ export const COMMERCE_ROUTES: Routes = [
             loadComponent: () => import('./commerce-store-profile').then(module => module.CommerceStoreProfile),
           },
           {
+            path: 'features',
+            data: { page: 'commerce-feature-settings' },
+            loadComponent: () => import('./commerce-feature-settings').then(module => module.CommerceFeatureSettings),
+          },
+          {
             path: 'payments',
             data: { page: 'commerce-payment-settings' },
             loadComponent: () => import('./commerce-payment-settings').then(module => module.CommercePaymentSettings),

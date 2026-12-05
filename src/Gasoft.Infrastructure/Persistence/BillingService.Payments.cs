@@ -126,12 +126,19 @@ public sealed partial class BillingService
             request.Lines,
             request.DiscountType,
             request.DiscountValue,
-            request.PointsToRedeem);
+            request.PointsToRedeem,
+            request.LoyaltyReservationOrderId);
         var calculation = await CalculatePosSaleAsync(
             companyId,
             quoteRequest,
             cancellationToken,
-            resolveCanadianPosTaxCodes: !useSuppliedTaxCodes);
+            resolveCanadianPosTaxCodes: !useSuppliedTaxCodes,
+            taxCalculationEnabledOverride: useSuppliedTaxCodes
+                ? request.TaxCalculationEnabledAtCheckout
+                : null,
+            loyaltyEnabledOverride: useSuppliedTaxCodes
+                ? request.LoyaltyEnabledAtCheckout
+                : null);
         var quote = request.ApplyLoyaltyRewards
             ? calculation.Quote
             : calculation.Quote with { AvailablePoints = 0, PointsEarned = 0 };

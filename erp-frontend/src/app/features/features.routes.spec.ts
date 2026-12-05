@@ -42,6 +42,7 @@ describe('feature routes', () => {
     expect(storeSettingsRoute?.children?.map(route => route.path)).toEqual([
       '',
       'profile',
+      'features',
       'payments',
       'delivery',
       'coupons',
@@ -56,11 +57,12 @@ describe('feature routes', () => {
       'commerce-orders',
       'commerce-sales',
       'commerce-store-profile',
+      'commerce-feature-settings',
       'commerce-payment-settings',
       'commerce-delivery-settings',
       'commerce-coupon-settings',
     ]);
-    expect(new Set(pageRoutes.map(route => route.loadComponent)).size).toBe(7);
+    expect(new Set(pageRoutes.map(route => route.loadComponent)).size).toBe(8);
   });
 
   it('provides a separate route for first-year starting balances', () => {

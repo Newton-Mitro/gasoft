@@ -33,7 +33,9 @@ interface SplitTenderLine {
   externalReference?: string;
 }
 
-type SettingKey = Exclude<keyof PosSettings, 'taxAccounts'>;
+type SettingKey = {
+  [Key in keyof PosSettings]: PosSettings[Key] extends number | null ? Key : never
+}[keyof PosSettings];
 
 type RegisterTenderMethod = PosTender['method'];
 type PaymentMethod = RegisterTenderMethod | 'SSLCOMMERZ' | 'Stripe';
@@ -76,6 +78,8 @@ const EMPTY_SETTINGS: PosSettings = {
   costOfGoodsSoldAccountId: null,
   loyaltyLiabilityAccountId: null,
   loyaltyExpenseAccountId: null,
+  taxCalculationEnabled: true,
+  loyaltyEnabled: true,
 };
 
 const PAYMENT_METHODS: PaymentMethod[] = [
@@ -406,9 +410,39 @@ export class CounterPage implements OnInit, OnDestroy {
   }
 
   selectCustomer(customer: PosCustomer): void {
+    if (this.selectedCustomerId !== customer.id) {
+      this.pointsToRedeem = 0;
+      this.quote = null;
+    }
     this.selectedCustomerId = customer.id;
     this.customerSearch = '';
     this.customerDropdownOpen = false;
+  }
+
+  redeemMaximumPoints(): void {
+    const companyId = this.auth.companyId();
+    if (!companyId || !this.selectedCustomer || this.selectedCustomer.partyNo === 'WALK-IN') return;
+
+    this.quoteLoading = true;
+    this.error = '';
+    this.api.quote(companyId, { ...this.quotePayload(), pointsToRedeem: 0 }).subscribe({
+      next: quote => {
+        this.pointsToRedeem = Math.min(
+          quote.availablePoints,
+          Math.floor(Number(quote.grandTotal) * 100),
+        );
+        this.customers = this.customers.map(customer => customer.id === this.selectedCustomerId
+          ? { ...customer, loyaltyPoints: quote.availablePoints }
+          : customer);
+        this.quoteLoading = false;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: error => {
+        this.quoteLoading = false;
+        this.error = message(error, "Could not load the customer's loyalty balance.");
+        this.changeDetectorRef.markForCheck();
+      },
+    });
   }
 
   openNewCustomerForm(): void {
@@ -1115,6 +1149,9 @@ export class CounterPage implements OnInit, OnDestroy {
 
   private finishSale(result: PosSaleResult, companyId: number): void {
     this.lastSale = result;
+    this.customers = this.customers.map(customer => customer.id === this.selectedCustomerId
+      ? { ...customer, loyaltyPoints: result.pointsBalance }
+      : customer);
     this.cart = [];
     this.discountType = 'None';
     this.discountValue = 0;

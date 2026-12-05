@@ -10,7 +10,12 @@ public sealed record UpdateCommerceStoreSettingsRequest(
     bool SslCommerzEnabled,
     bool StripeEnabled,
     IReadOnlyList<CommerceDeliveryMethodDto>? DeliveryMethods = null,
-    IReadOnlyList<CommerceCouponDto>? Coupons = null);
+    IReadOnlyList<CommerceCouponDto>? Coupons = null,
+    bool? TaxCalculationEnabled = null,
+    bool? CouponsEnabled = null,
+    bool? LoyaltyEnabled = null,
+    bool? CustomerAccountsEnabled = null,
+    bool? DeliveryMethodsEnabled = null);
 
 public sealed record CommerceDeliveryMethodDto(string Name, decimal Charge);
 
@@ -32,7 +37,14 @@ public sealed record CommerceStoreSettingsDto(
     bool SslCommerzEnabled,
     bool StripeEnabled,
     IReadOnlyList<CommerceDeliveryMethodDto> DeliveryMethods,
-    IReadOnlyList<CommerceCouponDto> Coupons);
+    IReadOnlyList<CommerceCouponDto> Coupons)
+{
+    public bool TaxCalculationEnabled { get; init; } = true;
+    public bool CouponsEnabled { get; init; } = true;
+    public bool LoyaltyEnabled { get; init; } = true;
+    public bool CustomerAccountsEnabled { get; init; } = true;
+    public bool DeliveryMethodsEnabled { get; init; } = true;
+}
 
 public sealed record PublicStoreDto(
     string StoreSlug,
@@ -44,7 +56,14 @@ public sealed record PublicStoreDto(
     IReadOnlyList<PublicStoreProductDto> Products,
     string? LogoUrl = null,
     IReadOnlyList<CommerceDeliveryMethodDto>? DeliveryMethods = null,
-    string? HomeCountryCode = null);
+    string? HomeCountryCode = null)
+{
+    public bool TaxCalculationEnabled { get; init; } = true;
+    public bool CouponsEnabled { get; init; } = true;
+    public bool LoyaltyEnabled { get; init; } = true;
+    public bool CustomerAccountsEnabled { get; init; } = true;
+    public bool DeliveryMethodsEnabled { get; init; } = true;
+}
 
 public sealed record PublicStoreProductDto(
     long Id,
@@ -74,7 +93,8 @@ public sealed record CreateCommerceOrderRequest(
     IReadOnlyList<CreateCommerceOrderLineRequest>? Lines,
     string? DeliveryMethod = null,
     string? CouponCode = null,
-    decimal? ExpectedGrandTotal = null);
+    decimal? ExpectedGrandTotal = null,
+    long PointsToRedeem = 0);
 
 public sealed record CreateCommerceOrderLineRequest(
     long ProductId,
@@ -86,7 +106,8 @@ public sealed record CommerceCheckoutQuoteRequest(
     string? Region,
     string? DeliveryMethod,
     string? CouponCode,
-    IReadOnlyList<CreateCommerceOrderLineRequest>? Lines);
+    IReadOnlyList<CreateCommerceOrderLineRequest>? Lines,
+    long PointsToRedeem = 0);
 
 public sealed record CommerceCheckoutQuoteDto(
     string CurrencyCode,
@@ -97,7 +118,16 @@ public sealed record CommerceCheckoutQuoteDto(
     decimal GrandTotal,
     string DeliveryMethod,
     string? CouponCode,
-    IReadOnlyList<TaxComponentDto> TaxComponents);
+    IReadOnlyList<TaxComponentDto> TaxComponents)
+{
+    public long AvailablePoints { get; init; }
+    public long PointsRedeemed { get; init; }
+    public decimal PointsRedemptionAmount { get; init; }
+    public long PointsEarned { get; init; }
+    public long MaxRedeemablePoints { get; init; }
+}
+
+public sealed record StoreCustomerLoyaltyBalanceDto(long AvailablePoints);
 
 public sealed record RegisterStoreCustomerRequest(string? DisplayName, string? Email, string? Password);
 

@@ -122,7 +122,7 @@
                       [attr.aria-selected]="selectedCustomerId === customer.id"
                       (click)="selectCustomer(customer)">
                       <strong>{{ customer.displayName }}</strong>
-                      <small>{{ customer.partyNo }}@if (customer.phone) { · {{ customer.phone }} }@if (customer.email) { · {{ customer.email }} }</small>
+                      <small>{{ customer.partyNo }}@if (settings.loyaltyEnabled) { · {{ customer.loyaltyPoints ?? 0 }} points }@if (customer.phone) { · {{ customer.phone }} }@if (customer.email) { · {{ customer.email }} }</small>
                     </button>
                   } @empty {
                     <p class="customer-no-results">No matching customers. Add a new customer to continue.</p>
@@ -136,7 +136,7 @@
                 <div class="selected-customer">
                   <span>Selected</span>
                   <strong>{{ customer.displayName }}</strong>
-                  <small>{{ customer.partyNo }}</small>
+                  <small>{{ customer.partyNo }}@if (settings.loyaltyEnabled) { · {{ customer.loyaltyPoints ?? 0 }} points }</small>
                 </div>
               }
             </div>
@@ -190,16 +190,20 @@
                     </span>
                   </label>
                 }
-                @if (selectedCustomerId !== walkInCustomer?.id && selectedCustomerId !== null) {
-                  <label class="points-field">Loyalty points to redeem
-                    <input name="pointsToRedeem" type="number" min="0" step="1" [(ngModel)]="pointsToRedeem" />
-                  </label>
+                @if (settings.loyaltyEnabled && selectedCustomerId !== walkInCustomer?.id && selectedCustomerId !== null) {
+                  <div class="points-field">
+                    <label for="pointsToRedeem">Loyalty points to redeem <small>({{ selectedCustomer?.loyaltyPoints ?? 0 }} available)</small></label>
+                    <div class="points-input-row">
+                      <input id="pointsToRedeem" name="pointsToRedeem" type="number" min="0" step="1" [(ngModel)]="pointsToRedeem" />
+                      <button class="text-button" type="button" [disabled]="quoteLoading" (click)="redeemMaximumPoints()">Redeem max</button>
+                    </div>
+                  </div>
                 }
               </div>
 
               <div class="order-total">
                 <div><span>Subtotal</span><strong>{{ formatMoney(subtotal) }}</strong></div>
-                <div><span>Tax &amp; discounts</span><span class="total-note">Calculated at checkout</span></div>
+                <div><span>Tax &amp; discounts</span><span class="total-note">{{ settings.taxCalculationEnabled ? 'Calculated at checkout' : 'Tax calculation is disabled' }}</span></div>
                 <div class="grand-total"><span>Estimated total</span><strong>{{ formatMoney(subtotal) }}</strong></div>
               </div>
               @if (settingsLoaded && !registerSetupComplete) {
@@ -310,7 +314,10 @@
               <div><span>Items</span><strong>{{ formatMoney(totals.subtotal) }}</strong></div>
               @if (isPositiveAmount(totals.discountAmount)) { <div><span>Discount</span><strong>−{{ formatMoney(totals.discountAmount) }}</strong></div> }
               <div><span>Tax</span><strong>{{ formatMoney(totals.taxTotal) }}</strong></div>
+              @if (selectedCustomer && selectedCustomer.partyNo !== 'WALK-IN') { <div><span>Points available</span><strong>{{ totals.availablePoints }}</strong></div> }
               @if (totals.pointsRedeemed > 0) { <div><span>Points used</span><strong>−{{ formatMoney(totals.pointsRedemptionAmount) }}</strong></div> }
+              @if (totals.pointsEarned > 0) { <div><span>Points earned</span><strong>+{{ totals.pointsEarned }}</strong></div> }
+              @if (selectedCustomer && selectedCustomer.partyNo !== 'WALK-IN') { <div><span>Balance after sale</span><strong>{{ totals.availablePoints - totals.pointsRedeemed + totals.pointsEarned }}</strong></div> }
               <div class="quote-total"><span>Total</span><strong>{{ formatMoney(totals.grandTotal) }}</strong></div>
             </div>
             <section class="payment-customer-card" aria-label="Customer details">

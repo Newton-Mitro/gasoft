@@ -82,5 +82,8 @@
   .mobile-mark { display: flex; align-items: center; gap: 9px; margin-bottom: 50px; font-family: Manrope, sans-serif; font-size: 15px; font-weight: 800; }
   .mobile-mark .wordmark-product { color: var(--accent-text); }
   .signin-card { margin: auto; }
-  .signin-foot { flex-direction: column; gap: 12px; margin-bottom: 8px; }
+  .signin-card label { font-size: 12px; }
+  .form-meta { font-size: 11px; }
+  .signin-foot { flex-direction: column; gap: 12px; margin-bottom: 8px; font-size: 10px; }
+  .signin-foot a { font-size: 10px; }
 }

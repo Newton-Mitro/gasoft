@@ -36,7 +36,7 @@
 }
 
 .coupon-config-row {
-  grid-template-columns: repeat(6, minmax(90px, 1fr)) auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .commerce-config-row .form-field {
@@ -60,39 +60,391 @@
   border-top: 1px dashed var(--border);
 }
 
-.commerce-settings-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 6px;
+.commerce-dashboard-content .page-heading {
+  margin-bottom: 16px;
+}
+
+.commerce-dashboard-content commerce-settings-nav {
+  display: block;
+  margin-bottom: 18px;
+}
+
+.commerce-dashboard-content .store-config-panel {
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.commerce-dashboard-content .store-config-panel .panel-heading {
+  padding: 21px 24px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(115deg, var(--surface-raised), var(--surface));
+}
+
+.commerce-dashboard-content .store-config-panel .panel-heading h2 {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.commerce-dashboard-content .store-config-panel .panel-heading p {
+  margin-top: 5px;
+  line-height: 1.55;
+}
+
+.commerce-dashboard-content .store-config-form {
+  padding: 22px 24px;
+}
+
+.commerce-dashboard-content .payment-settings {
+  gap: 10px;
+  padding: 0 0 18px;
+}
+
+.commerce-dashboard-content .payment-setting {
+  align-items: center;
+  gap: 13px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--surface);
-}
-
-.commerce-settings-nav a {
-  padding: 9px 13px;
-  border-radius: 8px;
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.commerce-settings-nav a.active {
   background: var(--surface-muted);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.commerce-dashboard-content .payment-setting:hover {
+  border-color: var(--focus-color);
+  background: var(--surface-raised);
+  box-shadow: var(--surface-shadow);
+}
+
+.commerce-dashboard-content .payment-setting strong {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.commerce-dashboard-content .payment-setting small {
+  max-width: 620px;
+  font-size: 10px;
+}
+
+.commerce-dashboard-content .store-toggle-row {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.commerce-dashboard-content .settings-help {
+  margin: 10px 0 18px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 9px 9px 0;
+  background: var(--accent-soft);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.commerce-dashboard-content .store-prerequisite {
+  gap: 11px;
+  margin-top: 16px;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-muted);
+}
+
+.commerce-dashboard-content .store-prerequisite p {
+  font-size: 10px;
+}
+
+.commerce-dashboard-content .store-config-actions {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.commerce-dashboard-content .store-config-panel .button.primary {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-text);
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.commerce-dashboard-content .store-config-panel .button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.commerce-dashboard-content .store-config-panel .button.secondary {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--accent-text);
+}
+
+.commerce-dashboard-content .store-config-panel .button.secondary:hover:not(:disabled) {
+  border-color: var(--focus-color);
+  background: var(--surface-muted);
+}
+
+.commerce-dashboard-content .commerce-settings-section {
+  gap: 12px;
+}
+
+.commerce-dashboard-content .commerce-config-row {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.commerce-dashboard-content .commerce-config-row select {
+  min-height: 44px;
+}
+
+.commerce-dashboard-content .commerce-config-row.commerce-config-add {
+  margin-top: 2px;
+  border-style: dashed;
+  background: transparent;
+}
+
+.commerce-dashboard-content .empty-inline {
+  padding: 28px 20px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  text-align: center;
+}
+
+.commerce-dashboard-content .settings-warning {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning-text) 24%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warning-text) 8%, var(--surface));
+  font-size: 10px;
+}
+
+.commerce-dashboard-content .coupon-form-error {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--error-text) 24%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--error-text) 8%, var(--surface));
+  color: var(--error-text);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.commerce-dashboard-content .coupon-builder {
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(125deg, var(--surface-raised), var(--surface-muted));
+}
+
+.commerce-dashboard-content .coupon-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.coupon-section-icon,
+.coupon-editor-icon,
+.coupon-empty-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.coupon-section-icon {
+  width: 38px;
+  height: 38px;
+}
+
+.coupon-section-heading h3,
+.coupon-section-heading p,
+.coupon-list-heading h3,
+.coupon-list-heading p {
+  margin: 0;
+}
+
+.coupon-section-heading h3,
+.coupon-list-heading h3 {
   color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.coupon-section-heading p,
+.coupon-list-heading p {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.commerce-dashboard-content .coupon-create-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.coupon-create-row .button {
+  min-height: 44px;
+  align-self: end;
+}
+
+.commerce-dashboard-content .coupon-list-section {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.coupon-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.coupon-count {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.commerce-dashboard-content .coupon-editor-card {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: var(--surface-shadow);
+}
+
+.coupon-editor-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.coupon-editor-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.coupon-editor-summary {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.coupon-editor-summary strong {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.coupon-editor-summary small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.coupon-remove-button {
+  min-height: 34px;
+  padding: 0 10px;
+}
+
+.commerce-dashboard-content .coupon-edit-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 13px;
+  padding: 13px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.commerce-dashboard-content .coupon-empty {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px;
+  border-style: dashed;
+  text-align: left;
+}
+
+.coupon-empty-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.coupon-empty strong {
+  color: var(--text-strong);
+  font-size: 11px;
+}
+
+.coupon-empty p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 10px;
 }
 
 @media (max-width: 900px) {
   .coupon-config-row {
-    grid-template-columns: repeat(3, minmax(100px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .commerce-dashboard-content .coupon-create-row,
+  .commerce-dashboard-content .coupon-edit-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 560px) {
+  .commerce-dashboard-content .store-config-form {
+    padding: 16px;
+  }
+
+  .commerce-dashboard-content .store-config-panel .panel-heading {
+    padding: 17px 16px;
+  }
+
   .commerce-config-row,
   .coupon-config-row {
     grid-template-columns: 1fr;
+  }
+
+  .commerce-dashboard-content .commerce-config-row {
+    padding: 12px;
+  }
+
+  .commerce-dashboard-content .coupon-create-row,
+  .commerce-dashboard-content .coupon-edit-row {
+    grid-template-columns: 1fr;
+  }
+
+  .commerce-dashboard-content .coupon-builder {
+    padding: 14px;
+  }
+
+  .commerce-dashboard-content .store-config-actions {
+    align-items: stretch;
+    flex-direction: column;
   }
 }

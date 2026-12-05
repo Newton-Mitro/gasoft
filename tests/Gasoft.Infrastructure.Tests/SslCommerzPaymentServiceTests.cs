@@ -249,6 +249,77 @@ public sealed class SslCommerzPaymentServiceTests
         Assert.Equal("customer@example.test", gateway.Initiation?.Customer.Email);
     }
 
+    [Fact]
+    public async Task CommerceOrderPaymentValidatesTheAmountDueAfterLoyaltyRedemption()
+    {
+        await using var db = CreateContext();
+        var party = await SeedCustomerAndSettingsAsync(db);
+        var billing = CreateBilling();
+        billing.Quote = new PosSaleQuoteDto(20, 0, 20, 0, 20, 200, 100, 1, 19, 19);
+        db.CommerceOrders.Add(new CommerceOrder
+        {
+            Id = 88,
+            TenantId = 12,
+            CompanyId = 56,
+            PartyId = party.Id,
+            StoreSlug = "acme",
+            OrderNumber = "EC-SSL-LOYALTY",
+            Status = "PendingPayment",
+            PaymentMethod = "SslCommerz",
+            PaymentStatus = "Initiated",
+            DeliveryMethod = "Standard delivery",
+            CustomerName = "Test Customer",
+            CustomerEmail = "customer@example.test",
+            CustomerPhone = "01712345678",
+            AddressLine1 = "1 Main Street",
+            City = "Dhaka",
+            CountryCode = "BD",
+            CurrencyCode = "BDT",
+            Subtotal = 20,
+            TaxTotal = 0,
+            GrandTotal = 19,
+            LinesJson = "[]",
+            CheckoutRequestJson = "{}",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+        var gateway = new GatewayStub(new SslCommerzValidationResult(
+            "VALID", "unused", "unused", "19.00", "BDT", "BDT", "19.00", 0));
+        gateway.GatewayUrl = "https://sandbox.sslcommerz.com/gwprocess/v4/gw.php?Q=test";
+        var service = CreateService(db, billing, gateway, new SslCommerzOptions
+        {
+            StoreId = "sandbox-store",
+            StorePassword = "sandbox-secret",
+            Sandbox = true,
+            CallbackBaseUrl = "https://api.example.test",
+            PosReturnUrl = "https://pos.example.test"
+        });
+        var sale = CreateCheckoutRequest() with
+        {
+            PartyId = party.Id,
+            CurrencyCode = "BDT",
+            PointsToRedeem = 100
+        };
+
+        await service.StartCommerceOrderAsync(
+            56,
+            88,
+            new StartSslCommerzPaymentRequest(
+                sale,
+                new SslCommerzCustomerDetails(
+                    "customer@example.test",
+                    "01712345678",
+                    "1 Main Street",
+                    "Dhaka",
+                    "1000",
+                    "Bangladesh")),
+            CancellationToken.None);
+
+        Assert.Equal(19m, gateway.Initiation?.Amount);
+        Assert.Equal(19m, (await db.PosGatewayPayments.SingleAsync()).Amount);
+    }
+
     private static AppDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()

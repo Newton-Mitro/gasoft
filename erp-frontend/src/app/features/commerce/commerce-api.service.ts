@@ -43,6 +43,8 @@ export interface Invoice {
   currencyCode: string;
   grandTotal: number;
   status: string;
+  customerName?: string | null;
+  customerNumber?: string | null;
   lines: Array<{ description: string; quantity: number; grossAmount: number }>;
 }
 
@@ -65,6 +67,11 @@ export interface CommerceStoreSettings {
   cashOnDeliveryEnabled: boolean;
   sslCommerzEnabled: boolean;
   stripeEnabled: boolean;
+  taxCalculationEnabled: boolean;
+  couponsEnabled: boolean;
+  loyaltyEnabled: boolean;
+  customerAccountsEnabled: boolean;
+  deliveryMethodsEnabled: boolean;
   deliveryMethods: CommerceDeliveryMethod[];
   coupons: CommerceCoupon[];
 }
@@ -104,6 +111,11 @@ export interface PublicStore {
   sslCommerzEnabled: boolean;
   stripeEnabled: boolean;
   products: StoreProduct[];
+  taxCalculationEnabled: boolean;
+  couponsEnabled: boolean;
+  loyaltyEnabled: boolean;
+  customerAccountsEnabled: boolean;
+  deliveryMethodsEnabled: boolean;
 }
 
 export interface CommerceOrderLine {
@@ -222,6 +234,12 @@ export class CommerceApiService {
     return this.http.get<Invoice[]>(`/api/v1/companies/${companyId}/sales-invoices`);
   }
 
+  getInvoicesPage(companyId: number, page: number, pageSize: number): Observable<PagedResult<Invoice>> {
+    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    return this.http.get<unknown>(`/api/v1/companies/${companyId}/sales-invoices/page`, { params })
+      .pipe(map(result => parsePagedResult(result, isInvoice, 'sales invoices')));
+  }
+
   getCommerceStoreSettings(companyId: number): Observable<CommerceStoreSettings> {
     return this.http.get<CommerceStoreSettings>(`/api/v1/companies/${companyId}/commerce/store`);
   }
@@ -231,7 +249,8 @@ export class CommerceApiService {
     settings: Pick<
       CommerceStoreSettings,
       'storeSlug' | 'isEnabled' | 'cashOnDeliveryEnabled' | 'sslCommerzEnabled' | 'stripeEnabled'
-      | 'deliveryMethods' | 'coupons'
+      | 'deliveryMethods' | 'coupons' | 'taxCalculationEnabled' | 'couponsEnabled' | 'loyaltyEnabled'
+      | 'customerAccountsEnabled' | 'deliveryMethodsEnabled'
     >,
   ): Observable<CommerceStoreSettings> {
     return this.http.put<CommerceStoreSettings>(`/api/v1/companies/${companyId}/commerce/store`, settings);
@@ -370,6 +389,22 @@ function isCommerceOrder(value: unknown): value is CommerceOrder {
     typeof order['createdAt'] === 'string' &&
     Array.isArray(order['lines']) &&
     order['lines'].every(isCommerceOrderLine);
+}
+
+function isInvoice(value: unknown): value is Invoice {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const invoice = value as Record<string, unknown>;
+  return Number.isSafeInteger(invoice['id']) &&
+    Number.isSafeInteger(invoice['partyId']) &&
+    typeof invoice['invoiceNumber'] === 'string' &&
+    typeof invoice['invoiceDate'] === 'string' &&
+    typeof invoice['dueDate'] === 'string' &&
+    typeof invoice['currencyCode'] === 'string' &&
+    isFiniteNumber(invoice['grandTotal']) &&
+    typeof invoice['status'] === 'string' &&
+    Array.isArray(invoice['lines']) &&
+    (invoice['customerName'] === undefined || invoice['customerName'] === null || typeof invoice['customerName'] === 'string') &&
+    (invoice['customerNumber'] === undefined || invoice['customerNumber'] === null || typeof invoice['customerNumber'] === 'string');
 }
 
 function isCommerceOrderLine(value: unknown): boolean {

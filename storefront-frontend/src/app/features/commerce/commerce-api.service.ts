@@ -33,6 +33,11 @@ export interface PublicStore {
   products: StoreProduct[];
   deliveryMethods?: DeliveryMethod[] | null;
   homeCountryCode?: string | null;
+  taxCalculationEnabled?: boolean;
+  couponsEnabled?: boolean;
+  loyaltyEnabled?: boolean;
+  customerAccountsEnabled?: boolean;
+  deliveryMethodsEnabled?: boolean;
 }
 
 export interface CommerceOrderLine {
@@ -60,6 +65,11 @@ export interface CommerceCheckoutQuote {
   shippingTotal: number;
   taxTotal: number;
   grandTotal: number;
+  availablePoints?: number;
+  pointsRedeemed?: number;
+  pointsRedemptionAmount?: number;
+  pointsEarned?: number;
+  maxRedeemablePoints?: number;
   deliveryMethod: string;
   couponCode: string | null;
   taxComponents: CommerceTaxComponent[];
@@ -71,6 +81,11 @@ export interface CommerceCheckoutQuoteRequest {
   deliveryMethod: string;
   couponCode: string | null;
   lines: CreateCommerceOrder['lines'];
+  pointsToRedeem?: number;
+}
+
+export interface StoreCustomerLoyaltyBalance {
+  availablePoints: number;
 }
 
 export interface CommerceOrder {
@@ -119,6 +134,7 @@ export interface CreateCommerceOrder {
   deliveryMethod: string;
   couponCode: string | null;
   expectedGrandTotal?: number;
+  pointsToRedeem?: number;
   lines: Array<{ productId: number; quantity: number; variantOptions: Record<string, string> }>;
 }
 
@@ -169,10 +185,30 @@ export class CommerceApiService {
     return this.http.post<CommerceOrder>(`/api/v1/public/stores/${encodeURIComponent(slug)}/orders`, order);
   }
 
-  getCheckoutQuote(slug: string, request: CommerceCheckoutQuoteRequest): Observable<CommerceCheckoutQuote> {
+  getCheckoutQuote(
+    slug: string,
+    request: CommerceCheckoutQuoteRequest,
+    accessToken?: string,
+  ): Observable<CommerceCheckoutQuote> {
+    const accountPath = `/api/v1/public/stores/${encodeURIComponent(slug)}/account/quote`;
+    if (accessToken) {
+      return this.http.post<CommerceCheckoutQuote>(accountPath, request, {
+        headers: this.customerAuthorization(accessToken),
+      });
+    }
     return this.http.post<CommerceCheckoutQuote>(
       `/api/v1/public/stores/${encodeURIComponent(slug)}/quote`,
       request,
+    );
+  }
+
+  getStoreCustomerLoyalty(
+    slug: string,
+    accessToken: string,
+  ): Observable<StoreCustomerLoyaltyBalance> {
+    return this.http.get<StoreCustomerLoyaltyBalance>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/account/loyalty`,
+      { headers: this.customerAuthorization(accessToken) },
     );
   }
 

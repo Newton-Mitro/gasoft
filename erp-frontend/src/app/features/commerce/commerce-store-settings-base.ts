@@ -6,7 +6,8 @@ import { apiErrorMessage } from './api-error';
 export type CommerceStoreSettingsUpdate = Pick<
   CommerceStoreSettings,
   'storeSlug' | 'isEnabled' | 'cashOnDeliveryEnabled' | 'sslCommerzEnabled' | 'stripeEnabled' |
-  'deliveryMethods' | 'coupons'
+  'deliveryMethods' | 'coupons' | 'taxCalculationEnabled' | 'couponsEnabled' | 'loyaltyEnabled' |
+  'customerAccountsEnabled' | 'deliveryMethodsEnabled'
 >;
 
 export abstract class CommerceStoreSettingsBase extends CommercePageBase {
@@ -19,6 +20,11 @@ export abstract class CommerceStoreSettingsBase extends CommercePageBase {
     stripeEnabled: false,
     deliveryMethods: [{ name: 'Standard delivery', charge: 0 }],
     coupons: [],
+    taxCalculationEnabled: true,
+    couponsEnabled: true,
+    loyaltyEnabled: true,
+    customerAccountsEnabled: true,
+    deliveryMethodsEnabled: true,
   };
   saving = false;
 
@@ -32,6 +38,11 @@ export abstract class CommerceStoreSettingsBase extends CommercePageBase {
       stripeEnabled: settings.stripeEnabled,
       deliveryMethods: settings.deliveryMethods,
       coupons: settings.coupons,
+      taxCalculationEnabled: settings.taxCalculationEnabled,
+      couponsEnabled: settings.couponsEnabled,
+      loyaltyEnabled: settings.loyaltyEnabled,
+      customerAccountsEnabled: settings.customerAccountsEnabled,
+      deliveryMethodsEnabled: settings.deliveryMethodsEnabled,
     };
   }
 

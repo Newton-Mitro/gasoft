@@ -723,11 +723,26 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("CouponsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("CouponsJson")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text")
                         .HasDefaultValue("[]");
+
+                    b.Property<bool>("CustomerAccountsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("DeliveryMethodsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<string>("DeliveryMethodsJson")
                         .IsRequired()
@@ -737,6 +752,11 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("boolean");
+
+                    b.Property<bool>("LoyaltyEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<bool>("SslCommerzEnabled")
                         .HasColumnType("boolean");
@@ -748,6 +768,11 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("StripeEnabled")
                         .HasColumnType("boolean");
+
+                    b.Property<bool>("TaxCalculationEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint");

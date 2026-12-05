@@ -15,10 +15,16 @@ public interface ICommerceStoreService
     Task<PublicCommerceOrderDto> CreateOrderAsync(
         string storeSlug,
         CreateCommerceOrderRequest request,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? authenticatedCustomerEmail = null);
     Task<CommerceCheckoutQuoteDto> GetCheckoutQuoteAsync(
         string storeSlug,
         CommerceCheckoutQuoteRequest request,
+        CancellationToken cancellationToken,
+        string? authenticatedCustomerEmail = null);
+    Task<long> GetLoyaltyPointsAsync(
+        string storeSlug,
+        string authenticatedCustomerEmail,
         CancellationToken cancellationToken);
     Task<PublicCommerceOrderDto?> GetPublicOrderAsync(
         string storeSlug,

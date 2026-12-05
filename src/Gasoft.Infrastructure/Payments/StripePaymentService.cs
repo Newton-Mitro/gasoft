@@ -89,11 +89,12 @@ public sealed class StripePaymentService(
             saleRequest.Lines,
             saleRequest.DiscountType,
             saleRequest.DiscountValue,
-            saleRequest.PointsToRedeem);
+            saleRequest.PointsToRedeem,
+            commerceOrderId);
         var quote = commerceOrderId.HasValue
             ? await billing.GetCommerceSaleQuoteAsync(companyId, quoteRequest, cancellationToken)
             : await billing.GetPosSaleQuoteAsync(companyId, quoteRequest, cancellationToken);
-        if (commerceOrderGrandTotal.HasValue && quote.GrandTotal != commerceOrderGrandTotal.Value)
+        if (commerceOrderGrandTotal.HasValue && quote.AmountDue != commerceOrderGrandTotal.Value)
             errors["sale"] = ["The checkout total changed. Refresh the quote before starting payment."];
 
         var amountToCollect = quote.AmountDue;

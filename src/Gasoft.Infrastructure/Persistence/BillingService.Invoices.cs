@@ -136,7 +136,13 @@ public sealed partial class BillingService
         var currency = await GetCurrencyAsync(request.CurrencyCode, cancellationToken);
         ValidateFunctionalExchangeRate(currency.Code, company.FunctionalCurrencyCode, request.ExchangeRate);
         var lines = await BuildLinesAsync(
-            companyId, request.InvoiceDate, request.CurrencyCode, request.Lines, true, cancellationToken);
+            companyId,
+            request.InvoiceDate,
+            request.CurrencyCode,
+            request.Lines,
+            true,
+            cancellationToken,
+            applySalesTaxFeature: false);
         invoice.CustomerId = request.PartyId;
         invoice.InvoiceNumber = number;
         invoice.InvoiceDate = request.InvoiceDate;

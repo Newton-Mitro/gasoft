@@ -29,6 +29,7 @@ export class PartyService {
 
   getPage(page: number, pageSize: number, partyKind?: PartyKind | null): Observable<PagedResult<Party>> {
     let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    if (this.api.currentCompanyId) params = params.set('companyId', this.api.currentCompanyId);
     if (partyKind === 'customer') params = params.set('isCustomer', true);
     if (partyKind === 'supplier') params = params.set('isSupplier', true);
     return this.api.get<unknown>(`${ENDPOINT}/page`, false, params)
@@ -69,9 +70,16 @@ function isParty(value: unknown): value is Party {
     typeof row['isSupplier'] === 'boolean' &&
     isOptionalString(row['email']) &&
     isOptionalString(row['phone']) &&
-    isOptionalString(row['defaultCurrencyCode']);
+    isOptionalString(row['defaultCurrencyCode']) &&
+    isOptionalLoyaltyPoints(row['loyaltyPoints']);
 }
 
 function isOptionalString(value: unknown): value is string | null {
   return value === null || typeof value === 'string';
+}
+
+function isOptionalLoyaltyPoints(value: unknown): value is number | null | undefined {
+  return value === undefined ||
+    value === null ||
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }

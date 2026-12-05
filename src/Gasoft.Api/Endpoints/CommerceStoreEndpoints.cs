@@ -209,6 +209,57 @@ public static class CommerceStoreEndpoints
             return orders is null ? Results.NotFound() : Results.Ok(orders);
         }).RequireAuthorization("StoreCustomer");
 
+        customerAccounts.MapGet("/loyalty", async (
+            string storeSlug,
+            ClaimsPrincipal user,
+            ICommerceCustomerAccountService accountService,
+            ICommerceStoreService storeService,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryGetStoreCustomerClaims(user, out var userId, out var tenantId, out var companyId, out var email))
+                return Results.Unauthorized();
+            if (!await accountService.CanAccessStoreAsync(
+                    storeSlug, userId, tenantId, companyId, cancellationToken))
+                return Results.NotFound();
+
+            var points = await storeService.GetLoyaltyPointsAsync(storeSlug, email, cancellationToken);
+            return Results.Ok(new StoreCustomerLoyaltyBalanceDto(points));
+        }).RequireAuthorization("StoreCustomer");
+
+        customerAccounts.MapPost("/quote", async (
+            string storeSlug,
+            CommerceCheckoutQuoteRequest request,
+            ClaimsPrincipal user,
+            ICommerceCustomerAccountService accountService,
+            ICommerceStoreService storeService,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryGetStoreCustomerClaims(user, out var userId, out var tenantId, out var companyId, out var email))
+                return Results.Unauthorized();
+            if (!await accountService.CanAccessStoreAsync(
+                    storeSlug, userId, tenantId, companyId, cancellationToken))
+                return Results.NotFound();
+
+            try
+            {
+                return Results.Ok(await storeService.GetCheckoutQuoteAsync(
+                    storeSlug, request, cancellationToken, email));
+            }
+            catch (CommerceOrderValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors);
+            }
+            catch (BillingValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors);
+            }
+            catch (CommerceStoreNotFoundException)
+            {
+                return Results.NotFound();
+            }
+        })
+        .RequireAuthorization("StoreCustomer");
+
         customerAccounts.MapPost("/orders", async (
             string storeSlug,
             CreateCommerceOrderRequest request,
@@ -217,10 +268,7 @@ public static class CommerceStoreEndpoints
             ICommerceStoreService storeService,
             CancellationToken cancellationToken) =>
         {
-            if (!long.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
-                !long.TryParse(user.FindFirstValue("tenant_id"), out var tenantId) ||
-                !long.TryParse(user.FindFirstValue("company_id"), out var companyId) ||
-                user.FindFirstValue(ClaimTypes.Email) is not { Length: > 0 } email)
+            if (!TryGetStoreCustomerClaims(user, out var userId, out var tenantId, out var companyId, out var email))
                 return Results.Unauthorized();
             if (!await accountService.CanAccessStoreAsync(
                     storeSlug,
@@ -234,7 +282,8 @@ public static class CommerceStoreEndpoints
                 storeSlug,
                 request with { Email = email },
                 storeService,
-                cancellationToken);
+                cancellationToken,
+                email);
         })
         .RequireAuthorization("StoreCustomer");
 
@@ -381,11 +430,13 @@ public static class CommerceStoreEndpoints
         string storeSlug,
         CreateCommerceOrderRequest request,
         ICommerceStoreService service,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? authenticatedCustomerEmail = null)
     {
         try
         {
-            var order = await service.CreateOrderAsync(storeSlug, request, cancellationToken);
+            var order = await service.CreateOrderAsync(
+                storeSlug, request, cancellationToken, authenticatedCustomerEmail);
             return Results.Created(
                 $"/api/v1/public/stores/{storeSlug}/orders/{order.OrderNumber}",
                 order);
@@ -430,5 +481,22 @@ public static class CommerceStoreEndpoints
         {
             return Results.Problem(exception.Message, statusCode: StatusCodes.Status502BadGateway);
         }
+    }
+
+    private static bool TryGetStoreCustomerClaims(
+        ClaimsPrincipal user,
+        out long userId,
+        out long tenantId,
+        out long companyId,
+        out string email)
+    {
+        email = user.FindFirstValue(ClaimTypes.Email) ?? "";
+        userId = 0;
+        tenantId = 0;
+        companyId = 0;
+        return long.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId) &&
+               long.TryParse(user.FindFirstValue("tenant_id"), out tenantId) &&
+               long.TryParse(user.FindFirstValue("company_id"), out companyId) &&
+               email.Length > 0;
     }
 }

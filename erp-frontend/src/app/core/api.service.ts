@@ -6,6 +6,10 @@ import { AuthService } from './auth.service';
 export class ApiService {
   constructor(private readonly http: HttpClient, private readonly auth: AuthService) {}
 
+  get currentCompanyId(): number | null {
+    return this.auth.companyId();
+  }
+
   companyUrl(path: string): string {
     const companyId = this.auth.companyId();
     if (!companyId) throw new Error('Choose a company before loading company data.');

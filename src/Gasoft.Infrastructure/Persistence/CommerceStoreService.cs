@@ -77,7 +77,7 @@ public sealed class CommerceStoreService(
         if (request.SslCommerzEnabled && company.FunctionalCurrencyCode != "BDT")
             errors["sslCommerzEnabled"] = ["SSLCOMMERZ currently supports stores with BDT functional currency."];
         var deliveryMethods = ValidateDeliveryMethods(
-            request.DeliveryMethods ?? (settings is null ? [] : GetDeliveryMethods(settings)),
+            request.DeliveryMethods ?? (settings is null ? [] : GetConfiguredDeliveryMethods(settings)),
             errors);
         var coupons = ValidateCoupons(
             request.Coupons ?? (settings is null ? [] : GetCoupons(settings)),
@@ -109,6 +109,11 @@ public sealed class CommerceStoreService(
         settings.CashOnDeliveryEnabled = request.CashOnDeliveryEnabled;
         settings.SslCommerzEnabled = request.SslCommerzEnabled;
         settings.StripeEnabled = request.StripeEnabled;
+        settings.TaxCalculationEnabled = request.TaxCalculationEnabled ?? settings.TaxCalculationEnabled;
+        settings.CouponsEnabled = request.CouponsEnabled ?? settings.CouponsEnabled;
+        settings.LoyaltyEnabled = request.LoyaltyEnabled ?? settings.LoyaltyEnabled;
+        settings.CustomerAccountsEnabled = request.CustomerAccountsEnabled ?? settings.CustomerAccountsEnabled;
+        settings.DeliveryMethodsEnabled = request.DeliveryMethodsEnabled ?? settings.DeliveryMethodsEnabled;
         settings.DeliveryMethodsJson = JsonSerializer.Serialize(deliveryMethods, JsonOptions);
         settings.CouponsJson = JsonSerializer.Serialize(coupons, JsonOptions);
         try
@@ -189,7 +194,14 @@ public sealed class CommerceStoreService(
                 ? null
                 : $"/api/v1/public/stores/{Uri.EscapeDataString(store.Settings.StoreSlug)}/logo?v={Uri.EscapeDataString(store.Company.LogoUrl)}",
             GetDeliveryMethods(store.Settings),
-            ToCountryCode(store.Company.Country));
+            ToCountryCode(store.Company.Country))
+        {
+            TaxCalculationEnabled = store.Settings.TaxCalculationEnabled,
+            CouponsEnabled = store.Settings.CouponsEnabled,
+            LoyaltyEnabled = store.Settings.LoyaltyEnabled,
+            CustomerAccountsEnabled = store.Settings.CustomerAccountsEnabled,
+            DeliveryMethodsEnabled = store.Settings.DeliveryMethodsEnabled
+        };
     }
 
     public async Task<string?> GetStoreLogoUrlAsync(
@@ -203,10 +215,20 @@ public sealed class CommerceStoreService(
     public async Task<PublicCommerceOrderDto> CreateOrderAsync(
         string storeSlug,
         CreateCommerceOrderRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? authenticatedCustomerEmail = null)
     {
         var store = await ResolveStoreAsync(storeSlug, cancellationToken)
             ?? throw new CommerceStoreNotFoundException("This store is unavailable.");
+        if (!string.IsNullOrWhiteSpace(authenticatedCustomerEmail))
+            request = request with { Email = authenticatedCustomerEmail };
+        if (request.PointsToRedeem < 0)
+            throw LoyaltyValidationError("Points to redeem cannot be negative.");
+        if (!store.Settings.LoyaltyEnabled && request.PointsToRedeem > 0)
+            throw LoyaltyValidationError("Loyalty points are disabled for this store.");
+        if (request.PointsToRedeem > 0 && string.IsNullOrWhiteSpace(authenticatedCustomerEmail))
+            throw LoyaltyValidationError("Sign in to your store account to redeem loyalty points.");
+
         var paymentMethod = NormalizePaymentMethod(request.PaymentMethod);
         if (paymentMethod is not ("CashOnDelivery" or "SslCommerz" or "Stripe") ||
             paymentMethod == "CashOnDelivery" && !store.Settings.CashOnDeliveryEnabled ||
@@ -243,6 +265,18 @@ public sealed class CommerceStoreService(
                 $"SELECT 1 FROM \"CommerceStoreSettings\" WHERE \"TenantId\" = {store.Company.TenantId} AND \"CompanyId\" = {store.Company.Id} FOR UPDATE",
                 cancellationToken);
         }
+        var customer = await db.Parties.IgnoreQueryFilters().FirstOrDefaultAsync(
+            party => party.TenantId == store.Company.TenantId &&
+                     party.IsCustomer &&
+                     party.Email != null &&
+                     party.Email.ToLower() == fields.Email.ToLower(),
+            cancellationToken);
+        if (request.PointsToRedeem > 0 && customer is not null && db.Database.IsNpgsql())
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM \"Parties\" WHERE \"TenantId\" = {store.Company.TenantId} AND \"Id\" = {customer.Id} FOR UPDATE",
+                cancellationToken);
+        }
         var prepared = await PrepareCheckoutAsync(
             store,
             requestedLines,
@@ -250,7 +284,9 @@ public sealed class CommerceStoreService(
             fields.Region,
             deliveryMethod,
             request.CouponCode,
-            cancellationToken);
+            cancellationToken,
+            string.IsNullOrWhiteSpace(authenticatedCustomerEmail) ? null : customer?.Id,
+            request.PointsToRedeem);
         var posSettings = prepared.PosSettings;
         var saleDate = prepared.SaleDate;
         deliveryMethod = prepared.DeliveryMethod;
@@ -260,16 +296,12 @@ public sealed class CommerceStoreService(
         var discountTotal = prepared.DiscountTotal;
         var saleLines = prepared.SaleLines;
         var quote = prepared.Quote;
-        if (request.ExpectedGrandTotal.HasValue && request.ExpectedGrandTotal.Value != quote.GrandTotal)
+        if (request.ExpectedGrandTotal.HasValue && request.ExpectedGrandTotal.Value != quote.AmountDue)
             throw new CommerceOrderValidationException(new Dictionary<string, string[]>
             {
                 ["quote"] = ["The checkout total changed. Refresh the quote before placing your order."]
             });
 
-        var customer = await db.Parties.FirstOrDefaultAsync(
-            party => party.IsCustomer && party.Email != null &&
-                     party.Email.ToLower() == fields.Email.ToLower(),
-            cancellationToken);
         if (customer is null)
         {
             customer = new Party
@@ -329,11 +361,15 @@ public sealed class CommerceStoreService(
             posSettings.CostOfGoodsSoldAccountId,
             DiscountType: discountTotal > 0 ? "Fixed" : "None",
             DiscountValue: discountTotal,
+            PointsToRedeem: request.PointsToRedeem,
             LoyaltyLiabilityAccountId: posSettings.LoyaltyLiabilityAccountId ?? 0,
             LoyaltyExpenseAccountId: posSettings.LoyaltyExpenseAccountId ?? 0,
-            ApplyLoyaltyRewards: false,
+            ApplyLoyaltyRewards: store.Settings.LoyaltyEnabled &&
+                !string.IsNullOrWhiteSpace(authenticatedCustomerEmail),
             ShippingRevenueAccountId: shippingRevenueAccountId,
-            ShippingRevenueAmount: deliveryMethod.Charge);
+            ShippingRevenueAmount: deliveryMethod.Charge,
+            TaxCalculationEnabledAtCheckout: store.Settings.TaxCalculationEnabled,
+            LoyaltyEnabledAtCheckout: store.Settings.LoyaltyEnabled);
         var now = DateTimeOffset.UtcNow;
         var order = new CommerceOrder
         {
@@ -360,7 +396,7 @@ public sealed class CommerceStoreService(
             ShippingTotal = deliveryMethod.Charge,
             TaxTotal = quote.TaxTotal,
             TaxBreakdownJson = JsonSerializer.Serialize(quote.TaxComponents ?? [], JsonOptions),
-            GrandTotal = quote.GrandTotal,
+            GrandTotal = quote.AmountDue,
             DeliveryMethod = deliveryMethod.Name,
             CouponCode = coupon?.Code,
             LinesJson = JsonSerializer.Serialize(lineDtos, JsonOptions),
@@ -433,10 +469,21 @@ public sealed class CommerceStoreService(
     public async Task<CommerceCheckoutQuoteDto> GetCheckoutQuoteAsync(
         string storeSlug,
         CommerceCheckoutQuoteRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? authenticatedCustomerEmail = null)
     {
         var store = await ResolveStoreAsync(storeSlug, cancellationToken)
             ?? throw new CommerceStoreNotFoundException("This store is unavailable.");
+        if (request.PointsToRedeem < 0)
+            throw LoyaltyValidationError("Points to redeem cannot be negative.");
+        if (!store.Settings.LoyaltyEnabled && request.PointsToRedeem > 0)
+            throw LoyaltyValidationError("Loyalty points are disabled for this store.");
+        if (request.PointsToRedeem > 0 && string.IsNullOrWhiteSpace(authenticatedCustomerEmail))
+            throw LoyaltyValidationError("Sign in to your store account to redeem loyalty points.");
+
+        var customer = string.IsNullOrWhiteSpace(authenticatedCustomerEmail)
+            ? null
+            : await FindStoreCustomerAsync(store, authenticatedCustomerEmail, cancellationToken);
         var destination = ValidateTaxDestination(request.CountryCode, request.Region);
         var requestedLines = ValidateLines(request.Lines);
         var deliveryMethod = GetDeliveryMethods(store.Settings)
@@ -457,7 +504,20 @@ public sealed class CommerceStoreService(
             destination.Region,
             deliveryMethod,
             request.CouponCode,
-            cancellationToken);
+            cancellationToken,
+            customer?.Id,
+            request.PointsToRedeem);
+
+        var pointsEarned = string.IsNullOrWhiteSpace(authenticatedCustomerEmail)
+            ? 0
+            : prepared.Quote.PointsEarned > 0
+                ? prepared.Quote.PointsEarned
+                : decimal.ToInt64(decimal.Floor(Math.Max(
+                    0,
+                    prepared.Quote.NetTotal - prepared.Quote.PointsRedemptionAmount)));
+        var maxRedeemablePoints = Math.Min(
+            prepared.Quote.AvailablePoints,
+            decimal.ToInt64(decimal.Floor(prepared.Quote.GrandTotal * 100m)));
 
         return new CommerceCheckoutQuoteDto(
             store.Company.FunctionalCurrencyCode,
@@ -465,10 +525,46 @@ public sealed class CommerceStoreService(
             prepared.DiscountTotal,
             prepared.DeliveryMethod.Charge,
             prepared.Quote.TaxTotal,
-            prepared.Quote.GrandTotal,
+            prepared.Quote.AmountDue,
             prepared.DeliveryMethod.Name,
             prepared.Coupon?.Code,
-            prepared.Quote.TaxComponents ?? []);
+            prepared.Quote.TaxComponents ?? [])
+        {
+            AvailablePoints = prepared.Quote.AvailablePoints,
+            PointsRedeemed = prepared.Quote.PointsRedeemed,
+            PointsRedemptionAmount = prepared.Quote.PointsRedemptionAmount,
+            PointsEarned = pointsEarned,
+            MaxRedeemablePoints = maxRedeemablePoints
+        };
+    }
+
+    public async Task<long> GetLoyaltyPointsAsync(
+        string storeSlug,
+        string authenticatedCustomerEmail,
+        CancellationToken cancellationToken)
+    {
+        var store = await ResolveStoreAsync(storeSlug, cancellationToken)
+            ?? throw new CommerceStoreNotFoundException("This store is unavailable.");
+        if (!store.Settings.LoyaltyEnabled) return 0;
+        var customer = await FindStoreCustomerAsync(store, authenticatedCustomerEmail, cancellationToken);
+        if (customer is null) return 0;
+
+        var balance = await db.LoyaltyPointTransactions.IgnoreQueryFilters()
+            .Where(transaction =>
+                transaction.TenantId == store.Company.TenantId &&
+                transaction.CompanyId == store.Company.Id &&
+                transaction.PartyId == customer.Id)
+            .GroupBy(_ => 1)
+            .Select(group => group.Sum(transaction =>
+                transaction.Type == "Earn" ? transaction.Points : -transaction.Points))
+            .SingleOrDefaultAsync(cancellationToken);
+        var reservations = await CommerceOrderLoyaltyReservations.GetReservedPointsByPartyAsync(
+            db,
+            store.Company.TenantId,
+            store.Company.Id,
+            [customer.Id],
+            cancellationToken);
+        return Math.Max(0, balance - reservations.GetValueOrDefault(customer.Id));
     }
 
     public async Task<PublicCommerceOrderDto?> GetPublicOrderAsync(
@@ -496,6 +592,8 @@ public sealed class CommerceStoreService(
     {
         var store = await ResolveStoreAsync(storeSlug, cancellationToken)
             ?? throw new CommerceStoreNotFoundException("This store is unavailable.");
+        if (!store.Settings.CouponsEnabled)
+            return new CommerceCouponValidationDto(false, "Coupons are disabled for this store.", null, 0);
         var deliveryMethod = GetDeliveryMethods(store.Settings)
             .SingleOrDefault(method => string.Equals(
                 method.Name,
@@ -633,6 +731,7 @@ public sealed class CommerceStoreService(
 
         var checkout = JsonSerializer.Deserialize<CheckoutPosSaleRequest>(order.CheckoutRequestJson, JsonOptions)
             ?? throw new InvalidOperationException("The saved commerce checkout request is invalid.");
+        checkout = checkout with { LoyaltyReservationOrderId = order.Id };
         var paymentMethod = (order.PaymentMethod is "SslCommerz" or "Stripe") ? "Card" : "Cash";
         var sale = checkout with
         {
@@ -748,6 +847,20 @@ public sealed class CommerceStoreService(
                   tenant.Status == "active"
             select new ResolvedStore(company, settings))
             .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    private Task<Party?> FindStoreCustomerAsync(
+        ResolvedStore store,
+        string email,
+        CancellationToken cancellationToken)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        return db.Parties.IgnoreQueryFilters().FirstOrDefaultAsync(
+            party => party.TenantId == store.Company.TenantId &&
+                     party.IsCustomer &&
+                     party.Email != null &&
+                     party.Email.ToLower() == normalizedEmail,
+            cancellationToken);
     }
 
     private async Task EnsureCompanyAsync(long companyId, CancellationToken cancellationToken)
@@ -1034,6 +1147,14 @@ public sealed class CommerceStoreService(
 
     private static IReadOnlyList<CommerceDeliveryMethodDto> GetDeliveryMethods(CommerceStoreSettings settings)
     {
+        if (!settings.DeliveryMethodsEnabled)
+            return [new CommerceDeliveryMethodDto("Standard delivery", 0)];
+        return GetConfiguredDeliveryMethods(settings);
+    }
+
+    private static IReadOnlyList<CommerceDeliveryMethodDto> GetConfiguredDeliveryMethods(
+        CommerceStoreSettings settings)
+    {
         var methods = JsonSerializer.Deserialize<List<CommerceDeliveryMethodDto>>(
             settings.DeliveryMethodsJson,
             JsonOptions);
@@ -1048,6 +1169,8 @@ public sealed class CommerceStoreService(
     private static CommerceCouponDto? FindCoupon(CommerceStoreSettings settings, string? code)
     {
         if (string.IsNullOrWhiteSpace(code)) return null;
+        if (!settings.CouponsEnabled)
+            throw CouponValidationError("Coupons are disabled for this store.");
         var normalized = code.Trim().ToUpperInvariant();
         return GetCoupons(settings).SingleOrDefault(coupon => coupon.Code == normalized)
             ?? throw CouponValidationError("Enter a valid coupon code.");
@@ -1076,6 +1199,9 @@ public sealed class CommerceStoreService(
 
     private static CommerceOrderValidationException CouponValidationError(string message) =>
         new(new Dictionary<string, string[]> { ["couponCode"] = [message] });
+
+    private static CommerceOrderValidationException LoyaltyValidationError(string message) =>
+        new(new Dictionary<string, string[]> { ["pointsToRedeem"] = [message] });
 
     private static IReadOnlyDictionary<string, string> ValidateVariantSelection(
         IReadOnlyDictionary<string, string>? selection,
@@ -1200,8 +1326,15 @@ public sealed class CommerceStoreService(
             settings.CashOnDeliveryEnabled,
             settings.SslCommerzEnabled,
             settings.StripeEnabled,
-            GetDeliveryMethods(settings),
-            GetCoupons(settings));
+            GetConfiguredDeliveryMethods(settings),
+            GetCoupons(settings))
+        {
+            TaxCalculationEnabled = settings.TaxCalculationEnabled,
+            CouponsEnabled = settings.CouponsEnabled,
+            LoyaltyEnabled = settings.LoyaltyEnabled,
+            CustomerAccountsEnabled = settings.CustomerAccountsEnabled,
+            DeliveryMethodsEnabled = settings.DeliveryMethodsEnabled
+        };
 
     private static PublicCommerceOrderDto ToPublicOrderDto(
         CommerceOrder order,
@@ -1270,7 +1403,9 @@ public sealed class CommerceStoreService(
         string? destinationRegionCode,
         CommerceDeliveryMethodDto deliveryMethod,
         string? couponCode,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long? customerPartyId = null,
+        long pointsToRedeem = 0)
     {
         SetSystemPrincipal(store.Company.TenantId);
         var posSettings = await db.PosSettings.AsNoTracking()
@@ -1301,16 +1436,19 @@ public sealed class CommerceStoreService(
             });
 
         var saleDate = DateOnly.FromDateTime(DateTime.UtcNow);
-        var taxCodeIdsByProduct = new Dictionary<long, long[]>();
-        foreach (var item in items.Values)
+        var taxCodeIdsByProduct = items.Keys.ToDictionary(itemId => itemId, _ => Array.Empty<long>());
+        if (store.Settings.TaxCalculationEnabled)
         {
-            taxCodeIdsByProduct[item.Item.Id] = await ResolveTaxCodeIdsAsync(
-                store.Company,
-                item.Item.TaxCategoryId,
-                destinationCountryCode,
-                destinationRegionCode,
-                saleDate,
-                cancellationToken);
+            foreach (var item in items.Values)
+            {
+                taxCodeIdsByProduct[item.Item.Id] = await ResolveTaxCodeIdsAsync(
+                    store.Company,
+                    item.Item.TaxCategoryId,
+                    destinationCountryCode,
+                    destinationRegionCode,
+                    saleDate,
+                    cancellationToken);
+            }
         }
 
         var validatedOptions = new Dictionary<CreateCommerceOrderLineRequest, IReadOnlyDictionary<string, string>>();
@@ -1361,14 +1499,14 @@ public sealed class CommerceStoreService(
         var quote = await billing.GetCommerceSaleQuoteAsync(
             store.Company.Id,
             new PosSaleQuoteRequest(
-                null,
+                customerPartyId,
                 saleDate,
                 store.Company.FunctionalCurrencyCode,
                 1,
                 saleLines,
                 discountTotal > 0 ? "Fixed" : "None",
                 discountTotal,
-                0),
+                pointsToRedeem),
             cancellationToken);
 
         return new PreparedCheckout(

@@ -380,6 +380,14 @@ public sealed class SalesQuoteService(
         var number = quoteNumber?.Trim() ?? string.Empty;
         var company = await db.Companies.SingleOrDefaultAsync(item => item.Id == companyId, cancellationToken);
         if (company is null) throw new KeyNotFoundException("Company was not found.");
+        var taxCalculationEnabled = await db.CommerceStoreSettings.AsNoTracking()
+            .Where(settings => settings.CompanyId == companyId)
+            .Select(settings => (bool?)settings.TaxCalculationEnabled)
+            .SingleOrDefaultAsync(cancellationToken) ?? true;
+        if (!taxCalculationEnabled && !ignoreQuoteId.HasValue)
+            requestedLines = requestedLines
+                .Select(line => line with { TaxCodeId = null, TaxCodeIds = [] })
+                .ToArray();
         var currency = currencyCode?.Trim().ToUpperInvariant() ?? string.Empty;
         if (number.Length is 0 or > 40 || quoteDate == default || validUntil < quoteDate ||
             currency.Length != 3 || exchangeRate <= 0 || exchangeRate > 9_999_999_999.9999999999m ||

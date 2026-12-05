@@ -3,17 +3,21 @@ import { HotToastService } from '@ngxpert/hot-toast';
 import { of } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { CommerceApiService, CommerceOrder, Company } from './commerce-api.service';
+import { NotificationService } from '../../shared/services/notification.service';
 import { CommerceOrders } from './commerce-orders';
 
 describe('CommerceOrders fulfillment', () => {
   let requestedOrderPage: [number, number, number] | null;
+  let notifications: { confirm: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     requestedOrderPage = null;
+    notifications = { confirm: vi.fn().mockResolvedValue(false) };
     TestBed.configureTestingModule({
       imports: [CommerceOrders],
       providers: [
         { provide: AuthService, useValue: {} },
+        { provide: NotificationService, useValue: notifications },
         {
           provide: CommerceApiService,
           useValue: {
@@ -62,5 +66,33 @@ describe('CommerceOrders fulfillment', () => {
     expect(component.orderPage).toBe(2);
     expect(component.totalOrderCount).toBe(51);
     expect(component.orderTotalPages).toBe(2);
+  });
+
+  it('uses the SweetAlert confirmation before changing an order status', async () => {
+    const component = TestBed.createComponent(CommerceOrders).componentInstance;
+    component.company = {
+      id: 42,
+      code: 'ACME',
+      legalName: 'Acme',
+      functionalCurrencyCode: 'USD',
+    } satisfies Company;
+    const order = {
+      id: 7,
+      orderNumber: 'ORD-7',
+      status: 'Confirmed',
+      paymentMethod: 'Stripe',
+      paymentStatus: 'Paid',
+      currencyCode: 'USD',
+      grandTotal: 100,
+      lines: [],
+    } satisfies CommerceOrder;
+
+    await component.advanceOrder(order);
+
+    expect(notifications.confirm).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Start processing this order?',
+      confirmButtonText: 'Start processing',
+    }));
+    expect(component.saving).toBe(false);
   });
 });

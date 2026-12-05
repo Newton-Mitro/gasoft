@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { appBrandingConfig } from '../../app-branding.config';
 import { PageChange, PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { NotificationService } from '../../shared/services/notification.service';
 import { apiErrorMessage } from './api-error';
 import { CommerceOrder, CommerceStoreSettings } from './commerce-api.service';
 import { CommercePageBase } from './commerce-page-base';
@@ -11,11 +12,16 @@ import { CommercePageBase } from './commerce-page-base';
   selector: 'commerce-orders',
   imports: [CommonModule, PaginationComponent, RouterLink],
   host: { class: 'commerce-scope commerce-dashboard-scope' },
-  styleUrls: ['../../shared/styles/feature-page.css', './commerce-dashboard.css'],
+  styleUrls: ['../../shared/styles/feature-page.css', './commerce-dashboard.css', './commerce-orders.css'],
   templateUrl: './commerce-orders.html',
 })
 export class CommerceOrders extends CommercePageBase implements OnInit {
+  @ViewChild('orderDetailDialog') private orderDetailDialog!: ElementRef<HTMLDialogElement>;
+
+  private readonly notifications = inject(NotificationService);
+
   orders: CommerceOrder[] = [];
+  selectedOrder: CommerceOrder | null = null;
   storeSettings: CommerceStoreSettings | null = null;
   totalOrderCount = 0;
   orderPage = 1;
@@ -56,17 +62,46 @@ export class CommerceOrders extends CommercePageBase implements OnInit {
     return null;
   }
 
-  advanceOrder(order: CommerceOrder): void {
+  openOrderDetails(order: CommerceOrder): void {
+    this.selectedOrder = order;
+    this.orderDetailDialog.nativeElement.showModal();
+  }
+
+  closeOrderDetails(): void {
+    this.orderDetailDialog.nativeElement.close();
+  }
+
+  cancelOrderDetails(event: Event): void {
+    event.preventDefault();
+    this.closeOrderDetails();
+  }
+
+  onOrderDetailsClosed(): void {
+    this.selectedOrder = null;
+    this.changeDetector.markForCheck();
+  }
+
+  async advanceOrder(order: CommerceOrder): Promise<void> {
     const companyId = this.company?.id;
     const nextStatus = this.nextOrderStatus(order);
     if (!companyId || order.id === undefined || !nextStatus) return;
     const isCashOnDelivery = nextStatus === 'Confirmed' && order.paymentMethod === 'CashOnDelivery';
-    const confirmation = isCashOnDelivery
-      ? 'Confirm you collected the cash on delivery. The order will be marked paid and ready for processing.'
-      : nextStatus === 'Processing'
-        ? 'Start processing this paid order? Gasoft will post the sale and reduce inventory.'
-        : `Move this order to ${nextStatus}?`;
-    if (!window.confirm(confirmation)) return;
+    const confirmed = await this.notifications.confirm({
+      title: isCashOnDelivery
+        ? 'Confirm cash collection?'
+        : nextStatus === 'Processing'
+          ? 'Start processing this order?'
+          : `Move order to ${nextStatus}?`,
+      text: isCashOnDelivery
+        ? 'Confirm you collected the cash on delivery. The order will be marked paid and ready for processing.'
+        : nextStatus === 'Processing'
+          ? 'Processing posts the sale and reduces inventory.'
+          : `The order status will change to ${nextStatus}.`,
+      confirmButtonText: isCashOnDelivery ? 'Confirm payment' : nextStatus === 'Processing' ? 'Start processing' : `Mark ${nextStatus}`,
+      confirmButtonVariant: nextStatus === 'Processing' ? 'warning' : 'primary',
+      icon: nextStatus === 'Processing' ? 'warning' : 'question',
+    });
+    if (!confirmed) return;
     this.saving = true;
     this.api.updateCommerceOrderStatus(companyId, order.id, nextStatus, isCashOnDelivery).subscribe({
       next: () => {

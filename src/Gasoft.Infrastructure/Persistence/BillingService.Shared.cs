@@ -17,7 +17,9 @@ public sealed partial class BillingService
         string requestedCurrency,
         IReadOnlyList<CreateDocumentLineRequest> requestedLines,
         bool isSales,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool applySalesTaxFeature = true,
+        bool? taxCalculationEnabledOverride = null)
     {
         if (requestedLines is null || requestedLines.Count is < 1 or > 1000)
         {
@@ -25,6 +27,17 @@ public sealed partial class BillingService
         }
 
         var currency = await GetCurrencyAsync(requestedCurrency, cancellationToken);
+        var taxCalculationEnabled = taxCalculationEnabledOverride ??
+            (await db.CommerceStoreSettings.AsNoTracking()
+                .Where(settings => settings.CompanyId == companyId)
+                .Select(settings => (bool?)settings.TaxCalculationEnabled)
+                .SingleOrDefaultAsync(cancellationToken) ?? true);
+        if (isSales && applySalesTaxFeature && !taxCalculationEnabled)
+        {
+            requestedLines = requestedLines
+                .Select(line => line with { TaxCodeId = null, TaxCodeIds = [] })
+                .ToArray();
+        }
         var accountIds = requestedLines.Select(line => line.AccountId).Distinct().ToArray();
         var requiredAccountType = isSales ? "Revenue" : "Expense";
         var accounts = await (

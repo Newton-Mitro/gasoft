@@ -7,6 +7,7 @@ import { of, throwError } from 'rxjs';
 import { CommerceApiService, CommerceOrder, StoreProduct } from './commerce-api.service';
 import { CommerceCartService } from './commerce-cart.service';
 import { CommerceStorefront } from './commerce-storefront';
+import { StoreNotificationService } from '../../shared/services/store-notification.service';
 
 function createProducts(count: number): StoreProduct[] {
   return Array.from({ length: count }, (_, index) => {
@@ -62,9 +63,11 @@ describe('CommerceStorefront checkout', () => {
     getPublicStore: ReturnType<typeof vi.fn>;
     getPublicOrder: ReturnType<typeof vi.fn>;
     getStoreCustomerOrders: ReturnType<typeof vi.fn>;
+    getStoreCustomerLoyalty: ReturnType<typeof vi.fn>;
     createPublicOrder: ReturnType<typeof vi.fn>;
     getCheckoutQuote: ReturnType<typeof vi.fn>;
   };
+  let notifications: { confirm: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     routeState.snapshot.routeConfig.path = '';
@@ -74,15 +77,18 @@ describe('CommerceStorefront checkout', () => {
       getPublicStore: vi.fn(),
       getPublicOrder: vi.fn(),
       getStoreCustomerOrders: vi.fn(),
+      getStoreCustomerLoyalty: vi.fn().mockReturnValue(of({ availablePoints: 0 })),
       createPublicOrder: vi.fn(),
       getCheckoutQuote: vi.fn(),
     };
+    notifications = { confirm: vi.fn().mockResolvedValue(true) };
     TestBed.configureTestingModule({
       imports: [CommerceStorefront],
       providers: [
         provideHttpClient(),
         { provide: CommerceApiService, useValue: api },
         { provide: HotToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: StoreNotificationService, useValue: notifications },
         {
           provide: ActivatedRoute,
           useValue: routeState,
@@ -111,6 +117,49 @@ describe('CommerceStorefront checkout', () => {
 
     expect(page.checkoutStep).toBe(3);
     expect(page.checkoutMessage).toBe('');
+  });
+
+  it('asks before clearing the entire shopping bag', async () => {
+    page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
+    page.pointsToRedeem = 50;
+    notifications.confirm.mockResolvedValueOnce(false);
+
+    await page.clearCart();
+
+    expect(page.cart.size).toBe(1);
+    expect(page.pointsToRedeem).toBe(50);
+    expect(notifications.confirm).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Clear your bag?',
+      confirmButtonVariant: 'danger',
+    }));
+
+    await page.clearCart();
+
+    expect(page.cart.size).toBe(0);
+    expect(page.pointsToRedeem).toBe(0);
+  });
+
+  it('hides customer account entry points when accounts are disabled for the store', () => {
+    page.storeSlug = 'apple';
+    page.page = 'account';
+    page.loading = false;
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: [],
+      customerAccountsEnabled: false,
+    };
+    api.getPublicStore.mockReturnValue(of(page.store));
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.customer-account-button')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Accounts are unavailable.');
+    expect(fixture.nativeElement.textContent).toContain('guest checkout only');
   });
 
   it('loads a server-calculated tax quote before showing payment review', () => {
@@ -150,6 +199,56 @@ describe('CommerceStorefront checkout', () => {
     }));
     expect(page.checkoutQuote?.grandTotal).toBe(11.3);
     expect(page.checkoutStep).toBe(3);
+  });
+
+  it('uses the signed-in quote and applies the maximum redeemable points', () => {
+    page.storeSlug = 'apple';
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: createProducts(1),
+    };
+    page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
+    page.selectedDeliveryMethod = 'Standard delivery';
+    page.customerSession = { accessToken: 'customer-token', email: 'shopper@example.com', displayName: 'Shopper' };
+    api.getCheckoutQuote.mockImplementation((_slug: string, request: { pointsToRedeem?: number }) => of({
+      currencyCode: 'CAD',
+      subtotal: 10,
+      discountTotal: 0,
+      shippingTotal: 0,
+      taxTotal: 0,
+      grandTotal: 10 - (request.pointsToRedeem ?? 0) / 100,
+      availablePoints: 80,
+      pointsRedeemed: request.pointsToRedeem ?? 0,
+      pointsRedemptionAmount: (request.pointsToRedeem ?? 0) / 100,
+      pointsEarned: 10,
+      maxRedeemablePoints: 50,
+      deliveryMethod: 'Standard delivery',
+      couponCode: null,
+      taxComponents: [],
+    }));
+
+    page.refreshCheckoutQuote();
+    expect(api.getCheckoutQuote).toHaveBeenLastCalledWith(
+      'apple',
+      expect.objectContaining({ pointsToRedeem: 0 }),
+      'customer-token',
+    );
+    expect(page.checkoutQuote?.availablePoints).toBe(80);
+
+    page.redeemMaximumLoyaltyPoints(page.checkoutQuote!.maxRedeemablePoints!);
+
+    expect(page.pointsToRedeem).toBe(50);
+    expect(api.getCheckoutQuote).toHaveBeenLastCalledWith(
+      'apple',
+      expect.objectContaining({ pointsToRedeem: 50 }),
+      'customer-token',
+    );
+    expect(page.checkoutQuote?.pointsRedeemed).toBe(50);
   });
 
   it('requires a postal code before submitting an online payment', () => {
@@ -395,7 +494,7 @@ describe('CommerceStorefront checkout', () => {
       .toContain('Your bag is taking a breather.');
   });
 
-  it('clears the bag from the drawer and keeps the empty drawer open', () => {
+  it('clears the bag from the drawer after confirmation and keeps the empty drawer open', async () => {
     page.store = {
       storeSlug: 'apple',
       storeName: 'Apple Store',
@@ -410,12 +509,14 @@ describe('CommerceStorefront checkout', () => {
     page.loading = false;
     fixture.detectChanges();
 
-    fixture.nativeElement.querySelector('.cart-drawer-clear').click();
+    await page.clearCartFromDrawer();
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(page.cart.size).toBe(0);
     expect(page.cartDrawerOpen).toBe(true);
-    expect(fixture.nativeElement.querySelector('.cart-drawer-empty')).not.toBeNull();
+    expect(page.cartLines).toHaveLength(0);
   });
 
   it('renders checkout in the page instead of a modal', () => {

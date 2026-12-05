@@ -569,7 +569,7 @@
   :host .hero-kicker { gap: 7px; padding: 7px 10px; font-size: 7px; }
   :host .hero-copy > .store-eyebrow { margin-top: 18px; font-size: 7px; letter-spacing: 1px; }
   :host .hero-copy h1 { margin: 12px 0; font-size: clamp(40px, 10.6vw, 58px); letter-spacing: -2.5px; }
-  :host .hero-copy p { font-size: 10px; }
+  :host .hero-copy p { font-size: 12px; }
   :host .hero-actions { align-items: flex-start; flex-direction: column; gap: 13px; margin-top: 20px; }
   :host .hero-cta { min-height: 43px; font-size: 9px; }
   :host .hero-cta span { width: 27px; height: 27px; }

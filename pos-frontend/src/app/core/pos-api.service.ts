@@ -176,6 +176,8 @@ export interface PosSettings {
   costOfGoodsSoldAccountId: number | null;
   loyaltyLiabilityAccountId: number | null;
   loyaltyExpenseAccountId: number | null;
+  taxCalculationEnabled: boolean;
+  loyaltyEnabled: boolean;
 }
 
 export interface PosSaleLine {

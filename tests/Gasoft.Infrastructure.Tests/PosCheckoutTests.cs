@@ -48,6 +48,49 @@ public sealed class PosCheckoutTests
     }
 
     [Fact]
+    public async Task SalesTaxAndLoyaltyCanBeDisabledWithoutRewritingExistingPoints()
+    {
+        await using var db = CreateContext();
+        await SeedQuoteAsync(db, earnedPoints: 500);
+        db.CommerceStoreSettings.Add(new CommerceStoreSettings
+        {
+            TenantId = 12,
+            CompanyId = 56,
+            StoreSlug = "feature-test",
+            TaxCalculationEnabled = false,
+            LoyaltyEnabled = false
+        });
+        await db.SaveChangesAsync();
+        var service = new BillingService(
+            db,
+            new CurrentTenantStub(12, 34),
+            DispatchProxy.Create<IInventoryService, UnusedInventoryService>());
+        var request = new PosSaleQuoteRequest(
+            78,
+            new DateOnly(2026, 11, 29),
+            "USD",
+            1,
+            [new PosSaleLineRequest(90, "Item", 111, 987654, 1, 10)],
+            "None",
+            0,
+            0);
+
+        var quote = await service.GetPosSaleQuoteAsync(56, request, CancellationToken.None);
+        var redeemError = await Assert.ThrowsAsync<BillingValidationException>(() =>
+            service.GetPosSaleQuoteAsync(
+                56,
+                request with { PointsToRedeem = 1 },
+                CancellationToken.None));
+
+        Assert.Equal(0m, quote.TaxTotal);
+        Assert.Empty(quote.TaxComponents ?? []);
+        Assert.Equal(0, quote.AvailablePoints);
+        Assert.Equal(0, quote.PointsEarned);
+        Assert.Contains("pointsToRedeem", redeemError.Errors.Keys);
+        Assert.Equal(500, await db.LoyaltyPointTransactions.SumAsync(transaction => transaction.Points));
+    }
+
+    [Fact]
     public async Task QuoteRejectsRedeemingMorePointsThanAvailable()
     {
         await using var db = CreateContext();
@@ -72,6 +115,68 @@ public sealed class PosCheckoutTests
                 CancellationToken.None));
 
         Assert.Contains("pointsToRedeem", exception.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task QuoteExcludesReservedPointsButAllowsTheReservedOrderToRedeemThem()
+    {
+        await using var db = CreateContext();
+        await SeedQuoteAsync(db, earnedPoints: 500);
+        db.CommerceOrders.Add(new CommerceOrder
+        {
+            Id = 901,
+            TenantId = 12,
+            CompanyId = 56,
+            PartyId = 78,
+            StoreSlug = "test",
+            OrderNumber = "EC-RESERVED-1",
+            Status = "PendingPayment",
+            PaymentMethod = "Stripe",
+            PaymentStatus = "Initiated",
+            CustomerName = "Customer",
+            CustomerEmail = "customer@example.test",
+            CustomerPhone = "5551234567",
+            AddressLine1 = "1 Main Street",
+            City = "Toronto",
+            CountryCode = "CA",
+            CurrencyCode = "USD",
+            DeliveryMethod = "Standard delivery",
+            Subtotal = 20,
+            GrandTotal = 18,
+            LinesJson = "[]",
+            CheckoutRequestJson = "{\"pointsToRedeem\":200}",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+        var service = new BillingService(
+            db,
+            new CurrentTenantStub(12, 34),
+            DispatchProxy.Create<IInventoryService, UnusedInventoryService>());
+        var saleLines = new[] { new PosSaleLineRequest(90, "Item", 111, null, 2, 10) };
+
+        var otherSaleQuote = await service.GetPosSaleQuoteAsync(
+            56,
+            new PosSaleQuoteRequest(
+                78, new DateOnly(2026, 11, 29), "USD", 1, saleLines, "None", 0, 0),
+            CancellationToken.None);
+        var reservedOrderQuote = await service.GetCommerceSaleQuoteAsync(
+            56,
+            new PosSaleQuoteRequest(
+                78,
+                new DateOnly(2026, 11, 29),
+                "USD",
+                1,
+                saleLines,
+                "None",
+                0,
+                200,
+                LoyaltyReservationOrderId: 901),
+            CancellationToken.None);
+
+        Assert.Equal(300, otherSaleQuote.AvailablePoints);
+        Assert.Equal(500, reservedOrderQuote.AvailablePoints);
+        Assert.Equal(200, reservedOrderQuote.PointsRedeemed);
     }
 
     [Fact]

@@ -7,6 +7,7 @@ export interface Party {
   email: string | null;
   phone: string | null;
   defaultCurrencyCode: string | null;
+  loyaltyPoints?: number | null;
 }
 
 export interface PartyPayload {

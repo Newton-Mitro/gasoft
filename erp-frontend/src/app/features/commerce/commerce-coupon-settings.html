@@ -8,32 +8,55 @@
       <section class="page-heading"><div><p class="eyebrow">STORE PROMOTIONS</p><h1><i class="page-heading-icon fa-solid fa-ticket" aria-hidden="true"></i>Coupons</h1><p class="page-description">Manage fixed or percentage discounts, expiry dates, minimums, and usage caps.</p></div></section>
       <commerce-settings-nav />
       <section class="panel store-config-panel">
-        <div class="panel-heading"><div><h2>Coupon codes</h2><p>Customers can apply these codes during checkout.</p></div></div>
+        <div class="panel-heading"><div><h2>Coupon codes</h2><p>Add or edit codes below, then save to apply your changes at checkout.</p></div></div>
         <form class="store-config-form" (ngSubmit)="saveStoreSettings('Coupons saved.')">
-          <section class="commerce-settings-section" aria-label="Configured coupon codes">
-            @for (coupon of storeSettingsForm.coupons; track $index) {
-              <div class="commerce-config-row coupon-config-row">
-                <label class="form-field">Code<app-input [name]="'couponCode' + $index" required maxlength="40" [(ngModel)]="coupon.code" /></label>
-                <label class="form-field">Type<select [name]="'couponType' + $index" [(ngModel)]="coupon.discountType"><option value="percentage">Percent</option><option value="fixed">Fixed</option></select></label>
-                <label class="form-field">Discount<app-input [name]="'couponValue' + $index" type="number" min="0.01" step="0.01" [(ngModel)]="coupon.discountValue" /></label>
-                <label class="form-field">Minimum subtotal<app-input [name]="'couponMinimum' + $index" type="number" min="0" step="0.01" [(ngModel)]="coupon.minimumSubtotal" /></label>
-                <label class="form-field">Expires<app-input [name]="'couponExpiry' + $index" type="date" [(ngModel)]="coupon.expiresOn" /></label>
-                <label class="form-field">Usage limit<app-input [name]="'couponUsage' + $index" type="number" min="1" step="1" [(ngModel)]="coupon.usageLimit" /></label>
-                <button class="button secondary" type="button" (click)="removeCoupon($index)">Remove</button>
-              </div>
-            }
-            @if (!storeSettingsForm.coupons.length) {
-              <div class="empty-inline"><span class="empty-symbol">%</span><strong>No coupons yet</strong><p>Add a coupon below to offer checkout discounts.</p></div>
-            }
-            <div class="commerce-config-row coupon-config-row commerce-config-add">
+          <section class="coupon-builder" aria-labelledby="coupon-builder-title">
+            <div class="coupon-section-heading">
+              <span class="coupon-section-icon"><i class="fa-solid fa-plus" aria-hidden="true"></i></span>
+              <div><h3 id="coupon-builder-title">Create a coupon</h3><p>Set the discount, eligibility, and any usage limits.</p></div>
+            </div>
+            <div class="commerce-config-row coupon-config-row coupon-create-row">
               <label class="form-field">Code<app-input name="newCouponCode" maxlength="40" [(ngModel)]="couponDraft.code" placeholder="WELCOME10" /></label>
               <label class="form-field">Type<select name="newCouponType" [(ngModel)]="couponDraft.discountType"><option value="percentage">Percent</option><option value="fixed">Fixed</option></select></label>
-              <label class="form-field">Discount<app-input name="newCouponValue" type="number" min="0.01" step="0.01" [(ngModel)]="couponDraft.discountValue" /></label>
-              <label class="form-field">Minimum subtotal<app-input name="newCouponMinimum" type="number" min="0" step="0.01" [(ngModel)]="couponDraft.minimumSubtotal" /></label>
+              <label class="form-field">Discount<app-input name="newCouponValue" type="number" [(ngModel)]="couponDraft.discountValue" /></label>
+              <label class="form-field">Minimum subtotal<app-input name="newCouponMinimum" type="number" [(ngModel)]="couponDraft.minimumSubtotal" /></label>
               <label class="form-field">Expires<app-input name="newCouponExpiry" type="date" [(ngModel)]="couponDraft.expiresOn" /></label>
-              <label class="form-field">Usage limit<app-input name="newCouponUsage" type="number" min="1" step="1" [(ngModel)]="couponDraft.usageLimit" /></label>
-              <button class="button secondary" type="button" (click)="addCoupon()">Add coupon</button>
+              <label class="form-field">Usage limit<app-input name="newCouponUsage" type="number" [(ngModel)]="couponDraft.usageLimit" /></label>
+              <button class="button secondary" type="button" (click)="addCoupon()"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add coupon</button>
             </div>
+            @if (couponError) {
+              <p class="coupon-form-error" role="alert">{{ couponError }}</p>
+            }
+          </section>
+          <section class="coupon-list-section" aria-label="Configured coupon codes">
+            <div class="coupon-list-heading">
+              <div><h3>Configured coupons</h3><p>Changes are applied when you save.</p></div>
+              <span class="coupon-count">{{ storeSettingsForm.coupons.length }} configured</span>
+            </div>
+            @if (!storeSettingsForm.coupons.length) {
+              <div class="empty-inline coupon-empty">
+                <span class="coupon-empty-icon"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span>
+                <div><strong>No coupons yet</strong><p>Create your first discount code above.</p></div>
+              </div>
+            } @else {
+              @for (coupon of storeSettingsForm.coupons; track $index) {
+                <article class="coupon-editor-card">
+                  <div class="coupon-editor-heading">
+                    <span class="coupon-editor-icon"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span>
+                    <div class="coupon-editor-summary"><strong>{{ coupon.code }}</strong><small>{{ coupon.discountType === 'percentage' ? coupon.discountValue + '% off' : 'Fixed discount' }}</small></div>
+                    <button class="button secondary coupon-remove-button" type="button" [attr.aria-label]="'Remove coupon ' + coupon.code" (click)="removeCoupon($index)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i><span>Remove</span></button>
+                  </div>
+                  <div class="commerce-config-row coupon-config-row coupon-edit-row">
+                    <label class="form-field">Code<app-input [name]="'couponCode' + $index" required maxlength="40" [(ngModel)]="coupon.code" /></label>
+                    <label class="form-field">Type<select [name]="'couponType' + $index" [(ngModel)]="coupon.discountType"><option value="percentage">Percent</option><option value="fixed">Fixed</option></select></label>
+                    <label class="form-field">Discount<app-input [name]="'couponValue' + $index" type="number" min="0.01" step="0.01" [(ngModel)]="coupon.discountValue" /></label>
+                    <label class="form-field">Minimum subtotal<app-input [name]="'couponMinimum' + $index" type="number" min="0" step="0.01" [(ngModel)]="coupon.minimumSubtotal" /></label>
+                    <label class="form-field">Expires<app-input [name]="'couponExpiry' + $index" type="date" [(ngModel)]="coupon.expiresOn" /></label>
+                    <label class="form-field">Usage limit<app-input [name]="'couponUsage' + $index" type="number" min="1" step="1" [(ngModel)]="coupon.usageLimit" /></label>
+                  </div>
+                </article>
+              }
+            }
           </section>
           <div class="store-config-actions"><span>Coupon discounts are applied to product subtotal.</span><button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save coupons' }}</button></div>
         </form>

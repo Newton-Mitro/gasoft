@@ -1,0 +1,210 @@
+.sales-page-heading {
+  align-items: center;
+}
+
+.sales-page-heading > a {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.commerce-sales-table {
+  min-width: 940px;
+  table-layout: fixed;
+  white-space: normal;
+}
+
+.commerce-sales-table th,
+.commerce-sales-table td {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+.commerce-sales-table th:nth-child(1),
+.commerce-sales-table td:nth-child(1) {
+  width: 27%;
+}
+
+.commerce-sales-table th:nth-child(2),
+.commerce-sales-table td:nth-child(2) {
+  width: 20%;
+}
+
+.commerce-sales-table th:nth-child(3),
+.commerce-sales-table td:nth-child(3),
+.commerce-sales-table th:nth-child(4),
+.commerce-sales-table td:nth-child(4) {
+  width: 14%;
+}
+
+.commerce-sales-table th:nth-child(5),
+.commerce-sales-table td:nth-child(5) {
+  width: 13%;
+}
+
+.commerce-sales-table th:nth-child(6),
+.commerce-sales-table td:nth-child(6) {
+  width: 12%;
+}
+
+.commerce-sales-table td {
+  height: 56px;
+  overflow-wrap: anywhere;
+}
+
+.commerce-sales-table td:first-child .row-title {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.commerce-sales-table .amount-col {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.commerce-sales-table .amount-col strong {
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.commerce-sales-table td[data-label]::before {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .sales-page-heading {
+    align-items: flex-start;
+  }
+
+  .sales-page-heading > a {
+    min-height: 40px;
+  }
+
+  .commerce-sales-table {
+    min-width: 0;
+    display: block;
+  }
+
+  .commerce-sales-table thead {
+    display: none;
+  }
+
+  .commerce-sales-table tbody {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .commerce-sales-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 0 16px;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--surface-shadow);
+  }
+
+  .commerce-sales-table tbody tr:hover {
+    background: var(--surface-raised);
+  }
+
+  .commerce-sales-table td,
+  .commerce-sales-table td.amount-col {
+    display: grid;
+    width: auto;
+    min-width: 0;
+    min-height: 43px;
+    height: auto;
+    align-content: center;
+    justify-items: start;
+    gap: 5px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+
+  .commerce-sales-table td:nth-child(n) {
+    width: auto;
+  }
+
+  .commerce-sales-table td[data-label]::before {
+    display: block;
+    color: var(--text-muted);
+    content: attr(data-label);
+    font-size: 9px;
+    font-weight: 650;
+    text-align: left;
+  }
+
+  .commerce-sales-table td:first-child {
+    grid-column: 1 / -1;
+    min-height: 48px;
+    border-bottom-color: color-mix(in srgb, var(--accent) 18%, var(--border));
+  }
+
+  .commerce-sales-table td:first-child .row-title {
+    width: 100%;
+    text-align: left;
+  }
+
+  .commerce-sales-table td.amount-col {
+    white-space: normal;
+  }
+
+  .commerce-sales-table td:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .commerce-sales-table .status-pill {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .sales-page-heading {
+    gap: 12px;
+  }
+
+  .commerce-sales-table td {
+    font-size: 11px;
+  }
+
+  .commerce-sales-table td[data-label]::before {
+    font-size: 10px;
+  }
+
+  .commerce-sales-table td:first-child .row-title {
+    font-size: 12px;
+  }
+
+  .sales-page-heading > a {
+    width: 100%;
+  }
+
+  .commerce-sales-table tbody {
+    gap: 8px;
+    padding: 9px;
+  }
+
+  .commerce-sales-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 7px 12px;
+  }
+
+  .commerce-sales-table td:first-child {
+    grid-column: auto;
+  }
+
+  .commerce-sales-table td:nth-last-child(-n + 2) {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .commerce-sales-table td:last-child {
+    border-bottom: 0;
+  }
+}

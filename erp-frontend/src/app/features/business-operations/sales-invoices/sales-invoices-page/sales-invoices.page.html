@@ -28,35 +28,46 @@
   @if (!loading && currentInvoice) {
     <section class="panel invoice-detail-panel">
       <div class="invoice-detail-heading">
-        <div>
-          <p class="eyebrow">INVOICE DETAILS</p>
-          <h2>{{ currentInvoice.invoiceNumber }}</h2>
+        <div class="invoice-detail-identity">
+          <span class="invoice-detail-icon"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span>
+          <div>
+            <p class="eyebrow">INVOICE DETAILS</p>
+            <h2>{{ currentInvoice.invoiceNumber }}</h2>
+          </div>
         </div>
         <span class="status-tag" [class.posted]="currentInvoice.status === 'Posted'">
           {{ currentInvoice.status }}
         </span>
       </div>
-      <div class="invoice-detail-grid">
-        <div><span>Customer</span><strong>{{ optionLabel('parties', currentInvoice.partyId) }}</strong></div>
-        <div><span>Invoice date</span><strong>{{ currentInvoice.invoiceDate }}</strong></div>
-        <div><span>Due date</span><strong>{{ currentInvoice.dueDate }}</strong></div>
-        <div><span>Currency</span><strong>{{ currentInvoice.currencyCode }}</strong></div>
-        <div><span>Exchange rate</span><strong>{{ formatNumber(currentInvoice.exchangeRate, 6) }}</strong></div>
-        <div><span>Invoice ID</span><strong>{{ currentInvoice.id }}</strong></div>
-      </div>
-      <div class="invoice-detail-totals">
-        <div><span>Grand total</span><strong>{{ currentInvoice.currencyCode }} {{ formatNumber(currentInvoice.grandTotal) }}</strong></div>
-        <div><span>Allocated</span><strong>{{ currentInvoice.currencyCode }} {{ formatNumber(currentInvoice.allocatedTotal) }}</strong></div>
-        <div><span>Credited</span><strong>{{ currentInvoice.currencyCode }} {{ formatNumber(currentInvoice.creditedTotal) }}</strong></div>
-        <div><span>Refunded</span><strong>{{ currentInvoice.currencyCode }} {{ formatNumber(currentInvoice.refundedTotal) }}</strong></div>
+      <div class="invoice-detail-overview">
+        <div class="invoice-detail-grid">
+          <div><span>Customer</span><strong>{{ optionLabel('parties', currentInvoice.partyId) }}</strong></div>
+          <div><span>Invoice date</span><strong>{{ currentInvoice.invoiceDate }}</strong></div>
+          <div><span>Due date</span><strong>{{ currentInvoice.dueDate }}</strong></div>
+          <div><span>Currency</span><strong>{{ currentInvoice.currencyCode }}</strong></div>
+          <div><span>Exchange rate</span><strong>{{ formatNumber(currentInvoice.exchangeRate, 6) }}</strong></div>
+          <div><span>Invoice ID</span><strong>{{ currentInvoice.id }}</strong></div>
+        </div>
+        <aside class="invoice-total-card" aria-label="Invoice totals">
+          <div class="invoice-total-primary">
+            <span>Grand total</span>
+            <strong class="invoice-grand-total"><small>{{ currentInvoice.currencyCode }}</small>{{ formatNumber(currentInvoice.grandTotal) }}</strong>
+          </div>
+          <div class="invoice-total-breakdown">
+            <div><span>Allocated</span><strong>{{ currentInvoice.currencyCode }} {{ formatNumber(currentInvoice.allocatedTotal) }}</strong></div>
+            <div><span>Credited</span><strong>{{ currentInvoice.currencyCode }} {{ formatNumber(currentInvoice.creditedTotal) }}</strong></div>
+            <div><span>Refunded</span><strong>{{ currentInvoice.currencyCode }} {{ formatNumber(currentInvoice.refundedTotal) }}</strong></div>
+          </div>
+        </aside>
       </div>
     </section>
-    <section class="table-panel panel">
-      <div class="table-header">
+    <section class="table-panel panel invoice-lines-panel">
+      <div class="table-header invoice-lines-header">
         <div>
-          <h2>Invoice lines</h2>
-          <span>{{ currentInvoice.lines?.length ?? 0 }} {{ currentInvoice.lines?.length === 1 ? 'line' : 'lines' }}</span>
+          <span class="invoice-lines-icon"><i class="fa-solid fa-list" aria-hidden="true"></i></span>
+          <div><h2>Invoice lines</h2><p>Products and services on this invoice</p></div>
         </div>
+        <span class="invoice-lines-count">{{ currentInvoice.lines?.length ?? 0 }} {{ currentInvoice.lines?.length === 1 ? 'line' : 'lines' }}</span>
       </div>
       <div class="table-scroll">
         <table class="invoice-line-table">

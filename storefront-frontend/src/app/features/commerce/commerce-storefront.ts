@@ -27,6 +27,7 @@ import {
 import { CommerceCartEntry, CommerceCartService } from './commerce-cart.service';
 import { apiErrorMessage } from './api-error';
 import { InputComponent } from '../../shared/components/input/input.component';
+import { StoreNotificationService } from '../../shared/services/store-notification.service';
 import { ThemeService } from '../../shared/theme/theme.service';
 
 interface CartLine {
@@ -62,6 +63,7 @@ type StorefrontPage = 'home' | 'collection' | 'about' | 'cart' | 'checkout' | 'p
 })
 export class CommerceStorefront implements OnInit, OnDestroy {
   readonly theme = inject(ThemeService);
+  private readonly notifications = inject(StoreNotificationService);
   private readonly document = inject(DOCUMENT);
   private readonly zone = inject(NgZone);
   @Input() storeSlug = '';
@@ -88,6 +90,10 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   submitting = false;
   accountSubmitting = false;
   ordersLoading = false;
+  loyaltyPoints: number | null = null;
+  loyaltyPointsLoading = false;
+  loyaltyPointsError = '';
+  pointsToRedeem = 0;
   error = '';
   accountMessage = '';
   cartDrawerOpen = false;
@@ -191,6 +197,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   private initializeStorefront(): void {
     this.cart = this.cartState.forStore(this.storeSlug);
     this.restoreCustomerSession();
+    if (this.customerSession) this.loadCustomerLoyaltyPoints();
     const params = this.route.snapshot.queryParamMap;
     const verificationToken = params.get('verifyEmail');
     const email = params.get('email') ?? '';
@@ -436,15 +443,29 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     this.closeCheckoutIfCartEmpty();
   }
 
-  clearCart(): void {
+  async clearCart(): Promise<void> {
+    if (!this.cartCount || !await this.confirmClearBag()) return;
     this.cart.clear();
+    this.pointsToRedeem = 0;
     this.invalidateCoupon();
     this.closeCheckoutIfCartEmpty();
   }
 
-  clearCartFromDrawer(): void {
+  async clearCartFromDrawer(): Promise<void> {
+    if (!this.cartCount || !await this.confirmClearBag()) return;
     this.cart.clear();
+    this.pointsToRedeem = 0;
     this.invalidateCoupon();
+  }
+
+  private confirmClearBag(): Promise<boolean> {
+    return this.notifications.confirm({
+      title: 'Clear your bag?',
+      text: 'All items will be removed from your bag.',
+      confirmButtonText: 'Clear bag',
+      cancelButtonText: 'Keep shopping',
+      confirmButtonVariant: 'danger',
+    });
   }
 
   openCartDrawer(): void {
@@ -539,6 +560,8 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   }
 
   get availableDeliveryMethods(): Array<{ name: string; charge: number }> {
+    if (this.store?.deliveryMethodsEnabled === false)
+      return [{ name: 'Standard delivery', charge: 0 }];
     return this.store?.deliveryMethods?.length
       ? this.store.deliveryMethods
       : [{ name: 'Standard delivery', charge: 0 }];
@@ -600,17 +623,22 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     this.checkoutQuoteLoading = true;
     this.checkoutQuoteError = false;
     this.checkoutMessage = '';
-    this.api.getCheckoutQuote(this.storeSlug, {
+    const request = {
       countryCode: this.customer.countryCode.trim().toUpperCase(),
       region: this.customer.region.trim() || null,
       deliveryMethod: this.selectedDeliveryMethod,
       couponCode: this.couponAppliedCode,
+      pointsToRedeem: this.customerSession ? this.pointsToRedeem : 0,
       lines: this.cartLines.map(line => ({
         productId: line.product.id,
         quantity: line.quantity,
         variantOptions: line.variantOptions,
       })),
-    }).subscribe({
+    };
+    const quoteRequest = this.customerSession
+      ? this.api.getCheckoutQuote(this.storeSlug, request, this.customerSession.accessToken)
+      : this.api.getCheckoutQuote(this.storeSlug, request);
+    quoteRequest.subscribe({
       next: quote => {
         if (requestId !== this.checkoutQuoteRequestId) return;
         this.checkoutQuoteLoading = false;
@@ -626,6 +654,19 @@ export class CommerceStorefront implements OnInit, OnDestroy {
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  applyLoyaltyPoints(): void {
+    if (!Number.isSafeInteger(this.pointsToRedeem) || this.pointsToRedeem < 0) {
+      this.checkoutMessage = 'Enter a whole number of loyalty points to redeem.';
+      return;
+    }
+    this.refreshCheckoutQuote();
+  }
+
+  redeemMaximumLoyaltyPoints(maximum: number): void {
+    this.pointsToRedeem = Math.max(0, Math.floor(maximum));
+    this.refreshCheckoutQuote();
   }
 
   goToCheckoutStep(step: CheckoutStep): void {
@@ -771,6 +812,8 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   logoutCustomer(): void {
     this.clearCustomerSession();
     this.customerOrders = [];
+    this.pointsToRedeem = 0;
+    this.invalidateCheckoutQuote();
     this.accountMode = 'login';
     this.accountMessage = '';
     this.toast.success('You have signed out.', {
@@ -788,6 +831,11 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       this.refreshCheckoutQuote();
       return;
     }
+    if (this.customerSession && checkoutQuote.pointsRedeemed !== this.pointsToRedeem) {
+      this.checkoutMessage = 'Apply your loyalty points to refresh the checkout total.';
+      this.refreshCheckoutQuote();
+      return;
+    }
     const request: CreateCommerceOrder = {
       customerName: this.customer.customerName.trim(),
       email: this.customerSession?.email ?? this.customer.email.trim(),
@@ -802,6 +850,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       deliveryMethod: this.selectedDeliveryMethod,
       couponCode: this.couponAppliedCode,
       expectedGrandTotal: checkoutQuote.grandTotal,
+      pointsToRedeem: this.customerSession ? this.pointsToRedeem : 0,
       lines: this.cartLines.map(line => ({
         productId: line.product.id,
         quantity: line.quantity,
@@ -840,6 +889,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
         this.order = order;
         this.orderNumber = order.orderNumber;
         this.cart.clear();
+        this.pointsToRedeem = 0;
         window.history.replaceState(
           {},
           '',
@@ -902,6 +952,12 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     this.api.getPublicStore(this.storeSlug).subscribe({
       next: store => {
         this.store = store;
+        if (store.customerAccountsEnabled === false && this.customerSession)
+          this.clearCustomerSession();
+        if (store.couponsEnabled === false) {
+          this.couponCode = '';
+          this.invalidateCoupon();
+        }
         if (this.page === 'checkout' && !this.cartCount) {
           this.loading = false;
           void this.router.navigate(this.storeRoute);
@@ -1044,6 +1100,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     sessionStorage.setItem(`${key}.token`, session.accessToken);
     sessionStorage.setItem(`${key}.email`, session.email);
     sessionStorage.setItem(`${key}.displayName`, session.displayName);
+    this.loadCustomerLoyaltyPoints();
   }
 
   private clearCustomerSession(): void {
@@ -1052,6 +1109,30 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     sessionStorage.removeItem(`${key}.email`);
     sessionStorage.removeItem(`${key}.displayName`);
     this.customerSession = null;
+    this.loyaltyPoints = null;
+    this.loyaltyPointsLoading = false;
+    this.loyaltyPointsError = '';
+  }
+
+  private loadCustomerLoyaltyPoints(): void {
+    const session = this.customerSession;
+    if (!session) return;
+    this.loyaltyPointsLoading = true;
+    this.loyaltyPointsError = '';
+    this.api.getStoreCustomerLoyalty(this.storeSlug, session.accessToken).subscribe({
+      next: balance => {
+        this.loyaltyPoints = balance.availablePoints;
+        this.loyaltyPointsLoading = false;
+        if (this.checkoutQuote) this.refreshCheckoutQuote();
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.loyaltyPoints = null;
+        this.loyaltyPointsLoading = false;
+        this.loyaltyPointsError = apiErrorMessage(error, 'Could not load your loyalty points.');
+        this.changeDetector.markForCheck();
+      },
+    });
   }
 
   private customerSessionKey(): string {
