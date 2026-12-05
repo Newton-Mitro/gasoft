@@ -74,4 +74,21 @@ describe('AuditHistoryPageComponent', () => {
     const filterParams = api.get.mock.calls.at(-1)?.[2] as HttpParams;
     expect(filterParams.get('action')).toBe('sales-invoice-posted');
   });
+
+  it('formats audit snapshots as readable old and new values', () => {
+    const changes = fixture.componentInstance.formatDetails(JSON.stringify({
+      invoiceDate: { oldValue: '2026-01-01', newValue: '2026-01-02' },
+      isActive: { oldValue: true, newValue: false },
+      fields: ['displayName'],
+    }));
+
+    expect(changes).toEqual([
+      { property: 'invoiceDate', oldValue: '2026-01-01', newValue: '2026-01-02' },
+      { property: 'isActive', oldValue: true, newValue: false },
+      { property: 'fields', oldValue: null, newValue: ['displayName'] },
+    ]);
+    expect(fixture.componentInstance.formatPropertyName('invoiceDate')).toBe('Invoice Date');
+    expect(fixture.componentInstance.formatAuditValue(false)).toBe('No');
+    expect(fixture.componentInstance.formatDetails('invalid json')[0].newValue).toBe('invalid json');
+  });
 });

@@ -69,6 +69,10 @@
   border-radius: 10px;
 }
 
+.company-picker > .field-validation-error {
+  margin-top: 10px;
+}
+
 .company-picker legend {
   padding: 0 6px;
   color: var(--text-strong);
@@ -188,15 +192,26 @@
 }
 
 .run-toolbar {
-  align-items: flex-end;
+  align-items: flex-start;
   border-bottom: 1px solid var(--border);
 }
 
 .run-controls {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 8px;
   flex: 0 0 auto;
+}
+
+.run-controls > .button {
+  align-self: flex-start;
+  margin-top: 18px;
+}
+
+.period-validation-error {
+  padding: 8px 18px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
 }
 
 .run-select {
@@ -245,6 +260,11 @@
 
 .translation-rates td input:disabled {
   background: var(--surface-muted);
+}
+
+.translation-rate-entry-table td,
+.elimination-entry-table td {
+  vertical-align: top;
 }
 
 .adjustment-heading,
@@ -361,5 +381,9 @@ tbody tr:last-child td {
   .run-controls {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .run-controls > .button {
+    margin-top: 0;
   }
 }

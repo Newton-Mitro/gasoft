@@ -3,8 +3,8 @@
 }
 
 .document-lines {
-  margin-top: 20px;
-  padding-top: 16px;
+  margin-top: 16px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
 }
 
@@ -13,31 +13,31 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .document-lines-heading h3 {
   margin: 0;
   color: var(--text-strong);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
 }
 
 .document-lines-heading p {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 9px;
 }
 
 .add-line-button {
-  min-height: 36px;
+  min-height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 0 13px;
+  padding: 0 11px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 7px;
   background: var(--accent-soft);
   color: var(--accent-text);
   font: inherit;
@@ -64,52 +64,77 @@
 }
 
 .document-line {
+  position: relative;
   display: grid;
-  grid-template-columns: 1.2fr 1.5fr 0.8fr 0.9fr 1fr auto;
+  grid-template-columns: minmax(150px, 1fr) minmax(220px, 1.7fr) minmax(100px, .65fr) minmax(125px, .8fr);
+  grid-template-areas:
+    "heading heading heading heading"
+    "account description quantity price"
+    "tax tax tax tax";
   align-items: end;
   gap: 10px;
   min-inline-size: 0;
-  margin: 0 0 10px;
-  padding: 12px;
+  margin: 0 0 9px;
+  padding: 9px 52px 10px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
 }
 
-.document-line legend {
+.document-line > legend {
+  grid-area: heading;
   padding: 0 5px;
   color: var(--accent-text);
   font-size: 9px;
   font-weight: 700;
 }
 
+.document-line .line-account {
+  grid-area: account;
+}
+
+.document-line .line-description {
+  grid-area: description;
+}
+
+.document-line .line-quantity {
+  grid-area: quantity;
+}
+
+.document-line .line-unit-price {
+  grid-area: price;
+}
+
 .document-line label {
   display: flex;
   min-inline-size: 0;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   color: var(--text);
   font-size: 10px;
   font-weight: 600;
 }
 
 .document-line .line-tax-codes {
-  display: flex;
+  display: grid;
+  grid-area: tax;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  align-content: start;
+  gap: 4px 8px;
   min-inline-size: 0;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 132px;
-  overflow: auto;
+  max-height: none;
+  overflow: visible;
   margin: 0;
-  padding: 8px;
+  padding: 7px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 7px;
   color: var(--text);
-  font-size: 10px;
+  font-size: 9px;
 }
 
 .document-line .line-tax-codes legend {
+  grid-column: 1 / -1;
   padding: 0 4px;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
 }
 
@@ -118,7 +143,16 @@
   flex-direction: row;
   align-items: center;
   gap: 6px;
+  min-height: 25px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
   font-weight: 500;
+  transition: background-color .14s ease;
+}
+
+.document-line .line-tax-codes label:hover {
+  background: color-mix(in srgb, var(--accent-soft) 65%, transparent);
 }
 
 .document-line .line-tax-codes input {
@@ -126,6 +160,7 @@
   height: 14px;
   margin: 0;
   flex: 0 0 auto;
+  accent-color: var(--accent);
 }
 
 .document-line input,
@@ -133,26 +168,26 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  height: 34px;
-  padding: 0 9px;
+  height: 36px;
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: #fff;
+  border-radius: 7px;
+  background: var(--surface);
   color: var(--text-strong);
   font: inherit;
   font-size: 11px;
 }
 
 .document-line .button {
-  min-height: 29px;
-  padding: 0 10px;
+  min-height: 32px;
+  padding: 0;
   font-size: 10px;
 }
 
 .document-line .button.secondary {
   border: 1px solid var(--border);
   border-radius: 7px;
-  background: #fff;
+  background: var(--surface);
   color: var(--accent-text);
   cursor: pointer;
 }
@@ -163,13 +198,19 @@
 }
 
 .document-line .remove-line {
-  margin-bottom: 1px;
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
 }
 
 .document-line-total {
-  margin: 12px 0 0;
+  margin: 10px 0 0;
   color: var(--text-strong);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 650;
   text-align: right;
 }
@@ -177,10 +218,11 @@
 @media (max-width: 1000px) {
   .document-line {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .document-line .remove-line {
-    justify-self: start;
+    grid-template-areas:
+      "heading heading"
+      "account description"
+      "quantity price"
+      "tax tax";
   }
 }
 
@@ -191,5 +233,23 @@
 
   .document-line {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "heading"
+      "account"
+      "description"
+      "quantity"
+      "price"
+      "tax";
+    padding-right: 44px;
+  }
+
+  .document-line .line-tax-codes {
+    max-height: 148px;
+    overflow: auto;
+  }
+
+  .document-line .remove-line {
+    top: 7px;
+    right: 7px;
   }
 }

@@ -34,8 +34,6 @@
           <span class="bag-label">Bag</span><span class="bag-count">{{ cartCount }}</span>
         </button>
       </div>
-    } @else {
-      <a class="back-to-shop" [routerLink]="storeRoute">Back to shop <span>→</span></a>
     }
     <details class="storefront-appearance">
       <summary aria-label="Appearance settings" title="Appearance settings">
@@ -129,8 +127,18 @@
             }
             <span class="product-art-number">0{{ index + 1 }}</span>
           </a>
-          <div class="product-info"><div><span class="product-unit">{{ product.categoryName }} · {{ product.unitCode }} · {{ product.sku }}</span><h3>{{ product.name }}</h3>@if (product.description) { <p class="product-description">{{ product.description }}</p> }</div><strong>{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong></div>
-          <button class="add-to-bag" type="button" (click)="addToCart(product)">Add to bag <span>＋</span></button>
+          <div class="product-info"><div><span class="product-unit">{{ product.categoryName }} · {{ product.unitCode }}</span><h3>{{ product.name }}</h3></div><strong>{{ product.unitPrice | currency:product.currencyCode:'symbol':'1.2-2' }}</strong></div>
+          <div class="product-purchase-controls">
+            @if (cartQuantityForProduct(product) > 0) {
+              <div class="product-quantity-stepper" role="group" [attr.aria-label]="'Quantity in bag for ' + product.name">
+                <button type="button" [attr.aria-label]="'Remove one ' + product.name + ' from bag'" (click)="adjustCartQuantity(product, -1)">−</button>
+                <span aria-live="polite">{{ cartQuantityForProduct(product) }}</span>
+                <button type="button" [attr.aria-label]="'Add one ' + product.name + ' to bag'" [disabled]="cartQuantityForProduct(product) >= 1000" (click)="adjustCartQuantity(product, 1)">+</button>
+              </div>
+            } @else {
+              <button class="add-to-bag" type="button" (click)="addToCart(product)">Add to bag <span>＋</span></button>
+            }
+          </div>
         </article>
       </ng-template>
       @if (page === 'account' || page === 'profile' || page === 'orders') {
@@ -380,7 +388,17 @@
                 <div><dt>Unit</dt><dd>{{ product.unitCode }}</dd></div>
                 <div><dt>Currency</dt><dd>{{ product.currencyCode }}</dd></div>
               </dl>
-              <button class="store-button product-detail-add" type="button" (click)="addToCart(product)">Add to bag <span>＋</span></button>
+              <div class="product-purchase-controls">
+                @if (cartQuantityForProduct(product) > 0) {
+                  <div class="product-quantity-stepper" role="group" [attr.aria-label]="'Quantity in bag for ' + product.name">
+                    <button type="button" [attr.aria-label]="'Remove one ' + product.name + ' from bag'" (click)="adjustCartQuantity(product, -1)">−</button>
+                    <span aria-live="polite">{{ cartQuantityForProduct(product) }}</span>
+                    <button type="button" [attr.aria-label]="'Add one ' + product.name + ' to bag'" [disabled]="cartQuantityForProduct(product) >= 1000" (click)="adjustCartQuantity(product, 1)">+</button>
+                  </div>
+                } @else {
+                  <button class="store-button product-detail-add" type="button" (click)="addToCart(product)">Add to bag <span>＋</span></button>
+                }
+              </div>
             </div>
           </section>
         } @else {

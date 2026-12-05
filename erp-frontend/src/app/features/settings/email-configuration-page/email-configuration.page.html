@@ -1,4 +1,4 @@
-<form (ngSubmit)="save()">
+<form (ngSubmit)="save()" novalidate>
   <div class="page-heading">
     <div>
       <p class="eyebrow">WORKSPACE SETTINGS</p>
@@ -30,15 +30,22 @@
         <div class="email-configuration-fields">
           <label>
             SMTP host
-            <input name="smtpHost" type="text" autocomplete="off" [(ngModel)]="smtpHost" required />
+            <input name="smtpHost" type="text" autocomplete="off" [(ngModel)]="smtpHost" maxlength="253" required />
           </label>
           <label>
             SMTP port
-            <input name="smtpPort" type="number" min="1" max="65535" [(ngModel)]="smtpPort" required />
+            <input name="smtpPort" type="number" min="1" max="65535" step="1" [(ngModel)]="smtpPort" required />
           </label>
           <label>
             SMTP username <span class="optional">(optional)</span>
-            <input name="smtpUsername" type="text" autocomplete="username" [(ngModel)]="smtpUsername" />
+            <input
+              name="smtpUsername"
+              type="text"
+              autocomplete="username"
+              [(ngModel)]="smtpUsername"
+              maxlength="200"
+              (input)="onAuthenticationSettingsChanged()"
+            />
           </label>
           <label>
             SMTP password <span class="optional">(optional)</span>
@@ -47,23 +54,30 @@
               type="password"
               autocomplete="new-password"
               [(ngModel)]="smtpPassword"
+              maxlength="1024"
               (input)="clearPassword = false"
+              (input)="onAuthenticationSettingsChanged()"
             />
           </label>
           <label>
             Sender email address
-            <input name="fromEmail" type="email" autocomplete="email" [(ngModel)]="fromEmail" required />
+            <input name="fromEmail" type="email" autocomplete="email" [(ngModel)]="fromEmail" maxlength="256" required />
           </label>
           <label>
             Sender name
-            <input name="fromName" type="text" autocomplete="organization" [(ngModel)]="fromName" required />
+            <input name="fromName" type="text" autocomplete="organization" [(ngModel)]="fromName" maxlength="200" required />
           </label>
         </div>
         <div class="email-configuration-help">
           @if (hasPassword) {
             <p>A password is saved securely. Leave the password field blank to keep it unchanged.</p>
             <label class="clear-password">
-              <input type="checkbox" name="clearPassword" [(ngModel)]="clearPassword" />
+              <input
+                type="checkbox"
+                name="clearPassword"
+                [(ngModel)]="clearPassword"
+                (change)="onAuthenticationSettingsChanged()"
+              />
               Clear the saved SMTP password
             </label>
             <p>To remove SMTP authentication, clear the username as well as the saved password.</p>

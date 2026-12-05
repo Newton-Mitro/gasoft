@@ -96,8 +96,25 @@
                 <td>{{ record.actorName }}</td>
                 <td>
                   <details class="audit-details">
-                    <summary>View changes</summary>
-                    <pre>{{ formatDetails(record.detailsJson) }}</pre>
+                    <summary>View {{ record.changes.length }} {{ record.changes.length === 1 ? 'change' : 'changes' }}</summary>
+                    <div class="audit-change-list">
+                      @for (change of record.changes; track change.property) {
+                        <div class="audit-change">
+                          <strong>{{ formatPropertyName(change.property) }}</strong>
+                          @if (change.oldValue !== null) {
+                            <div class="audit-change-values">
+                              <span class="audit-old-value">{{ formatAuditValue(change.oldValue) }}</span>
+                              <span class="audit-change-arrow" aria-hidden="true">&rarr;</span>
+                              <span class="audit-new-value">{{ formatAuditValue(change.newValue) }}</span>
+                            </div>
+                          } @else {
+                            <span class="audit-new-value">{{ formatAuditValue(change.newValue) }}</span>
+                          }
+                        </div>
+                      } @empty {
+                        <p class="audit-no-changes">No field changes were recorded.</p>
+                      }
+                    </div>
                   </details>
                 </td>
               </tr>

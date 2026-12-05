@@ -37,9 +37,18 @@
               <div class="notification-item-copy">
                 <strong>{{ item.title }}</strong>
                 <p>{{ item.message }}</p>
-                <time [attr.datetime]="item.createdAt">{{ item.createdAt | date: 'medium' }}</time>
+                <div class="notification-item-meta">
+                  <span class="notification-category">{{ item.category }}</span>
+                  <time [attr.datetime]="item.createdAt">{{ item.createdAt | date: 'medium' }}</time>
+                </div>
               </div>
               <div class="notification-item-actions">
+                @if (item.link) {
+                  <a
+                    [routerLink]="item.link"
+                    (click)="openNotification(item.id, item.readAt)"
+                  >Open</a>
+                }
                 @if (!item.readAt) {
                   <button type="button" (click)="inbox.markRead(item.id)" aria-label="Mark as read">Mark read</button>
                 }

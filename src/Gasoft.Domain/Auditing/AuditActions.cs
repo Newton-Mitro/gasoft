@@ -14,12 +14,15 @@ public static class AuditActions
         new("Posted", "General", "Posted"),
         new("StatusChanged", "Accounting", "Status changed"),
         new("LogoUpdated", "Company", "Logo updated"),
+        new("CompanyDeleted", "Company", "Company deleted"),
         new("ProfileUpdated", "Security", "Profile updated"),
         new("AuthenticationSucceeded", "Security", "Signed in"),
         new("AuthenticationFailed", "Security", "Sign-in failed"),
         new("PasswordReset", "Security", "Password reset"),
         new("PasswordChanged", "Security", "Password changed"),
         new("DataExported", "Administration", "Data exported"),
+        new("WorkspaceBackupExported", "Administration", "Workspace backup exported"),
+        new("WorkspaceRestored", "Administration", "Workspace restored"),
         .. NotificationEvents.All.Select(item =>
             new AuditActionDefinition(item.EventType, item.Category, item.Name))
     ];

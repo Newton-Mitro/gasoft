@@ -18,7 +18,11 @@
 @if (!loading && editing) {
   <section class="quote-form panel">
     <div class="section-heading">
-      <div><h2>{{ quoteId ? 'Edit draft quote' : 'Create quote' }}</h2><p>Tax is estimated from rates effective on the quote date.</p></div>
+      <div class="form-heading-copy">
+        <h2>{{ quoteId ? 'Edit draft quote' : 'Create quote' }}</h2>
+        <p>Taxes are calculated using the quote date.</p>
+      </div>
+      <span class="draft-status"><i class="fa-solid fa-circle" aria-hidden="true"></i> Draft</span>
     </div>
     <div class="header-fields">
       <label><span>Customer</span>
@@ -40,13 +44,20 @@
       </label>
       <label><span>Exchange rate</span><app-input name="exchangeRate" type="number" required min="0.0000000001" step="0.0000000001" [(ngModel)]="exchangeRate" /></label>
     </div>
-    <div class="lines-heading"><div><h3>Quote lines</h3><span>{{ lines.length }} {{ lines.length === 1 ? 'line' : 'lines' }}</span></div>
+    <div class="lines-heading">
+      <div class="lines-heading-copy">
+        <h3><i class="fa-solid fa-list-check" aria-hidden="true"></i> Quote lines</h3>
+        <span>{{ lines.length }} {{ lines.length === 1 ? 'line' : 'lines' }}</span>
+      </div>
       <button class="button secondary" type="button" (click)="addLine()"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add line</button>
     </div>
     <div class="editable-lines">
       @for (line of lines; track $index; let index = $index) {
         <div class="editable-line">
-          <label><span>Revenue account</span>
+          <div class="editable-line-heading">
+            <span class="line-number">LINE {{ index + 1 }}</span>
+          </div>
+          <label class="line-account"><span>Revenue account</span>
             <select appSearchableSelect required [(ngModel)]="line.accountId" [name]="'account-' + index">
               <option [ngValue]="null" disabled>Select account</option>
               @for (account of accounts; track account.value) { <option [ngValue]="account.value">{{ account.label }}</option> }
@@ -69,8 +80,8 @@
               <span>No tax codes configured</span>
             }
           </fieldset>
-          <label><span>Quantity</span><app-input type="number" required min="0.000001" step="0.000001" [(ngModel)]="line.quantity" [name]="'quantity-' + index" /></label>
-          <label><span>Unit price</span><app-input type="number" required min="0" step="0.000001" [(ngModel)]="line.unitPrice" [name]="'price-' + index" /></label>
+          <label class="line-quantity"><span>Quantity</span><app-input type="number" required min="0.000001" step="0.000001" [(ngModel)]="line.quantity" [name]="'quantity-' + index" /></label>
+          <label class="line-unit-price"><span>Unit price</span><app-input type="number" required min="0" step="0.000001" [(ngModel)]="line.unitPrice" [name]="'price-' + index" /></label>
           <button class="remove-line" type="button" aria-label="Remove line" [disabled]="lines.length < 2" (click)="removeLine(index)"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
       }
@@ -101,8 +112,22 @@
   <section class="table-panel panel">
     <div class="table-header"><div><h2>Quotes</h2><span>{{ totalCount }} {{ totalCount === 1 ? 'record' : 'records' }}</span></div></div>
     @if (!quotes.length) {
-      <div class="empty-state"><span class="empty-icon"><i class="fa-solid fa-file-signature" aria-hidden="true"></i></span><h3>No quotes yet</h3><p>Create a quote draft to start tracking a sale.</p>
-        <button class="button secondary" type="button" (click)="beginCreate()">Create first quote</button></div>
+      <div class="empty-state">
+        <span class="empty-icon"><i class="fa-solid fa-file-signature" aria-hidden="true"></i></span>
+        <span class="empty-kicker">YOUR QUOTE PIPELINE</span>
+        <h3>No quotes yet</h3>
+        <p>Create a draft, share it with your customer, then turn an accepted quote into an invoice.</p>
+        <div class="quote-flow" aria-label="Quote workflow">
+          <span class="quote-flow-step"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Draft</span>
+          <i class="quote-flow-arrow fa-solid fa-arrow-right" aria-hidden="true"></i>
+          <span class="quote-flow-step"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Share</span>
+          <i class="quote-flow-arrow fa-solid fa-arrow-right" aria-hidden="true"></i>
+          <span class="quote-flow-step"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Invoice</span>
+        </div>
+        <button class="button primary" type="button" (click)="beginCreate()">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> Create first quote
+        </button>
+      </div>
     } @else {
       <div class="table-scroll"><table>
         <thead><tr><th>Quote</th><th>Quote date</th><th>Valid until</th><th>Currency</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>

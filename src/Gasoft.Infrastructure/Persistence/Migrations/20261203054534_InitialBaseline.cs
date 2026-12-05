@@ -587,8 +587,13 @@ namespace Gasoft.Infrastructure.Persistence.Migrations
                     StoreSlug = table.Column<string>(type: "character varying(80)", maxLength: 80, nullable: false),
                     IsEnabled = table.Column<bool>(type: "boolean", nullable: false),
                     CashOnDeliveryEnabled = table.Column<bool>(type: "boolean", nullable: false),
+                    CouponsEnabled = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
+                    CustomerAccountsEnabled = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
+                    DeliveryMethodsEnabled = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
+                    LoyaltyEnabled = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
                     SslCommerzEnabled = table.Column<bool>(type: "boolean", nullable: false),
                     StripeEnabled = table.Column<bool>(type: "boolean", nullable: false),
+                    TaxCalculationEnabled = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
                     DeliveryMethodsJson = table.Column<string>(type: "text", nullable: false, defaultValue: "[]"),
                     CouponsJson = table.Column<string>(type: "text", nullable: false, defaultValue: "[]"),
                     TenantId = table.Column<long>(type: "bigint", nullable: false)

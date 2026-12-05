@@ -9,7 +9,7 @@ import { PagedResult } from '../../../../shared/models/paged-result.model';
 import { SearchableSelectDirective } from '../../../../shared/directives/searchable-select.directive';
 import { errorMessage } from '../../../../shared/utils/page-utils';
 
-interface AuditRecord {
+interface AuditRecordDto {
   id: number;
   action: string;
   entityType: string;
@@ -20,14 +20,28 @@ interface AuditRecord {
   createdAt: string;
 }
 
+interface AuditChange {
+  property: string;
+  oldValue: unknown;
+  newValue: unknown;
+}
+
+interface AuditRecord extends AuditRecordDto {
+  changes: AuditChange[];
+}
+
 interface AuditActionDefinition {
   action: string;
   category: string;
   name: string;
 }
 
-interface AuditHistoryResponse extends PagedResult<AuditRecord> {
+interface AuditHistoryResponse extends PagedResult<AuditRecordDto> {
   actions: AuditActionDefinition[];
+}
+
+function isJsonRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 @Component({
@@ -71,7 +85,10 @@ export class AuditHistoryPageComponent implements OnInit {
 
     this.api.get<AuditHistoryResponse>('/api/v1/audit', false, params).subscribe({
       next: result => {
-        this.records = result.items;
+        this.records = result.items.map(record => ({
+          ...record,
+          changes: this.formatDetails(record.detailsJson),
+        }));
         this.actionDefinitions = new Map(result.actions.map(item => [item.action, item]));
         this.actions = [
           { label: 'All actions', value: '' },
@@ -106,12 +123,43 @@ export class AuditHistoryPageComponent implements OnInit {
     this.load();
   }
 
-  formatDetails(value: string): string {
+  formatDetails(value: string): AuditChange[] {
     try {
-      return JSON.stringify(JSON.parse(value), null, 2);
+      const parsed: unknown = JSON.parse(value);
+      if (!isJsonRecord(parsed)) {
+        return [{ property: 'Details', oldValue: null, newValue: parsed }];
+      }
+
+      return Object.entries(parsed).map(([property, detail]) => {
+        if (isJsonRecord(detail) &&
+          ('oldValue' in detail || 'newValue' in detail)) {
+          return {
+            property,
+            oldValue: detail['oldValue'] ?? null,
+            newValue: detail['newValue'] ?? null,
+          };
+        }
+        return { property, oldValue: null, newValue: detail };
+      });
     } catch {
-      return value;
+      return [{ property: 'Details', oldValue: null, newValue: value }];
     }
+  }
+
+  formatPropertyName(property: string): string {
+    return property
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/_/g, ' ')
+      .replace(/^./, character => character.toUpperCase());
+  }
+
+  formatAuditValue(value: unknown): string {
+    if (value === null || value === undefined) return '—';
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (Array.isArray(value)) return value.map(item => this.formatAuditValue(item)).join(', ') || '—';
+    if (typeof value === 'object') return JSON.stringify(value);
+    if (value === '') return '(empty)';
+    return String(value);
   }
 
   formatAction(action: string): string {

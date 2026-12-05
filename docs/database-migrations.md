@@ -1,6 +1,6 @@
 # Database migrations
 
-The current schema is consolidated into the EF Core migration
+The current schema is consolidated into the single EF Core migration
 `20261203054534_InitialBaseline`. New databases can be initialized with:
 
 ```sh
@@ -16,11 +16,13 @@ Future schema changes should use incremental migrations after this baseline.
 Back up each existing database first. The baseline creates the current schema
 from scratch, so do not run it against an existing database without first
 reconciling its migration history. Only use the following adoption steps after
-confirming that the database has the complete pre-squash schema.
+confirming that the database has the complete pre-squash schema. This includes
+databases that already applied the previous baseline or the removed company
+feature-settings migration.
 
-The SQL adds columns introduced after the baseline if they are missing, removes
-the previous migration-history entries, and records the consolidated baseline.
-It does not drop or recreate application tables or data:
+The SQL adds columns introduced after the original migration chain if they are
+missing, removes previous migration-history entries, and records the consolidated
+baseline. It does not drop or recreate application tables or data:
 
 ```sql
 BEGIN;
@@ -30,6 +32,21 @@ ALTER TABLE "PosSettings"
 
 ALTER TABLE "Payments"
     ADD COLUMN IF NOT EXISTS "ExternalReference" character varying(120);
+
+ALTER TABLE "CommerceStoreSettings"
+    ADD COLUMN IF NOT EXISTS "CouponsEnabled" boolean NOT NULL DEFAULT TRUE;
+
+ALTER TABLE "CommerceStoreSettings"
+    ADD COLUMN IF NOT EXISTS "CustomerAccountsEnabled" boolean NOT NULL DEFAULT TRUE;
+
+ALTER TABLE "CommerceStoreSettings"
+    ADD COLUMN IF NOT EXISTS "DeliveryMethodsEnabled" boolean NOT NULL DEFAULT TRUE;
+
+ALTER TABLE "CommerceStoreSettings"
+    ADD COLUMN IF NOT EXISTS "LoyaltyEnabled" boolean NOT NULL DEFAULT TRUE;
+
+ALTER TABLE "CommerceStoreSettings"
+    ADD COLUMN IF NOT EXISTS "TaxCalculationEnabled" boolean NOT NULL DEFAULT TRUE;
 
 DELETE FROM "__EFMigrationsHistory"
 WHERE "MigrationId" IN (
@@ -43,7 +60,8 @@ WHERE "MigrationId" IN (
     '20261203051139_PosTaxAccountMappings',
     '20261203051327_CanadianTaxRateHistory',
     '20261203060542_ShippingRevenueAccountMapping',
-    '20261203102040_AddPaymentExternalReference'
+    '20261203102040_AddPaymentExternalReference',
+    '20261205095445_AddCompanyFeatureSettings'
 );
 
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")

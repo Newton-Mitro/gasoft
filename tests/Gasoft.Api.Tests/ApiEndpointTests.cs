@@ -4,6 +4,10 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
+using Gasoft.Domain.Entities;
+using Gasoft.Domain.Notifications;
+using Gasoft.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Gasoft.Api.Tests;
 
@@ -170,6 +174,55 @@ public sealed class ApiEndpointTests : IClassFixture<ApiTestFactory>
         var json = await response.Content.ReadAsStringAsync();
         Assert.Contains("\"displayName\":\"User 100\"", json);
         Assert.Contains("\"email\":\"user100@example.test\"", json);
+    }
+
+    [Fact]
+    public async Task NotificationInbox_ResolvesBusinessCategoryAndModuleLink()
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new("Bearer", CreateToken(10, 100, "Owner"));
+        var notificationTitle = $"Invoice posted {Guid.NewGuid():N}";
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Notifications.Add(new AppNotification
+            {
+                TenantId = 10,
+                UserId = 100,
+                Title = notificationTitle,
+                Message = "An invoice was posted.",
+                Category = "workflow",
+                EventType = NotificationEvents.SalesInvoicePosted,
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.GetAsync("/api/v1/notifications?page=1&pageSize=20");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Contains(notificationTitle, json);
+        Assert.Contains("\"category\":\"Sales\"", json);
+        Assert.Contains("\"link\":\"/sales-invoices\"", json);
+    }
+
+    [Fact]
+    public async Task AuditActionFiltersIncludeWorkspaceAdministrationEvents()
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new("Bearer", CreateToken(10, 100, "Owner"));
+
+        var response = await client.GetAsync("/api/v1/audit?page=1&pageSize=25");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"action\":\"CompanyDeleted\"", json);
+        Assert.Contains("\"action\":\"WorkspaceBackupExported\"", json);
+        Assert.Contains("\"action\":\"WorkspaceRestored\"", json);
     }
 
     [Fact]

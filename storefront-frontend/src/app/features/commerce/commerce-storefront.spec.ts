@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, NgForm, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
@@ -519,6 +520,37 @@ describe('CommerceStorefront checkout', () => {
     expect(page.cartLines).toHaveLength(0);
   });
 
+  it('updates the drawer when clear confirmation completes outside Angular', async () => {
+    page.storeSlug = 'apple';
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: createProducts(1),
+    };
+    api.getPublicStore.mockReturnValue(of(page.store));
+    page.cart.set('1:[]', { productId: 1, quantity: 2, variantOptions: {} });
+    page.cartDrawerOpen = true;
+    page.loading = false;
+    fixture.detectChanges();
+    fixture.autoDetectChanges();
+
+    notifications.confirm.mockImplementation(() => new Promise(resolve => {
+      TestBed.inject(NgZone).runOutsideAngular(() => {
+        setTimeout(() => resolve(true), 0);
+      });
+    }));
+
+    await page.clearCartFromDrawer();
+    await fixture.whenStable();
+
+    expect(page.cart.size).toBe(0);
+    expect(fixture.nativeElement.querySelector('.cart-drawer-empty')).not.toBeNull();
+  });
+
   it('renders checkout in the page instead of a modal', () => {
     page.page = 'checkout';
     page.store = {
@@ -773,6 +805,22 @@ describe('CommerceStorefront checkout', () => {
       className: 'store-toast store-toast-success',
     });
     expect(page.cartDrawerOpen).toBe(false);
+  });
+
+  it('shows the in-bag quantity and adjusts it from product controls', () => {
+    const product = createProducts(1)[0];
+    expect(page.cartQuantityForProduct(product)).toBe(0);
+    page.addToCart(product);
+    expect(page.cartQuantityForProduct(product)).toBe(1);
+
+    page.adjustCartQuantity(product, 1);
+    expect(page.cartQuantityForProduct(product)).toBe(2);
+    page.adjustCartQuantity(product, -1);
+    expect(page.cartQuantityForProduct(product)).toBe(1);
+    expect(page.cartCount).toBe(1);
+
+    page.adjustCartQuantity(product, -1);
+    expect(page.cartQuantityForProduct(product)).toBe(0);
   });
 
   it('keeps each store cart when navigating between storefront pages', () => {

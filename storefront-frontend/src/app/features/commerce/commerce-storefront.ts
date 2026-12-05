@@ -418,6 +418,13 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     return [...this.cart.values()].reduce((total, entry) => total + entry.quantity, 0);
   }
 
+  cartQuantityForProduct(product: StoreProduct): number {
+    return [...this.cart.values()].reduce(
+      (total, entry) => total + (entry.productId === product.id ? entry.quantity : 0),
+      0,
+    );
+  }
+
   get cartSubtotal(): number {
     return this.cartLines.reduce((total, line) => total + line.product.unitPrice * line.quantity, 0);
   }
@@ -445,17 +452,19 @@ export class CommerceStorefront implements OnInit, OnDestroy {
 
   async clearCart(): Promise<void> {
     if (!this.cartCount || !await this.confirmClearBag()) return;
-    this.cart.clear();
-    this.pointsToRedeem = 0;
-    this.invalidateCoupon();
-    this.closeCheckoutIfCartEmpty();
+    this.zone.run(() => {
+      this.clearCartState();
+      this.closeCheckoutIfCartEmpty();
+      this.changeDetector.detectChanges();
+    });
   }
 
   async clearCartFromDrawer(): Promise<void> {
     if (!this.cartCount || !await this.confirmClearBag()) return;
-    this.cart.clear();
-    this.pointsToRedeem = 0;
-    this.invalidateCoupon();
+    this.zone.run(() => {
+      this.clearCartState();
+      this.changeDetector.detectChanges();
+    });
   }
 
   private confirmClearBag(): Promise<boolean> {
@@ -466,6 +475,12 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       cancelButtonText: 'Keep shopping',
       confirmButtonVariant: 'danger',
     });
+  }
+
+  private clearCartState(): void {
+    this.cart.clear();
+    this.pointsToRedeem = 0;
+    this.invalidateCoupon();
   }
 
   openCartDrawer(): void {
@@ -480,6 +495,24 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     if (this.cartCount) return;
     this.cartDrawerOpen = false;
     if (this.page === 'checkout') void this.router.navigate(this.storeRoute);
+  }
+
+  adjustCartQuantity(product: StoreProduct, adjustment: number): void {
+    if (adjustment > 0) {
+      this.addToCart(product);
+      return;
+    }
+
+    if (adjustment >= 0) return;
+    const matchingEntries = [...this.cart.entries()].filter(([, entry]) => entry.productId === product.id);
+    const lastEntry = matchingEntries[matchingEntries.length - 1];
+    if (!lastEntry) return;
+
+    const [key, entry] = lastEntry;
+    if (entry.quantity <= 1) this.cart.delete(key);
+    else this.cart.set(key, { ...entry, quantity: entry.quantity - 1 });
+    this.invalidateCoupon();
+    this.closeCheckoutIfCartEmpty();
   }
 
   addToCart(product: StoreProduct): void {

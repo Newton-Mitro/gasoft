@@ -21,6 +21,8 @@ namespace Gasoft.Api.Tests;
 
 public sealed class ApiTestFactory : WebApplicationFactory<Program>
 {
+    private readonly string _databaseName = $"gasoft-api-{Guid.NewGuid()}";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -64,7 +66,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
             services.AddScoped<ICurrentTenant, CurrentTenant>();
             services.AddDbContext<AppDbContext>(options =>
-                options.UseInMemoryDatabase($"gasoft-api-{Guid.NewGuid()}"));
+                options.UseInMemoryDatabase(_databaseName));
             services.AddSingleton<IAuthService, FakeAuthService>();
             services.AddSingleton<IAccountService, FakeAccountService>();
             services.AddSingleton<IPartyService, FakePartyService>();
@@ -226,7 +228,8 @@ public sealed class FakePartyService(IHttpContextAccessor httpContextAccessor) :
         CancellationToken cancellationToken,
         bool? isCustomer = null,
         bool? isSupplier = null,
-        string? search = null) =>
+        string? search = null,
+        long? companyId = null) =>
         Task.FromResult(new PagedResultDto<PartyDto>([], page, pageSize, 0, 0));
 
     public Task<PartyDto?> GetAsync(long partyId, CancellationToken cancellationToken)

@@ -15,6 +15,7 @@ import {
 } from '../consolidation.model';
 import { ConsolidationService } from '../consolidation.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
+import { FormValidationErrors, FormValidationService } from '../../../../shared/services/form-validation.service';
 import { FieldValidationDirective } from '../../../../shared/directives/field-validation.directive';
 import { SearchableSelectDirective } from '../../../../shared/directives/searchable-select.directive';
 import { InputComponent } from '../../../../shared/components/input/input.component';
@@ -27,7 +28,10 @@ import { InputComponent } from '../../../../shared/components/input/input.compon
 })
 export class ConsolidationPageComponent implements OnInit {
   readonly notifications = inject(NotificationService);
+  private readonly formValidation = inject(FormValidationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly unregisterValidationFields = ['companyIds', 'period', 'translationRates', 'lines']
+    .map(field => this.formValidation.registerField(field));
   groups: ConsolidationGroup[] = [];
   companies: ConsolidationCompany[] = [];
   runs: ConsolidationRunSummary[] = [];
@@ -56,7 +60,9 @@ export class ConsolidationPageComponent implements OnInit {
     private readonly service: ConsolidationService,
     private readonly api: ApiService,
     private readonly changeDetector: ChangeDetectorRef,
-  ) {}
+  ) {
+    this.destroyRef.onDestroy(() => this.unregisterValidationFields.forEach(unregister => unregister()));
+  }
 
   ngOnInit(): void {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
@@ -110,9 +116,15 @@ export class ConsolidationPageComponent implements OnInit {
     this.selectedCompanyIds = checked
       ? [...new Set([...this.selectedCompanyIds, companyId])]
       : this.selectedCompanyIds.filter(id => id !== companyId);
+    this.formValidation.clearField('companyIds');
+  }
+
+  fieldError(field: string): string {
+    return this.formValidation.messagesFor(field).join(' ');
   }
 
   beginCreate(): void {
+    this.formValidation.clear();
     this.editing = true;
     this.selectedGroupId = null;
     this.selectedRunId = null;
@@ -128,6 +140,7 @@ export class ConsolidationPageComponent implements OnInit {
   editGroup(): void {
     const group = this.selectedGroup;
     if (!group || this.runs.length) return;
+    this.formValidation.clear();
     this.editing = true;
     this.code = group.code;
     this.name = group.name;
@@ -137,19 +150,38 @@ export class ConsolidationPageComponent implements OnInit {
   }
 
   cancelEdit(): void {
+    this.formValidation.clear();
     this.editing = false;
     if (this.selectedGroup) this.selectGroup(this.selectedGroup.id);
   }
 
   saveGroup(): void {
+    this.formValidation.clear();
+    this.error = '';
     const payload = {
       code: this.code.trim(),
       name: this.name.trim(),
       reportingCurrencyCode: this.reportingCurrencyCode,
       companyIds: this.selectedCompanyIds,
     };
-    if (!payload.code || !payload.name || !payload.reportingCurrencyCode || payload.companyIds.length < 2) {
-      this.error = 'Enter a code and name, choose a reporting currency, and select at least two companies.';
+    const errors: FormValidationErrors = {};
+    if (payload.code.length < 2 || payload.code.length > 30 ||
+      !/^[A-Za-z0-9_-]+$/.test(payload.code)) {
+      errors['code'] = ['Use 2–30 letters, numbers, hyphens, or underscores.'];
+    }
+    if (!payload.name || payload.name.length > 160) {
+      errors['name'] = ['Name is required and must be at most 160 characters.'];
+    }
+    if (!this.currencies.some(currency => currency.code === payload.reportingCurrencyCode)) {
+      errors['reportingCurrencyCode'] = ['Choose a supported three-letter currency code.'];
+    }
+    if (payload.companyIds.length < 2 ||
+      payload.companyIds.some(id => !this.companies.some(company => company.id === id))) {
+      errors['companyIds'] = ['Select at least two companies in this workspace.'];
+    }
+    if (Object.keys(errors).length) {
+      this.formValidation.setErrors(errors);
+      this.changeDetector.markForCheck();
       return;
     }
     this.saving = true;
@@ -183,6 +215,7 @@ export class ConsolidationPageComponent implements OnInit {
     const id = Number(groupId);
     const group = this.groups.find(item => item.id === id);
     if (!group) return;
+    this.formValidation.clear();
     this.selectedGroupId = id;
     this.selectedRunId = null;
     this.currentRun = null;
@@ -215,22 +248,62 @@ export class ConsolidationPageComponent implements OnInit {
   }
 
   createRun(): void {
+    this.formValidation.clear();
+    this.error = '';
     const group = this.selectedGroup;
-    if (!group || !this.selectedGroupId ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(this.periodStart) ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(this.periodEnd) ||
-      this.periodStart > this.periodEnd) {
-      this.error = 'Choose a valid consolidation period start and end date.';
+    if (!group || !this.selectedGroupId) {
+      this.error = 'Select a consolidation group before creating a run.';
       return;
     }
+    const errors: FormValidationErrors = {};
+    const startIsValid = isValidDate(this.periodStart);
+    const endIsValid = isValidDate(this.periodEnd);
+    if (!startIsValid) errors['periodStart'] = ['Enter a valid period start date.'];
+    if (!endIsValid) errors['periodEnd'] = ['Enter a valid period end date.'];
+    if (startIsValid && endIsValid && this.periodStart > this.periodEnd) {
+      errors['periodStart'] = ['Choose a start date on or before the period end.'];
+      errors['periodEnd'] = ['Choose an end date on or after the period start.'];
+    }
+    if (Object.keys(errors).length) {
+      this.formValidation.setErrors(errors);
+      this.changeDetector.markForCheck();
+      return;
+    }
+
     const translationRates: ConsolidationRateInput[] = group.companies.map(company => ({
       companyId: company.id,
       closingRate: Number(this.translationRateInputs[company.id]?.closingRate),
       averageRate: Number(this.translationRateInputs[company.id]?.averageRate),
     }));
-    if (translationRates.some(rate => !Number.isFinite(rate.closingRate) || rate.closingRate <= 0 ||
-      !Number.isFinite(rate.averageRate) || rate.averageRate <= 0)) {
-      this.error = 'Enter positive closing and average exchange rates for every company.';
+    const maxRate = 9_999_999_999.999999;
+    translationRates.forEach((rate, index) => {
+      const company = group.companies[index];
+      const rateInput = this.translationRateInputs[company.id];
+      const ratesMustBeOne = company.functionalCurrencyCode === group.reportingCurrencyCode;
+      if (!Number.isFinite(rate.closingRate) || rate.closingRate <= 0 ||
+        rate.closingRate > maxRate || ratesMustBeOne && rate.closingRate !== 1) {
+        errors[`translationRate${index}ClosingRate`] = [
+          ratesMustBeOne
+            ? 'Use a closing rate of 1 for the reporting currency.'
+            : 'Enter a positive closing rate within the supported range.',
+        ];
+      }
+      if (!Number.isFinite(rate.averageRate) || rate.averageRate <= 0 ||
+        rate.averageRate > maxRate || ratesMustBeOne && rate.averageRate !== 1) {
+        errors[`translationRate${index}AverageRate`] = [
+          ratesMustBeOne
+            ? 'Use an average rate of 1 for the reporting currency.'
+            : 'Enter a positive average rate within the supported range.',
+        ];
+      }
+      if (!rateInput) {
+        errors[`translationRate${index}ClosingRate`] = ['Enter a closing rate.'];
+        errors[`translationRate${index}AverageRate`] = ['Enter an average rate.'];
+      }
+    });
+    if (Object.keys(errors).length) {
+      this.formValidation.setErrors(errors);
+      this.changeDetector.markForCheck();
       return;
     }
     this.saving = true;
@@ -260,6 +333,7 @@ export class ConsolidationPageComponent implements OnInit {
   selectRun(runId: number | string): void {
     const id = Number(runId);
     if (!this.selectedGroupId || !this.runs.some(run => run.id === id)) return;
+    this.formValidation.clear();
     this.selectedRunId = id;
     this.currentRun = null;
     this.error = '';
@@ -281,6 +355,7 @@ export class ConsolidationPageComponent implements OnInit {
   }
 
   addEliminationLine(): void {
+    this.formValidation.clear();
     this.eliminationLines = [...this.eliminationLines, {
       accountCode: '',
       accountName: '',
@@ -291,23 +366,60 @@ export class ConsolidationPageComponent implements OnInit {
   }
 
   removeEliminationLine(index: number): void {
+    this.formValidation.clear();
     this.eliminationLines = this.eliminationLines.filter((_, lineIndex) => lineIndex !== index);
   }
 
   saveEliminations(): void {
     if (!this.selectedGroupId || !this.currentRun || this.currentRun.status !== 'Draft') return;
-    const lines = this.eliminationLines.filter(line =>
-      line.accountCode.trim() || line.accountName.trim() || line.debit !== 0 || line.credit !== 0);
-    if (lines.some(line => !line.accountCode.trim() || !line.accountName.trim() ||
-      (Number(line.debit) > 0) === (Number(line.credit) > 0) ||
-      !Number.isFinite(Number(line.debit)) || !Number.isFinite(Number(line.credit)))) {
-      this.error = 'Each elimination line needs an account code and name and exactly one positive debit or credit.';
+    this.formValidation.clear();
+    this.error = '';
+    const indexedLines = this.eliminationLines.map((line, index) => ({ line, index }));
+    const activeLines = indexedLines.filter(({ line }) =>
+      line.accountCode.trim() || line.accountName.trim() || line.description?.trim() ||
+      Number(line.debit) !== 0 || Number(line.credit) !== 0);
+    const errors: FormValidationErrors = {};
+    if (activeLines.length > 500) errors['lines'] = ['Enter no more than 500 elimination lines.'];
+    for (const { line, index } of activeLines) {
+      const code = line.accountCode.trim();
+      const name = line.accountName.trim();
+      const description = line.description?.trim() ?? '';
+      const debit = Number(line.debit);
+      const credit = Number(line.credit);
+      if (!code || code.length > 40) {
+        errors[`elim-code-${index}`] = ['Enter an account code of 1 to 40 characters.'];
+      }
+      if (!name || name.length > 160) {
+        errors[`elim-name-${index}`] = ['Enter an account name of 1 to 160 characters.'];
+      }
+      if (description.length > 200) {
+        errors[`elim-description-${index}`] = ['Description must be 200 characters or fewer.'];
+      }
+      if (!Number.isFinite(debit) || debit < 0 || debit > 99_999_999_999_999.999999) {
+        errors[`elim-debit-${index}`] = ['Enter a debit from 0 to the supported maximum.'];
+      }
+      if (!Number.isFinite(credit) || credit < 0 || credit > 99_999_999_999_999.999999) {
+        errors[`elim-credit-${index}`] = ['Enter a credit from 0 to the supported maximum.'];
+      }
+      if (Number.isFinite(debit) && Number.isFinite(credit) && debit >= 0 && credit >= 0 &&
+        (debit > 0) === (credit > 0)) {
+        errors[`elim-debit-${index}`] = ['Enter a positive debit or credit, but not both.'];
+        errors[`elim-credit-${index}`] = ['Enter a positive debit or credit, but not both.'];
+      }
+    }
+    if (Object.keys(errors).length) {
+      this.formValidation.setErrors(errors);
+      this.changeDetector.markForCheck();
       return;
     }
+    const lines = activeLines.map(({ line }) => line);
     const debitTotal = lines.reduce((sum, line) => sum + Number(line.debit), 0);
     const creditTotal = lines.reduce((sum, line) => sum + Number(line.credit), 0);
     if (Math.abs(debitTotal - creditTotal) > 0.000001) {
-      this.error = 'Intercompany elimination debits and credits must balance.';
+      this.formValidation.setErrors({
+        lines: ['Intercompany elimination debits and credits must balance.'],
+      });
+      this.changeDetector.markForCheck();
       return;
     }
     this.saving = true;
@@ -324,6 +436,20 @@ export class ConsolidationPageComponent implements OnInit {
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  onPeriodChanged(): void {
+    this.formValidation.clearField('period');
+    this.formValidation.clearField('periodStart');
+    this.formValidation.clearField('periodEnd');
+  }
+
+  onTranslationRateChanged(): void {
+    this.formValidation.clearField('translationRates');
+  }
+
+  onEliminationLineChanged(): void {
+    this.formValidation.clearField('lines');
   }
 
   finalizeRun(): void {
@@ -371,4 +497,10 @@ function positiveId(value: string | null): number | null {
   if (!value || !/^[1-9]\d*$/.test(value)) return null;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+function isValidDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }

@@ -6,7 +6,7 @@
   @for (line of lines; track $index; let i = $index) {
     <fieldset class="document-line">
       <legend>Line {{ i + 1 }}</legend>
-      <label>
+      <label class="line-account">
         {{ accountLabel }}
         <select appSearchableSelect [name]="'lineAccount' + i" required [disabled]="accountsLoading || accountsFailed" [ngModel]="line.accountId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="updateLine(i, 'accountId', $event)">
           <option [ngValue]="null" disabled>
@@ -19,15 +19,15 @@
           }
         </select>
       </label>
-      <label>
+      <label class="line-description">
         Description
         <app-input [name]="'lineDescription' + i" required pattern=".*\S.*" maxlength="500" [value]="line.description" (input)="updateLine(i, 'description', $any($event.target).value)" />
       </label>
-      <label>
+      <label class="line-quantity">
         Quantity
         <app-input [name]="'lineQuantity' + i" type="number" min="0.000001" max="9999999999.999999" step="0.000001" required [value]="line.quantity" (input)="updateLine(i, 'quantity', $any($event.target).value)" />
       </label>
-      <label>
+      <label class="line-unit-price">
         Unit price
         <app-input [name]="'lineUnitPrice' + i" type="number" min="0" max="99999999999999.999999" step="0.000001" required [value]="line.unitPrice" (input)="updateLine(i, 'unitPrice', $any($event.target).value)" />
       </label>
@@ -53,7 +53,7 @@
           }
         }
       </fieldset>
-      <button class="button secondary table-action remove-line" type="button" [disabled]="lines.length <= 1" (click)="removeLine(i)">Remove</button>
+      <button class="button secondary table-action remove-line" type="button" aria-label="Remove line" title="Remove line" [disabled]="lines.length <= 1" (click)="removeLine(i)"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     </fieldset>
   }
   <p class="document-line-total">Subtotal before tax: {{ formattedSubtotal }}</p>

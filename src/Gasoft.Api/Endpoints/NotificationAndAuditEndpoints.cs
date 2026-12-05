@@ -38,20 +38,21 @@ public static class NotificationAndAuditEndpoints
             var totalCount = await query.CountAsync(cancellationToken);
             var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
             var normalizedPage = totalPages == 0 ? 1 : Math.Min(page, totalPages);
-            var items = await query
+            var notifications = await query
                 .OrderByDescending(item => item.CreatedAt)
                 .ThenByDescending(item => item.Id)
                 .Skip((normalizedPage - 1) * pageSize)
                 .Take(pageSize)
-                .Select(item => new NotificationDto(
-                    item.Id,
-                    item.Title,
-                    item.Message,
-                    item.Category,
-                    item.Link,
-                    item.CreatedAt,
-                    item.ReadAt))
                 .ToListAsync(cancellationToken);
+            var items = notifications.Select(item => new NotificationDto(
+                item.Id,
+                item.Title,
+                item.Message,
+                NotificationEvents.Find(item.EventType)?.Category ?? item.Category,
+                item.Link ?? NotificationLink(item.EventType),
+                item.CreatedAt,
+                item.ReadAt))
+                .ToList();
 
             return Results.Ok(new PagedResultDto<NotificationDto>(
                 items,
@@ -262,6 +263,40 @@ public static class NotificationAndAuditEndpoints
                 item => item.Id == notificationId && item.TenantId == tenantId && item.UserId == userId,
                 cancellationToken)
             : Task.FromResult<AppNotification?>(null);
+
+    private static string? NotificationLink(string eventType) => eventType switch
+    {
+        NotificationEvents.SalesInvoicePosted => "/sales-invoices",
+        NotificationEvents.SalesCreditNotePosted or NotificationEvents.CustomerRefundPosted => "/sales-credit-notes",
+        NotificationEvents.SalesQuoteSent or
+        NotificationEvents.SalesQuoteAccepted or
+        NotificationEvents.SalesQuoteDeclined or
+        NotificationEvents.SalesQuoteCancelled or
+        NotificationEvents.SalesQuoteConverted => "/sales-quotes",
+        NotificationEvents.PurchaseBillPosted => "/purchase-bills",
+        NotificationEvents.PaymentPosted => "/payments",
+        NotificationEvents.PurchaseOrderOrdered or
+        NotificationEvents.PurchaseOrderPartiallyReceived or
+        NotificationEvents.PurchaseOrderReceived or
+        NotificationEvents.PurchaseOrderCancelled => "/purchase-orders",
+        NotificationEvents.ExpenseReportSubmitted or
+        NotificationEvents.ExpenseReportApproved or
+        NotificationEvents.ExpenseReportRejected or
+        NotificationEvents.ExpenseReportPosted or
+        NotificationEvents.ExpenseReportReimbursed => "/expenses",
+        NotificationEvents.InventoryCountPosted => "/inventory/counts",
+        NotificationEvents.JournalEntryPosted or NotificationEvents.JournalReversalPosted => "/general-ledger/journal-entries",
+        NotificationEvents.FiscalYearStatusChanged => "/general-ledger/fiscal-years",
+        NotificationEvents.AccountingPeriodStatusChanged => "/general-ledger/periods",
+        NotificationEvents.ConsolidationRunFinalized => "/reports/consolidation",
+        NotificationEvents.FixedAssetAcquired or
+        NotificationEvents.FixedAssetDepreciationPosted or
+        NotificationEvents.FixedAssetDisposed => "/fixed-assets",
+        NotificationEvents.BankStatementImported or NotificationEvents.BankTransactionReconciled => "/banking/reconciliation",
+        NotificationEvents.PasswordChanged => "/account/profile",
+        NotificationEvents.SignInAttemptRejected => "/settings/audit-history",
+        _ => null
+    };
 
     private static bool ValidPage(int page, int pageSize) => page > 0 && pageSize is >= 1 and <= 100;
 

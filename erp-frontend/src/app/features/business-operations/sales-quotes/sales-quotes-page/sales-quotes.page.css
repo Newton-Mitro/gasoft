@@ -1,8 +1,3 @@
-.quote-form,
-.convert-form {
-  padding: 20px;
-}
-
 .section-heading,
 .lines-heading,
 .form-actions {
@@ -19,14 +14,6 @@
   font-weight: 650;
 }
 
-.section-heading h2 {
-  font-size: 15px;
-}
-
-.lines-heading h3 {
-  font-size: 13px;
-}
-
 .section-heading p,
 .lines-heading span {
   margin: 5px 0 0;
@@ -35,22 +22,10 @@
   line-height: 1.5;
 }
 
-.header-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 12px;
-  margin: 18px 0;
-}
-
 .header-fields label,
 .editable-line label {
   display: grid;
   min-width: 0;
-  grid-template-rows: auto 38px minmax(1.4em, auto);
-  gap: 6px;
-  color: var(--text);
-  font-size: 11px;
-  font-weight: 600;
 }
 
 .header-fields input,
@@ -59,11 +34,7 @@
 .editable-line select {
   width: 100%;
   min-width: 0;
-  height: 38px;
-  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
   color: var(--text-strong);
   font: inherit;
 }
@@ -76,10 +47,6 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-color) 17%, transparent);
 }
 
-.lines-heading {
-  margin: 18px 0 12px;
-}
-
 .editable-lines {
   display: grid;
   gap: 8px;
@@ -87,13 +54,6 @@
 
 .editable-line {
   display: grid;
-  grid-template-columns: 1.2fr 1.5fr 1fr .75fr .9fr auto;
-  align-items: end;
-  gap: 12px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-muted);
 }
 
 .editable-line > label {
@@ -137,26 +97,14 @@
 }
 
 .remove-line {
-  align-self: start;
-  width: 38px;
-  height: 38px;
-  margin-top: 18px;
   border: 1px solid var(--border);
-  border-radius: 6px;
   background: var(--surface);
-  color: var(--text-muted);
-  font-size: 20px;
   cursor: pointer;
 }
 
 .remove-line:disabled {
   opacity: .5;
   cursor: not-allowed;
-}
-
-.form-actions {
-  justify-content: flex-start;
-  margin-top: 16px;
 }
 
 .table-action {
@@ -170,14 +118,542 @@
   font-size: 10px;
 }
 
-@media (max-width: 900px) {
+.table-panel {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--border));
+  border-radius: 16px;
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--accent-soft) 22%, var(--surface)),
+    var(--surface) 44%
+  );
+  box-shadow:
+    0 16px 38px color-mix(in srgb, var(--accent) 7%, transparent),
+    0 2px 6px color-mix(in srgb, var(--text-strong) 4%, transparent);
+}
+
+.table-header {
+  min-height: 70px;
+  padding: 15px 21px;
+  border-bottom-color: color-mix(in srgb, var(--accent) 12%, var(--border));
+  background: color-mix(in srgb, var(--surface-muted) 68%, transparent);
+}
+
+.table-header h2 {
+  color: var(--text-strong);
+  font-size: 15px;
+  letter-spacing: -.2px;
+}
+
+.table-header > div > span {
+  margin-left: 9px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.table-panel .empty-state {
+  position: relative;
+  isolation: isolate;
+  min-height: 350px;
+  overflow: hidden;
+  padding: 42px 24px 38px;
+  background:
+    radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--accent) 11%, transparent), transparent 58%),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface-muted) 45%, transparent), transparent 70%);
+}
+
+.table-panel .empty-state::before {
+  position: absolute;
+  z-index: -1;
+  top: 26px;
+  left: 50%;
+  width: 250px;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border: 1px solid color-mix(in srgb, var(--accent) 11%, transparent);
+  border-radius: 50%;
+  content: '';
+  pointer-events: none;
+}
+
+.table-panel .empty-icon {
+  width: 58px;
+  height: 58px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
+  border-radius: 18px 18px 18px 6px;
+  background: linear-gradient(145deg, var(--surface), var(--accent-soft));
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-text);
+  font-size: 23px;
+}
+
+.empty-kicker {
+  margin-top: 16px;
+  color: var(--accent-text);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .16em;
+}
+
+.table-panel .empty-state h3 {
+  margin: 8px 0 6px;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -.45px;
+}
+
+.table-panel .empty-state p {
+  max-width: 42ch;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.quote-flow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 21px 0;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--text-strong) 4%, transparent);
+}
+
+.quote-flow-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-strong);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.quote-flow-step i {
+  color: var(--accent-text);
+  font-size: 11px;
+}
+
+.quote-flow-arrow {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.table-panel .empty-state .button.primary {
+  min-width: 178px;
+  min-height: 43px;
+  border-radius: 10px;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 20%, transparent);
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+
+.table-panel .empty-state .button.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 11px 22px color-mix(in srgb, var(--accent) 27%, transparent);
+}
+
+.table-panel table th {
+  background: color-mix(in srgb, var(--surface-muted) 78%, var(--surface));
+}
+
+.table-panel table td {
+  height: 54px;
+}
+
+.table-panel tbody tr {
+  transition: background-color .15s ease;
+}
+
+.table-panel tbody tr:hover {
+  background: color-mix(in srgb, var(--accent-soft) 38%, var(--surface));
+}
+
+.table-panel .status-tag {
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, #ba8a3c 24%, transparent);
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .table-header {
+    min-height: 62px;
+    padding: 13px 15px;
+  }
+
+  .table-panel .empty-state {
+    min-height: 320px;
+    padding: 34px 18px;
+  }
+
+  .quote-flow {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 9px;
+    padding: 9px 12px;
+  }
+}
+
+.quote-form,
+.convert-form {
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--border));
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.quote-form .section-heading {
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 12%, var(--border));
+}
+
+.form-heading-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.quote-form .section-heading h2 {
+  font-size: 17px;
+  letter-spacing: -.2px;
+}
+
+.quote-form .section-heading p {
+  margin-top: 3px;
+  font-size: 10px;
+}
+
+.draft-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-soft) 68%, var(--surface));
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.draft-status i {
+  font-size: 7px;
+}
+
+.quote-form .header-fields {
+  display: grid;
+  grid-template-columns: minmax(190px, 2fr) repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 15px;
+}
+
+.convert-form .header-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 15px;
+}
+
+.quote-form .header-fields label,
+.convert-form .header-fields label,
+.editable-line label {
+  grid-template-rows: auto 36px;
+  gap: 4px;
+  color: var(--text-strong);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.quote-form .header-fields app-input,
+.convert-form .header-fields app-input,
+.editable-line app-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.quote-form .header-fields input,
+.quote-form .header-fields select,
+.convert-form .header-fields input,
+.convert-form .header-fields select,
+.editable-line input,
+.editable-line select {
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--surface) 92%, var(--surface-muted));
+  font-size: 12px;
+  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+
+.quote-form .header-fields input:hover,
+.quote-form .header-fields select:hover,
+.convert-form .header-fields input:hover,
+.convert-form .header-fields select:hover,
+.editable-line input:hover,
+.editable-line select:hover {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+}
+
+.quote-form .header-fields input:focus,
+.quote-form .header-fields select:focus,
+.convert-form .header-fields input:focus,
+.convert-form .header-fields select:focus,
+.editable-line input:focus,
+.editable-line select:focus {
+  background: var(--surface);
+}
+
+.quote-form .lines-heading {
+  align-items: flex-end;
+  margin: 0;
+  padding: 12px 0 9px;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 12%, var(--border));
+}
+
+.lines-heading-copy h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  letter-spacing: -.2px;
+}
+
+.lines-heading-copy h3 i {
+  color: var(--accent-text);
+  font-size: 13px;
+}
+
+.lines-heading-copy > span {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+}
+
+.quote-form .lines-heading .button.secondary {
+  min-height: 32px;
+  border-radius: 7px;
+}
+
+.editable-lines {
+  gap: 12px;
+}
+
+.editable-line {
+  position: relative;
+  grid-template-columns: minmax(150px, 1fr) minmax(220px, 1.7fr) minmax(105px, .65fr) minmax(125px, .8fr);
+  grid-template-areas:
+    "heading heading heading heading"
+    "account description quantity price"
+    "tax tax tax tax";
+  align-items: end;
+  gap: 10px;
+  padding: 10px 52px 10px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 13%, var(--border));
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.editable-line-heading {
+  display: flex;
+  grid-area: heading;
+  align-items: center;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 10%, var(--border));
+}
+
+.line-account {
+  grid-area: account;
+}
+
+.line-description {
+  grid-area: description;
+}
+
+.line-quantity {
+  grid-area: quantity;
+}
+
+.line-unit-price {
+  grid-area: price;
+}
+
+.line-number {
+  padding: 3px 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface));
+  color: var(--accent-text);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .08em;
+}
+
+.editable-line .line-tax-codes {
+  display: grid;
+  grid-area: tax;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  align-content: start;
+  gap: 4px 8px;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  padding: 8px;
+  border-color: var(--border);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
+}
+
+.editable-line .line-tax-codes legend {
+  grid-column: 1 / -1;
+}
+
+.editable-line .line-tax-codes label {
+  min-height: 26px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  transition: background-color .14s ease;
+}
+
+.editable-line .line-tax-codes label:hover {
+  background: color-mix(in srgb, var(--accent-soft) 65%, transparent);
+}
+
+.editable-line .line-tax-codes input {
+  accent-color: var(--accent);
+}
+
+.remove-line {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  margin-top: 0;
+  border-radius: 7px;
+  color: var(--error-text);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+
+.remove-line:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--error-text) 32%, var(--border));
+  background: color-mix(in srgb, var(--error-text) 8%, var(--surface));
+}
+
+.quote-form .form-actions,
+.convert-form .form-actions {
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 12%, var(--border));
+}
+
+.quote-form .form-actions .button,
+.convert-form .form-actions .button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 7px;
+}
+
+.quote-form .form-actions .button.primary,
+.convert-form .form-actions .button.primary {
+  box-shadow: 0 7px 16px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+@media (max-width: 1100px) {
+  .quote-form .header-fields,
+  .convert-form .header-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .editable-line {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "heading heading"
+      "account description"
+      "quantity price"
+      "tax tax";
+  }
+
+  .editable-line .line-tax-codes {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .quote-form .header-fields,
+  .convert-form .header-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
   }
 }
 
 @media (max-width: 540px) {
+  .quote-form,
+  .convert-form {
+    padding: 12px;
+    border-radius: 10px;
+  }
+
+  .quote-form .section-heading {
+    gap: 8px;
+  }
+
+  .draft-status {
+    padding: 5px 7px;
+    font-size: 9px;
+  }
+
+  .quote-form .header-fields,
+  .convert-form .header-fields {
+    grid-template-columns: 1fr;
+  }
+
   .editable-line {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "heading"
+      "account"
+      "description"
+      "quantity"
+      "price"
+      "tax";
+    padding-right: 44px;
+  }
+
+  .quote-form .lines-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .quote-form .lines-heading .button.secondary {
+    width: 100%;
+  }
+
+  .editable-line .line-tax-codes {
+    max-height: 148px;
+    overflow: auto;
+  }
+
+  .remove-line {
+    top: 8px;
+    right: 8px;
+  }
+
+  .quote-form .form-actions,
+  .convert-form .form-actions {
+    display: grid;
     grid-template-columns: 1fr;
   }
 }
