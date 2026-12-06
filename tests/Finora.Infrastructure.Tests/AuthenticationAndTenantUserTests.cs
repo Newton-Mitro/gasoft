@@ -2,6 +2,7 @@ using Finora.Application.Authentication;
 using Finora.Application.Abstractions;
 using Finora.Application.TenantUsers;
 using Finora.Domain.Entities;
+using Finora.Domain.Notifications;
 using Finora.Infrastructure.Authentication;
 using Finora.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -57,6 +58,10 @@ public sealed class AuthenticationAndTenantUserTests
         Assert.NotNull(authenticated);
         Assert.Equal(56, authenticated.CompanyId);
         Assert.Equal("active-workspace", authenticated.WorkspaceSlug);
+        var signInNotification = await db.Notifications.IgnoreQueryFilters().SingleAsync();
+        Assert.Equal(user.Id, signInNotification.UserId);
+        Assert.Equal(NotificationEvents.SignInSucceeded, signInNotification.EventType);
+        Assert.Equal("Successful sign-in", signInNotification.Title);
         Assert.Null(await service.AuthenticateAsync(
             "member@example.test", "WrongPassword1!", 12, CancellationToken.None));
     }

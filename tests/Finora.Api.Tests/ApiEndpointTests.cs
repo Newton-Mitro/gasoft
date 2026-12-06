@@ -210,6 +210,24 @@ public sealed class ApiEndpointTests : IClassFixture<ApiTestFactory>
     }
 
     [Fact]
+    public async Task NotificationPreferences_IncludeSuccessfulSignInAlert()
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new("Bearer", CreateToken(10, 100, "Owner"));
+
+        var response = await client.GetAsync("/api/v1/notifications/preferences");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"eventType\":\"sign-in-succeeded\"", json);
+        Assert.Contains("\"name\":\"Successful sign-in\"", json);
+        Assert.Contains("\"category\":\"Security\"", json);
+        Assert.Contains("\"inAppEnabled\":true", json);
+        Assert.Contains("\"emailEnabled\":false", json);
+    }
+
+    [Fact]
     public async Task AuditActionFiltersIncludeWorkspaceAdministrationEvents()
     {
         var client = _factory.CreateClient();

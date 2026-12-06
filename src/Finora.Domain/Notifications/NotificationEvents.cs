@@ -39,6 +39,7 @@ public static class NotificationEvents
     public const string FixedAssetDisposed = "fixed-asset-disposed";
     public const string BankStatementImported = "bank-statement-imported";
     public const string BankTransactionReconciled = "bank-transaction-reconciled";
+    public const string SignInSucceeded = "sign-in-succeeded";
     public const string PasswordChanged = "password-changed";
     public const string SignInAttemptRejected = "sign-in-attempt-rejected";
 
@@ -90,6 +91,7 @@ public static class NotificationEvents
         new(BankStatementImported, "Banking", "Bank statement imported", "Transactions are imported from a bank statement."),
         new(BankTransactionReconciled, "Banking", "Bank transaction reconciled", "A bank statement transaction is fully reconciled."),
         new(RecordPosted, "Other", "Other record posted", "A record without a specific event type is posted."),
+        new(SignInSucceeded, "Security", "Successful sign-in", "Your account signs in to this workspace."),
         new(PasswordChanged, "Security", "Password changed", "Your account password is changed."),
         new(SignInAttemptRejected, "Security", "Sign-in attempt rejected", "A sign-in attempt for your workspace is rejected.")
     ];

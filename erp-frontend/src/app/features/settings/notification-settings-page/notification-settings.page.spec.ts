@@ -21,9 +21,17 @@ describe('NotificationSettingsPageComponent', () => {
       inAppEnabled: true,
       emailEnabled: false,
     };
+    const signInEvent = {
+      eventType: 'sign-in-succeeded',
+      category: 'Security',
+      name: 'Successful sign-in',
+      description: 'Your account signs in to this workspace.',
+      inAppEnabled: true,
+      emailEnabled: false,
+    };
     const api = {
       get: vi.fn(() => of({
-        events: [event, securityEvent],
+        events: [event, securityEvent, signInEvent],
         emailConfigured: true,
         emailConfigurationSource: 'tenant',
       })),
@@ -33,10 +41,10 @@ describe('NotificationSettingsPageComponent', () => {
     const page = new NotificationSettingsPageComponent(api, changeDetector);
 
     page.ngOnInit();
-    expect(page.events).toEqual([event, securityEvent]);
+    expect(page.events).toEqual([event, securityEvent, signInEvent]);
     expect(page.eventGroups).toEqual([
       { category: 'Other', events: [event] },
-      { category: 'Security', events: [securityEvent] },
+      { category: 'Security', events: [securityEvent, signInEvent] },
     ]);
     expect(page.emailConfigured).toBe(true);
     expect(page.emailConfigurationSource).toBe('tenant');
@@ -63,6 +71,7 @@ describe('NotificationSettingsPageComponent', () => {
         events: [
           { eventType: 'record-posted', inAppEnabled: false, emailEnabled: true },
           { eventType: 'password-changed', inAppEnabled: true, emailEnabled: true },
+          { eventType: 'sign-in-succeeded', inAppEnabled: true, emailEnabled: true },
         ],
       },
       false,
@@ -73,6 +82,6 @@ describe('NotificationSettingsPageComponent', () => {
 
     page.clearSearch();
     expect(page.searchTerm).toBe('');
-    expect(page.visibleEventCount).toBe(2);
+    expect(page.visibleEventCount).toBe(3);
   });
 });

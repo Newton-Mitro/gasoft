@@ -293,6 +293,7 @@ public static class NotificationAndAuditEndpoints
         NotificationEvents.FixedAssetDepreciationPosted or
         NotificationEvents.FixedAssetDisposed => "/fixed-assets",
         NotificationEvents.BankStatementImported or NotificationEvents.BankTransactionReconciled => "/banking/reconciliation",
+        NotificationEvents.SignInSucceeded => "/account/profile",
         NotificationEvents.PasswordChanged => "/account/profile",
         NotificationEvents.SignInAttemptRejected => "/settings/audit-history",
         _ => null

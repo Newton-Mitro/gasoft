@@ -244,7 +244,20 @@ public sealed class AuthService(
             CreatedAt = DateTimeOffset.UtcNow
         });
 
-        if (notifyAdministrators)
+        if (action == "AuthenticationSucceeded" && userId is long signedInUserId)
+        {
+            dbContext.Notifications.Add(new AppNotification
+            {
+                TenantId = tenantId,
+                UserId = signedInUserId,
+                Title = "Successful sign-in",
+                Message = "Your account signed in to this workspace.",
+                Category = "security",
+                EventType = NotificationEvents.SignInSucceeded,
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+        }
+        else if (notifyAdministrators)
         {
             var administratorIds = await dbContext.TenantUsers.IgnoreQueryFilters()
                 .Where(membership => membership.TenantId == tenantId &&
