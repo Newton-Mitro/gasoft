@@ -6,9 +6,28 @@ import { of, throwError } from 'rxjs';
 import { FormValidationService } from '../../../../shared/services/form-validation.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { TenantUserService } from '../user.service';
+import { TenantLicenseService, TenantLicenseSummary } from '../../license/tenant-license.service';
 import { UsersPageComponent } from './users.page';
 
 describe('UsersPageComponent validation', () => {
+  const licenseSummary: TenantLicenseSummary = {
+    planCode: 'TRIAL',
+    planName: 'Trial',
+    status: 'Trial',
+    startsAt: '2026-01-01T00:00:00Z',
+    expiresAt: '2026-01-15T00:00:00Z',
+    graceEndsAt: null,
+    companyUsage: 1,
+    companyLimit: 2,
+    activeMemberUsage: 1,
+    activeMemberLimit: 2,
+    isOverQuota: false,
+    monthlyPriceMinorUnits: null,
+    annualPriceMinorUnits: null,
+    priceCurrencyCode: null,
+    daysUntilExpiry: 39,
+  };
+
   function createPage(serviceOverrides: Partial<TenantUserService> = {}) {
     TestBed.configureTestingModule({
       providers: [
@@ -27,6 +46,7 @@ describe('UsersPageComponent validation', () => {
           {} as ActivatedRoute,
           { navigateByUrl: vi.fn() } as unknown as Router,
           service,
+          { getSummary: () => of(licenseSummary) } as unknown as TenantLicenseService,
           { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
         ),
     );

@@ -1,5 +1,6 @@
 using Finora.Application.Abstractions;
 using Finora.Application.Companies;
+using Finora.Application.Licensing;
 using Finora.Domain.Entities;
 using Finora.Infrastructure.Persistence;
 
@@ -38,6 +39,17 @@ public static class CompanyAdministrationEndpoints
             catch (CompanyConflictException exception)
             {
                 return Results.Conflict(new { error = exception.Message });
+            }
+            catch (LicenseLimitExceededException exception)
+            {
+                return Results.Conflict(new
+                {
+                    code = "license_limit_reached",
+                    resource = exception.Resource,
+                    current = exception.Current,
+                    limit = exception.Limit,
+                    error = exception.Message
+                });
             }
         })
         .RequireAuthorization(policy => policy.RequireRole("Owner"))

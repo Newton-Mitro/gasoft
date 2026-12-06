@@ -17,6 +17,8 @@ public sealed class AppDbContext(
     private bool _suppressSaveChangesHooks;
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<LicensePlan> LicensePlans => Set<LicensePlan>();
+    public DbSet<TenantLicense> TenantLicenses => Set<TenantLicense>();
     public DbSet<AppNotification> Notifications => Set<AppNotification>();
     public DbSet<NotificationEmailOutbox> NotificationEmailOutbox => Set<NotificationEmailOutbox>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
@@ -287,6 +289,32 @@ public sealed class AppDbContext(
             entity.Property(x => x.Slug).HasMaxLength(100).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(30).IsRequired();
             entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.Id == CurrentTenantId.Value);
+        });
+
+        builder.Entity<LicensePlan>(entity =>
+        {
+            entity.HasKey(x => x.Code);
+            entity.Property(x => x.Code).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.BillingTerm).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.PriceCurrencyCode).HasMaxLength(3).IsFixedLength();
+        });
+
+        builder.Entity<TenantLicense>(entity =>
+        {
+            entity.HasKey(x => x.TenantId);
+            entity.Property(x => x.PlanCode).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.BillingTerm).HasMaxLength(20);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_TenantLicenses_RenewalDay",
+                "\"RenewalDay\" IS NULL OR (\"RenewalDay\" >= 1 AND \"RenewalDay\" <= 31)"));
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasOne<Tenant>().WithOne().HasForeignKey<TenantLicense>(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<LicensePlan>().WithMany().HasForeignKey(x => x.PlanCode)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
         });
 
         builder.Entity<TenantUser>(entity =>

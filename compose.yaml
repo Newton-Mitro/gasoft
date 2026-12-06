@@ -63,6 +63,7 @@ services:
       Jwt__Issuer: ${JWT_ISSUER:?Set JWT_ISSUER in .env}
       Jwt__Audience: ${JWT_AUDIENCE:?Set JWT_AUDIENCE in .env}
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
+      Licensing__PlatformAdminEmails: ${LICENSING_PLATFORM_ADMIN_EMAILS:-}
       Ai__Ollama__BaseUrl: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       Ai__Ollama__Model: ${OLLAMA_MODEL:-qwen2.5:3b}
       Payments__SSLCOMMERZ__StoreId: ${SSLCOMMERZ_STORE_ID:-}
@@ -88,6 +89,14 @@ services:
       context: ./erp-frontend
     ports:
       - "${WEB_PORT:-4200}:80"
+    depends_on:
+      - api
+
+  license-frontend:
+    build:
+      context: ./license-frontend
+    ports:
+      - "${LICENSE_WEB_PORT:-4400}:80"
     depends_on:
       - api
 

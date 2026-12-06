@@ -75,6 +75,7 @@ public sealed class AuthenticationAndTenantUserTests
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         db.Tenants.Add(new Tenant { Id = 12, Name = "Workspace", Slug = "workspace" });
         await db.SaveChangesAsync();
+        await TenantLicenseTestData.SeedLicenseAsync(db, 12, "ENTERPRISE", 5, 5);
         db.TenantUsers.Add(new TenantUser
         {
             TenantId = 12,
@@ -85,7 +86,9 @@ public sealed class AuthenticationAndTenantUserTests
         await db.SaveChangesAsync();
         var existing = await CreateUserAsync(users, "existing@example.test");
 
-        var service = new TenantUserService(db, users);
+        var currentTenant = new CurrentTenantStub();
+        var service = new TenantUserService(
+            db, users, TenantLicenseTestData.CreateService(db, currentTenant));
         var owner = new TenantManagerDto(12, "Owner");
 
         var created = await service.CreateAsync(owner, new CreateTenantUserRequest(
@@ -121,11 +124,48 @@ public sealed class AuthenticationAndTenantUserTests
     }
 
     [Fact]
+    public async Task MemberCreationAdditionAndReactivationAreBlockedAtSeatLimit()
+    {
+        await using var provider = CreateProvider();
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        db.Tenants.Add(new Tenant { Id = 12, Name = "Workspace", Slug = "workspace" });
+        await db.SaveChangesAsync();
+        await TenantLicenseTestData.SeedLicenseAsync(db, 12, "TRIAL", 2, 1);
+        db.TenantUsers.AddRange(
+                new TenantUser { TenantId = 12, UserId = 100, Role = "Owner", IsActive = true },
+                new TenantUser { TenantId = 12, UserId = 200, Role = "Member", IsActive = false });
+        await db.SaveChangesAsync();
+        var existing = await CreateUserAsync(users, "existing@example.test");
+        var currentTenant = new CurrentTenantStub();
+        var service = new TenantUserService(
+                db, users, TenantLicenseTestData.CreateService(db, currentTenant));
+        var owner = new TenantManagerDto(12, "Owner");
+
+        await Assert.ThrowsAsync<Finora.Application.Licensing.LicenseLimitExceededException>(() =>
+                service.CreateAsync(owner, new CreateTenantUserRequest(
+                    "new-member@example.test", "New Member", "Temporary1!", "Member"), CancellationToken.None));
+        await Assert.ThrowsAsync<Finora.Application.Licensing.LicenseLimitExceededException>(() =>
+                service.AddExistingAsync(owner,
+                    new AddExistingTenantUserRequest(existing.Email!, "Member"), CancellationToken.None));
+        await Assert.ThrowsAsync<Finora.Application.Licensing.LicenseLimitExceededException>(() =>
+                service.UpdateAsync(owner, 200,
+                    new UpdateTenantUserRequest("Member", true), CancellationToken.None));
+
+        Assert.Equal(1, await db.TenantUsers.IgnoreQueryFilters()
+                .CountAsync(item => item.TenantId == 12 && item.IsActive));
+        Assert.Equal(3, await db.AuditLogs.IgnoreQueryFilters()
+                .CountAsync(item => item.Action == "LicenseLimitDenied"));
+    }
+
+    [Fact]
     public async Task RegistrationValidatesAndCreatesTenantCompanyOwnerAndAuditLog()
     {
         await using var provider = CreateProvider();
         using var scope = provider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await TenantLicenseTestData.SeedCatalogAsync(db);
         db.Currencies.Add(new Currency { Code = "USD", Name = "US Dollar", DecimalPlaces = 2 });
         await db.SaveChangesAsync();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -151,6 +191,11 @@ public sealed class AuthenticationAndTenantUserTests
         var tenant = await db.Tenants.IgnoreQueryFilters().SingleAsync(item => item.Id == result.TenantId);
         Assert.Equal("Test Workspace", tenant.Name);
         Assert.Equal("test-workspace", tenant.Slug);
+        var license = await db.TenantLicenses.IgnoreQueryFilters()
+            .SingleAsync(item => item.TenantId == result.TenantId);
+        Assert.Equal("TRIAL", license.PlanCode);
+        Assert.Equal("Trial", license.Status);
+        Assert.Equal(license.TrialStartedAt!.Value.AddDays(14), license.ExpiresAt);
         var company = await db.Companies.IgnoreQueryFilters().SingleAsync(item => item.Id == result.CompanyId);
         Assert.Equal("TEST", company.Code);
         Assert.Equal("USD", company.FunctionalCurrencyCode);

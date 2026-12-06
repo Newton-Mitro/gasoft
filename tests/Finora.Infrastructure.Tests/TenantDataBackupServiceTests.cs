@@ -18,6 +18,7 @@ public sealed class TenantDataBackupServiceTests
             .Options;
         var currentTenant = new CurrentTenantStub(12, 34);
         await using var db = new AppDbContext(options, currentTenant);
+        await TenantLicenseTestData.SeedCatalogAsync(db);
         db.Tenants.Add(new Tenant { Id = 12, Name = "Source workspace", Slug = "source" });
         db.Currencies.Add(new Currency { Code = "USD", Name = "US Dollar", DecimalPlaces = 2 });
         db.Users.Add(new ApplicationUser
@@ -106,6 +107,10 @@ public sealed class TenantDataBackupServiceTests
         Assert.Equal("Restored workspace", restored.TenantName);
         Assert.StartsWith("restored-workspace-", restored.WorkspaceSlug);
         Assert.Equal("token-for-34-in-" + restored.TenantId, restored.AccessToken);
+        var license = await db.TenantLicenses.IgnoreQueryFilters()
+            .SingleAsync(item => item.TenantId == restored.TenantId);
+        Assert.Equal("TRIAL", license.PlanCode);
+        Assert.Equal("Trial", license.Status);
 
         var restoredCompany = await db.Companies
             .IgnoreQueryFilters()
@@ -166,6 +171,48 @@ public sealed class TenantDataBackupServiceTests
 
         Assert.Equal("The selected file is not a valid Finora workspace backup.", exception.Message);
         Assert.Equal(1, await db.Tenants.IgnoreQueryFilters().CountAsync());
+    }
+
+    [Fact]
+    public async Task RestoreRejectsBackupsAboveTrialCompanyLimit()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+            .Options;
+        var currentTenant = new CurrentTenantStub(12, 34);
+        await using var db = new AppDbContext(options, currentTenant);
+        await TenantLicenseTestData.SeedCatalogAsync(db);
+        db.Tenants.Add(new Tenant { Id = 12, Name = "Source workspace", Slug = "source" });
+        db.Users.Add(new ApplicationUser
+        {
+            Id = 34,
+            UserName = "owner@example.test",
+            Email = "owner@example.test",
+            DisplayName = "Workspace owner",
+        });
+        db.Companies.AddRange(
+            new Company { TenantId = 12, Code = "ONE", LegalName = "One", FunctionalCurrencyCode = "USD" },
+            new Company { TenantId = 12, Code = "TWO", LegalName = "Two", FunctionalCurrencyCode = "USD" },
+            new Company { TenantId = 12, Code = "THREE", LegalName = "Three", FunctionalCurrencyCode = "USD" });
+        await db.SaveChangesAsync();
+
+        var service = new TenantDataBackupService(db, currentTenant, new TokenServiceStub());
+        var backup = await service.ExportAsync(CancellationToken.None);
+        Assert.NotNull(backup);
+
+        var exception = await Assert.ThrowsAsync<Finora.Application.Licensing.LicenseLimitExceededException>(() =>
+            service.RestoreAsCopyAsync(
+                new MemoryStream(backup.Content),
+                "Restored workspace",
+                CancellationToken.None));
+
+        Assert.Equal("companies", exception.Resource);
+        Assert.Equal(3, exception.Current);
+        Assert.Equal(2, exception.Limit);
+        Assert.Equal(1, await db.Tenants.IgnoreQueryFilters().CountAsync());
+        Assert.True(await db.AuditLogs.IgnoreQueryFilters()
+            .AnyAsync(item => item.Action == "LicenseLimitDenied"));
     }
 
     private sealed class CurrentTenantStub(long? tenantId, long? userId) : ICurrentTenant

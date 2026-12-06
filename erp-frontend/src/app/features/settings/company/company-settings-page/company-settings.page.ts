@@ -12,10 +12,12 @@ import { CompanyService } from '../company.service';
 import { AuthenticatedImageComponent } from '../../../../shared/components/authenticated-image/authenticated-image.component';
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { FieldValidationDirective } from '../../../../shared/directives/field-validation.directive';
+import { TenantLicenseService, TenantLicenseSummary } from '../../license/tenant-license.service';
+import { TenantLicenseUsageComponent } from '../../license/tenant-license-usage.component';
 
 @Component({
   selector: 'app-company-settings-page',
-  imports: [RouterLink, RecordFormComponent, AuthenticatedImageComponent, FieldValidationDirective],
+  imports: [RouterLink, RecordFormComponent, AuthenticatedImageComponent, FieldValidationDirective, TenantLicenseUsageComponent],
   templateUrl: './company-settings.page.html',
   styleUrls: ['../../../../shared/styles/feature-page.css', './company-settings.page.css'],
 })
@@ -50,6 +52,7 @@ export class CompanySettingsPageComponent implements OnInit, OnDestroy {
     { key: 'taxId', label: 'Tax/VAT registration number' },
   ];
   company: Company | null = null;
+  licenseSummary: TenantLicenseSummary | null = null;
   form: Record<string, unknown> = {};
   options: Record<string, Choice[]> = {};
   editing = false;
@@ -72,6 +75,7 @@ export class CompanySettingsPageComponent implements OnInit, OnDestroy {
     private readonly auth: AuthService,
     private readonly companies: CompanyService,
     private readonly optionData: OptionDataService,
+    private readonly licenses: TenantLicenseService,
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
 
@@ -81,6 +85,8 @@ export class CompanySettingsPageComponent implements OnInit, OnDestroy {
       this.creating = data['view'] === 'create';
       this.error = '';
       this.form = {};
+      this.licenseSummary = null;
+      if (!this.editing) this.loadLicenseSummary();
       if (!this.creating) this.loadCompany();
       if (this.editing || this.creating) this.loadCurrencies();
     });
@@ -102,6 +108,12 @@ export class CompanySettingsPageComponent implements OnInit, OnDestroy {
 
   get canDeleteCompany(): boolean {
     return this.auth.role() === 'Owner';
+  }
+
+  get companyLimitReached(): boolean {
+    return this.licenseSummary?.companyLimit !== null &&
+      this.licenseSummary?.companyLimit !== undefined &&
+      this.licenseSummary.companyUsage >= this.licenseSummary.companyLimit;
   }
 
   onLogoSelected(event: Event): void {
@@ -408,6 +420,18 @@ export class CompanySettingsPageComponent implements OnInit, OnDestroy {
         this.error = '';
         this.notifications.error(errorMessage(error, 'Could not load currency options.'));
         this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  private loadLicenseSummary(): void {
+    this.licenses.getSummary().subscribe({
+      next: summary => {
+        this.licenseSummary = summary;
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.notifications.error(errorMessage(error, 'Could not load workspace license usage.'));
       },
     });
   }

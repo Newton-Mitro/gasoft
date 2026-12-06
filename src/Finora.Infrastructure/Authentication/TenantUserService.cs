@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Finora.Application.Abstractions;
 using Finora.Application.TenantUsers;
 using Finora.Application.Common;
+using Finora.Application.Licensing;
 using Finora.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,8 @@ namespace Finora.Infrastructure.Authentication;
 
 public sealed class TenantUserService(
     AppDbContext db,
-    UserManager<ApplicationUser> userManager) : ITenantUserService
+    UserManager<ApplicationUser> userManager,
+    ITenantLicenseService licenses) : ITenantUserService
 {
     private static readonly string[] AssignableRoles = ["Admin", "Member"];
 
@@ -121,6 +123,16 @@ public sealed class TenantUserService(
             throw new TenantUserConflictException("An account with that email address already exists.");
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await licenses.LockQuotaChangeAsync(manager.TenantId, cancellationToken);
+        try
+        {
+            await licenses.EnsureActiveMemberCapacityAsync(manager.TenantId, cancellationToken);
+        }
+        catch (LicenseLimitExceededException)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            throw;
+        }
         var user = new ApplicationUser
         {
             UserName = email,
@@ -167,10 +179,21 @@ public sealed class TenantUserService(
         var user = await userManager.FindByEmailAsync(email);
         if (user is null)
             throw new TenantUserNotFoundException("No existing account was found with that email address.");
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await licenses.LockQuotaChangeAsync(manager.TenantId, cancellationToken);
         if (await db.TenantUsers.AnyAsync(
                 membership => membership.TenantId == manager.TenantId && membership.UserId == user.Id,
                 cancellationToken))
             throw AlreadyMember();
+        try
+        {
+            await licenses.EnsureActiveMemberCapacityAsync(manager.TenantId, cancellationToken);
+        }
+        catch (LicenseLimitExceededException)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            throw;
+        }
 
         var membership = new TenantUser
         {
@@ -183,9 +206,11 @@ public sealed class TenantUserService(
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (IsTenantMembershipConflict(exception))
         {
+            await transaction.RollbackAsync(cancellationToken);
             throw AlreadyMember();
         }
         return ToDto(user, membership, email);
@@ -197,16 +222,31 @@ public sealed class TenantUserService(
         UpdateTenantUserRequest request,
         CancellationToken cancellationToken)
     {
+        var role = NormalizeRole(request.Role);
+        if (role is null || (role == "Owner" && manager.Role != "Owner"))
+            throw RoleValidation();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await licenses.LockQuotaChangeAsync(manager.TenantId, cancellationToken);
         var membership = await db.TenantUsers.SingleOrDefaultAsync(
             item => item.TenantId == manager.TenantId && item.UserId == userId,
             cancellationToken);
         if (membership is null) return null;
 
-        var role = NormalizeRole(request.Role);
-        if (role is null || (role == "Owner" && manager.Role != "Owner"))
-            throw RoleValidation();
         if (membership.Role == "Owner" && manager.Role != "Owner")
             throw new TenantUserForbiddenException("Only an Owner can change another Owner's access.");
+        if (!membership.IsActive && request.IsActive)
+        {
+            try
+            {
+                await licenses.EnsureActiveMemberCapacityAsync(manager.TenantId, cancellationToken);
+            }
+            catch (LicenseLimitExceededException)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                throw;
+            }
+        }
 
         var isChangingOwnerStatus = membership.Role == "Owner" &&
                                     membership.IsActive &&
@@ -223,6 +263,7 @@ public sealed class TenantUserService(
         membership.Role = role;
         membership.IsActive = request.IsActive;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         var user = await db.Users.AsNoTracking()
             .Where(item => item.Id == userId)
             .Select(item => new { item.Email, item.DisplayName })

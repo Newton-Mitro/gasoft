@@ -15,7 +15,10 @@ public sealed class CompanyAdministrationTests
         await using var db = CreateContext();
         db.Currencies.Add(new Currency { Code = "USD", Name = "US Dollar", DecimalPlaces = 2 });
         await db.SaveChangesAsync();
-        var service = new CompanyAdministrationService(db, new CurrentTenantStub(12, 34));
+        var currentTenant = new CurrentTenantStub(12, 34);
+        await TenantLicenseTestData.SeedLicenseAsync(db, 12, "TRIAL", 2, 2);
+        var service = new CompanyAdministrationService(
+            db, currentTenant, TenantLicenseTestData.CreateService(db, currentTenant));
 
         await Assert.ThrowsAsync<CompanyValidationException>(() =>
             service.CreateCompanyAsync(new CreateCompanyRequest(
@@ -51,6 +54,36 @@ public sealed class CompanyAdministrationTests
     }
 
     [Fact]
+    public async Task CreateCompanyIsBlockedAtQuotaAndRecordsDenial()
+    {
+        await using var db = CreateContext();
+        db.Currencies.Add(new Currency { Code = "USD", Name = "US Dollar", DecimalPlaces = 2 });
+        db.Companies.Add(new Company
+        {
+            Id = 55,
+            TenantId = 12,
+            Code = "EXISTING",
+            LegalName = "Existing Company",
+            FunctionalCurrencyCode = "USD"
+        });
+        await db.SaveChangesAsync();
+        var currentTenant = new CurrentTenantStub(12, 34);
+        await TenantLicenseTestData.SeedLicenseAsync(db, 12, "FREE", 1, 2);
+        var service = new CompanyAdministrationService(
+            db, currentTenant, TenantLicenseTestData.CreateService(db, currentTenant));
+
+        var exception = await Assert.ThrowsAsync<Finora.Application.Licensing.LicenseLimitExceededException>(
+            () => service.CreateCompanyAsync(new CreateCompanyRequest(
+                "BRANCH", "Branch", "USD", null, null, null, null, null, null, null, null),
+                CancellationToken.None));
+
+        Assert.Equal("companies", exception.Resource);
+        Assert.Equal(1, await db.Companies.CountAsync());
+        Assert.True(await db.AuditLogs.IgnoreQueryFilters()
+            .AnyAsync(item => item.Action == "LicenseLimitDenied"));
+    }
+
+    [Fact]
     public async Task UpdateAndLogoChangesPersistAndCurrencyCannotChangeAfterPostings()
     {
         await using var db = CreateContext();
@@ -66,7 +99,9 @@ public sealed class CompanyAdministrationTests
             FunctionalCurrencyCode = "USD"
         });
         await db.SaveChangesAsync();
-        var service = new CompanyAdministrationService(db, new CurrentTenantStub(12, 34));
+        var currentTenant = new CurrentTenantStub(12, 34);
+        var service = new CompanyAdministrationService(
+            db, currentTenant, TenantLicenseTestData.CreateService(db, currentTenant));
 
         var updated = await service.UpdateCompanyAsync(56, new UpdateCompanyRequest(
             "  Updated Company ", "EUR", "555", "admin@example.test",

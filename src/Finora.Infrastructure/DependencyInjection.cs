@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddHostedService<CompanySetupSeederWorker>();
         services.AddHostedService<NotificationEmailOutboxWorker>();
         services.AddHttpContextAccessor();
+        services.AddSingleton(TimeProvider.System);
         services.AddScoped<ICurrentTenant, CurrentTenant>();
         services.AddScoped<IPartyService, PartyService>();
         services.AddScoped<IAuthService, AuthService>();
@@ -49,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
         services.AddScoped<ITenantUserService, TenantUserService>();
         services.AddScoped<ICompanyAdministrationService, CompanyAdministrationService>();
+        services.AddScoped<ITenantLicenseService, TenantLicenseService>();
         services.AddScoped<ICompanyDataExportService, CompanyDataExportService>();
         services.AddScoped<ITenantDataBackupService, TenantDataBackupService>();
         services.AddScoped<ITaxService, TaxService>();

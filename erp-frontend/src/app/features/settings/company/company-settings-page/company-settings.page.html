@@ -9,6 +9,9 @@
       </p>
     </div>
   </div>
+  @if (licenseSummary) {
+    <app-tenant-license-usage [summary]="licenseSummary" />
+  }
   <section class="panel company-branding">
     <div class="company-logo-preview">
       @if (logoPreview) {
@@ -34,19 +37,26 @@
       }
     </div>
   </section>
-  <app-record-form
-    pageKey="companies"
-    title="Companies"
-    formMode="create"
-    [fields]="createFields"
-    [form]="form"
-    [options]="options"
-    [error]="error"
-    [saving]="saving"
-    (valueChange)="setFormValue($event.key, $event.value)"
-    (submitForm)="submitCreate()"
-    (cancel)="closeForm()"
-  />
+  @if (companyLimitReached) {
+    <div class="alert error" role="alert">
+      Your workspace has reached its company limit. Existing companies and data remain available;
+      contact support to upgrade before adding another company.
+    </div>
+  } @else {
+    <app-record-form
+      pageKey="companies"
+      title="Companies"
+      formMode="create"
+      [fields]="createFields"
+      [form]="form"
+      [options]="options"
+      [error]="error"
+      [saving]="saving"
+      (valueChange)="setFormValue($event.key, $event.value)"
+      (submitForm)="submitCreate()"
+      (cancel)="closeForm()"
+    />
+  }
 } @else if (editing) {
   <div class="page-heading">
     <div>
@@ -125,12 +135,21 @@
       <p class="page-description">{{ description }}</p>
     </div>
     <div class="heading-actions">
-      <a class="button secondary" routerLink="/settings/company/create">Add company</a>
+      @if (companyLimitReached) {
+        <button class="button secondary" type="button" disabled aria-label="Company limit reached">
+          Company limit reached
+        </button>
+      } @else {
+        <a class="button secondary" routerLink="/settings/company/create">Add company</a>
+      }
       @if (company) {
         <a class="button primary" routerLink="/settings/company/edit">Edit company</a>
       }
     </div>
   </div>
+  @if (licenseSummary) {
+    <app-tenant-license-usage [summary]="licenseSummary" />
+  }
   @if (!loading && company) {
     <section class="panel company-branding">
       <div class="company-logo-preview">

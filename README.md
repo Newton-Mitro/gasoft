@@ -12,6 +12,7 @@ Finora is a multi-tenant accounting and business operations application. It prov
 - **Business operations:** expense reports and reimbursements, fixed assets and depreciation, and bank reconciliation.
 - **Reporting:** financial statements, aging, cash flow, budgets, and consolidated reporting.
 - **Administration:** company settings, owner-only company deletion that retains shared workspace records and audit history, tax configuration, notification preferences, email configuration, audit history, and owner/admin workspace backups that can be restored as a separate copy.
+- **Licensing:** a separate platform-admin console for tenant license assignments, quota usage, and plan pricing.
 - **Commerce:** a separate admin workspace for publishing a public company storefront with product images and shopper detail pages, managing orders, and fulfilling them into Finora invoices and inventory. POS includes product images and quick-view details.
 
 ## Technology
@@ -65,7 +66,7 @@ Start the app from the repository root:
 docker compose up --build -d
 ```
 
-Compose starts PostgreSQL, applies the EF Core migrations to its persistent database volume, and then starts the API, main app, standalone storefront app, and POS app. Open Finora at [http://localhost:4200](http://localhost:4200), the configured store at [http://localhost:4301](http://localhost:4301), and POS at [http://localhost:4300](http://localhost:4300). From another device on the same network, use `http://<LAN-IP>:4200`, `http://<LAN-IP>:4301`, or `http://<LAN-IP>:4300`. Set `APP_URL`, `STOREFRONT_URL`, and `POS_URL` in `.env` to the corresponding LAN URLs when generated links should open on other devices. Commerce admin is part of Finora at `/commerce`. Set `STOREFRONT_STORE_SLUG` in `.env` to choose which published store the standalone storefront opens at its base URL; each store also remains available at `/shop/<store-slug>`. Orders are fulfilled into Finora invoices and inventory. POS has its own sign-in session, cashier-focused design, and uses the existing API. The API health check is at `http://localhost:${API_PORT:-5035}/health` (5035 by default).
+Compose starts PostgreSQL, applies the EF Core migrations to its persistent database volume, and then starts the API, main app, license console, standalone storefront app, and POS app. Open Finora at [http://localhost:4200](http://localhost:4200), the license console at [http://localhost:4400](http://localhost:4400), the configured store at [http://localhost:4301](http://localhost:4301), and POS at [http://localhost:4300](http://localhost:4300). From another device on the same network, use the corresponding host ports `4200`, `4400`, `4301`, and `4300`. Set `APP_URL`, `STOREFRONT_URL`, and `POS_URL` in `.env` to the corresponding LAN URLs when generated links should open on other devices. The license console is restricted by the API's `LICENSING_PLATFORM_ADMIN_EMAILS` allowlist; an authorized account must also have an active workspace membership. Commerce admin is part of Finora at `/commerce`. Set `STOREFRONT_STORE_SLUG` in `.env` to choose which published store the standalone storefront opens at its base URL; each store also remains available at `/shop/<store-slug>`. Orders are fulfilled into Finora invoices and inventory. POS has its own sign-in session, cashier-focused design, and uses the existing API. The API health check is at `http://localhost:${API_PORT:-5035}/health` (5035 by default).
 
 Each store is available at `/shop/<store-slug>` in the standalone storefront app. The base URL opens the store selected by `STOREFRONT_STORE_SLUG` in `.env` (defaults to `apple`). Set `STOREFRONT_URL` to the public HTTPS origin for customer email links and payment returns; set `APP_URL` to the main app origin. Configure a publicly reachable HTTPS `SSLCOMMERZ_CALLBACK_BASE_URL` as above. For Stripe returns and webhooks, `STRIPE_API_BASE_URL` must be reachable by the customer's browser and registered in the Stripe dashboard.
 
@@ -73,7 +74,7 @@ Stop the containers with `docker compose down`. The PostgreSQL database and uplo
 
 This Compose configuration is intended for local development, not production deployment. Published app and API ports bind to all host interfaces, so devices that can reach the machine may connect. Restrict access with your firewall and do not forward these development ports to the public internet. Nginx serves each independently built Angular app and forwards API requests. For a hosted deployment, set `APP_URL`, `STOREFRONT_URL`, and `POS_URL` to their public app origins and route each app's domain to its server; terminate TLS at the public reverse proxy.
 
-Compose builds the ERP, storefront, and POS as separate static Nginx containers from `erp-frontend/`, `storefront-frontend/`, and `pos-frontend/`; each proxies `/api` requests to the API service. Use `docker compose up -d erp storefront pos` to start the frontends with their required API and database dependencies, or `docker compose logs -f erp storefront pos` to follow their logs. Their host ports are configurable with `WEB_PORT`, `STOREFRONT_WEB_PORT`, and `POS_WEB_PORT`.
+Compose builds the ERP, license console, storefront, and POS as separate static Nginx containers from `erp-frontend/`, `license-frontend/`, `storefront-frontend/`, and `pos-frontend/`; each proxies `/api` requests to the API service. Use `docker compose up -d erp license-frontend storefront pos` to start the frontends with their required API and database dependencies, or `docker compose logs -f erp license-frontend storefront pos` to follow their logs. Their host ports are configurable with `WEB_PORT`, `LICENSE_WEB_PORT`, `STOREFRONT_WEB_PORT`, and `POS_WEB_PORT`.
 
 Upload an item's JPEG, PNG, or WebP image from ERP > Inventory > Items (up to 5 MB). Images are stored with the API's persistent uploads volume and are shared with the POS catalog and public storefront.
 
@@ -122,7 +123,13 @@ dotnet user-secrets set "Ai:Ollama:Model" "qwen2.5:3b" --project src/Finora.Api
 
 Restart the API after changing these settings. Conversations and bounded report summaries are sent to the configured Ollama server; keep the URL local if data should remain on this machine.
 
-Native development uses ports 15035 (API), 14200 (ERP), 14301 (storefront), and 14300 (POS) to avoid colliding with Docker's published ports. If you use different local URLs, override the email-link settings:
+Native development uses ports 15035 (API), 14200 (ERP), 14210 (license console), 14301 (storefront), and 14300 (POS) to avoid colliding with Docker's published ports. For platform license administration, configure an allowlisted email in API user secrets:
+
+```sh
+dotnet user-secrets set "Licensing:PlatformAdminEmails" "admin@example.com" --project src/Finora.Api
+```
+
+The allowlist accepts comma-separated email addresses. An allowlisted account must also have an active membership in a workspace to sign in and use the console. If you use different local URLs, override the email-link settings:
 
 ```sh
 dotnet user-secrets set "Email:FrontendBaseUrl" "http://localhost:14200" --project src/Finora.Api
@@ -221,6 +228,12 @@ In a fourth terminal, start the independent POS project on port 14300:
 
 ```sh
 cd pos-frontend
+npm ci
+npm start
+```
+
+```sh
+cd license-frontend
 npm ci
 npm start
 ```

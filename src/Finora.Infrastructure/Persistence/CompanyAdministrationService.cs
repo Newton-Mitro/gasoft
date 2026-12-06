@@ -3,6 +3,7 @@ using System.Net.Mail;
 using System.Text.RegularExpressions;
 using Finora.Application.Abstractions;
 using Finora.Application.Companies;
+using Finora.Application.Licensing;
 using Finora.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -11,7 +12,8 @@ namespace Finora.Infrastructure.Persistence;
 
 public sealed class CompanyAdministrationService(
     AppDbContext db,
-    ICurrentTenant currentTenant) : ICompanyAdministrationService
+    ICurrentTenant currentTenant,
+    ITenantLicenseService licenses) : ICompanyAdministrationService
 {
     private static readonly Regex CompanyCodePattern =
         new("^[A-Z0-9][A-Z0-9_-]{1,29}$", RegexOptions.CultureInvariant);
@@ -97,6 +99,16 @@ public sealed class CompanyAdministrationService(
             TaxId = Clean(request.TaxId)
         };
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await licenses.LockQuotaChangeAsync(tenantId.Value, cancellationToken);
+        try
+        {
+            await licenses.EnsureCompanyCapacityAsync(tenantId.Value, cancellationToken);
+        }
+        catch (LicenseLimitExceededException)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            throw;
+        }
         db.Companies.Add(company);
         try
         {
@@ -186,6 +198,7 @@ public sealed class CompanyAdministrationService(
         await using var transaction = await db.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
             cancellationToken);
+        await licenses.LockQuotaChangeAsync(tenantId.Value, cancellationToken);
         var company = await db.Companies.SingleOrDefaultAsync(
             item => item.Id == companyId,
             cancellationToken);

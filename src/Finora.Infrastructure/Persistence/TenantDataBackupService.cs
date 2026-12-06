@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Finora.Application.Abstractions;
+using Finora.Application.Licensing;
 using Finora.Domain.Entities;
 using Finora.Infrastructure.Authentication;
 using Microsoft.EntityFrameworkCore;
@@ -124,6 +125,38 @@ public sealed class TenantDataBackupService(
         }
 
         var tables = await ReadArchiveAsync(backup, cancellationToken);
+        var trialPlan = await db.LicensePlans.AsNoTracking()
+            .SingleOrDefaultAsync(plan => plan.Code == "TRIAL" && plan.IsAvailable, cancellationToken)
+            ?? throw new InvalidOperationException(
+                "The Trial license plan is missing or unavailable. Apply the licensing migration or contact support.");
+        if (trialPlan.MaxActiveMembers is < 1 || trialPlan.TrialDays is <= 0)
+            throw new InvalidOperationException(
+                "The Trial license plan must allow at least one member and have a positive term.");
+        var companyCount = tables
+            .Where(table => table.EntityType.ClrType == typeof(Company))
+            .Sum(table => table.Rows.Count);
+        if (trialPlan.MaxCompanies is int companyLimit && companyCount > companyLimit)
+        {
+            db.AuditLogs.Add(new AuditLog
+            {
+                TenantId = sourceTenantId,
+                ActorUserId = userId,
+                Action = "LicenseLimitDenied",
+                EntityType = nameof(TenantLicense),
+                EntityId = sourceTenantId.ToString(),
+                DetailsJson = JsonSerializer.Serialize(new
+                {
+                    resource = "companies",
+                    current = companyCount,
+                    limit = companyLimit,
+                    operation = "workspace-restore"
+                }),
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(cancellationToken);
+            throw new LicenseLimitExceededException("companies", companyCount, companyLimit);
+        }
+
         var sourceTenant = await db.Tenants
             .IgnoreQueryFilters()
             .AsNoTracking()
@@ -144,6 +177,21 @@ public sealed class TenantDataBackupService(
         };
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Tenants.Add(workspace);
+        await db.SaveChangesAsync(cancellationToken);
+        db.ChangeTracker.Clear();
+        var trialStartedAt = DateTimeOffset.UtcNow;
+        db.TenantLicenses.Add(new TenantLicense
+        {
+            TenantId = workspace.Id,
+            PlanCode = "TRIAL",
+            Status = "Trial",
+            StartsAt = trialStartedAt,
+            ExpiresAt = trialStartedAt.AddDays(trialPlan.TrialDays ?? 14),
+            TrialStartedAt = trialStartedAt,
+            BillingTerm = "Trial",
+            UpdatedAt = trialStartedAt,
+            Version = 1
+        });
         await db.SaveChangesAsync(cancellationToken);
         db.ChangeTracker.Clear();
 

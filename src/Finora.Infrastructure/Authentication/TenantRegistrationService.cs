@@ -82,12 +82,37 @@ public sealed class TenantRegistrationService(
             });
         }
 
+        var trialPlan = await dbContext.LicensePlans.AsNoTracking()
+            .SingleOrDefaultAsync(plan => plan.Code == "TRIAL" && plan.IsAvailable, cancellationToken)
+            ?? throw new InvalidOperationException(
+                "The Trial license plan is missing or unavailable. Apply the licensing migration or contact support.");
+        if (trialPlan.MaxCompanies is < 1 ||
+            trialPlan.MaxActiveMembers is < 1 ||
+            trialPlan.TrialDays is <= 0)
+        {
+            throw new InvalidOperationException(
+                "The Trial license plan must allow at least one company and member and have a positive term.");
+        }
+
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             var tenant = new Tenant { Name = tenantName, Slug = slug };
             dbContext.Tenants.Add(tenant);
             await dbContext.SaveChangesAsync(cancellationToken);
+            var trialStartedAt = DateTimeOffset.UtcNow;
+            dbContext.TenantLicenses.Add(new TenantLicense
+            {
+                TenantId = tenant.Id,
+                PlanCode = "TRIAL",
+                Status = "Trial",
+                StartsAt = trialStartedAt,
+                ExpiresAt = trialStartedAt.AddDays(trialPlan.TrialDays ?? 14),
+                TrialStartedAt = trialStartedAt,
+                BillingTerm = "Trial",
+                UpdatedAt = trialStartedAt,
+                Version = 1
+            });
 
             var user = new ApplicationUser
             {

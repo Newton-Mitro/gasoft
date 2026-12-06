@@ -1,0 +1,85 @@
+:host {
+  display: block;
+}
+
+.appearance-control {
+  position: relative;
+}
+
+.appearance-control > summary {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.appearance-control > summary::-webkit-details-marker {
+  display: none;
+}
+
+.appearance-control > summary:hover,
+.appearance-control[open] > summary {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.appearance-control > summary:focus-visible,
+.theme-controls select:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--focus-color) 35%, transparent);
+  outline-offset: 2px;
+}
+
+.appearance-control svg {
+  width: 18px;
+  height: 18px;
+}
+
+.theme-controls {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  width: min(240px, calc(100vw - 24px));
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--surface-shadow), 0 12px 30px rgb(15 23 42 / 12%);
+  color: var(--text-strong);
+}
+
+.theme-controls > p {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.theme-controls label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.theme-controls select {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 12px;
+}

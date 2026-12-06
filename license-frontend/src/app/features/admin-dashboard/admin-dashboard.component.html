@@ -1,0 +1,365 @@
+<section class="page-heading">
+  <div>
+    @if (page() === 'overview') {
+      <p class="eyebrow">LICENSE OPERATIONS</p>
+      <h1>License overview</h1>
+      <p class="page-description">Monitor workspace licenses, usage, and plan health.</p>
+    } @else if (page() === 'workspaces') {
+      <p class="eyebrow">LICENSE OPERATIONS</p>
+      <h1>Workspace licenses</h1>
+      <p class="page-description">Review tenant usage and manage plan assignments.</p>
+    } @else {
+      <p class="eyebrow">PLAN CATALOG</p>
+      <h1>Plans &amp; pricing</h1>
+      <p class="page-description">Manage available plans and configure their prices.</p>
+    }
+  </div>
+  <button type="button" class="button button-outline" (click)="refresh()" [disabled]="loading()">
+    <span aria-hidden="true">↻</span> Refresh
+  </button>
+</section>
+
+@if (loadError()) {
+  <div class="alert error page-alert" role="alert">
+    <span>{{ loadError() }}</span>
+    <button type="button" class="button button-quiet" (click)="refresh()">Try again</button>
+  </div>
+}
+@if (notice()) {
+  <div class="alert success page-alert" role="status">
+    <span>{{ notice() }}</span>
+    <button type="button" class="alert-close" aria-label="Dismiss message" (click)="notice.set('')">×</button>
+  </div>
+}
+
+@if (page() === 'overview') {
+  <section class="stat-grid" aria-label="License overview">
+    <article class="stat-card">
+      <span class="stat-icon icon-green" aria-hidden="true">▦</span>
+      <div><p>Total workspaces</p><strong>{{ loading() ? '—' : tenants().length }}</strong></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon icon-blue" aria-hidden="true">◷</span>
+      <div><p>On trial</p><strong>{{ loading() ? '—' : trialCount }}</strong></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon icon-amber" aria-hidden="true">⌛</span>
+      <div><p>Past due</p><strong>{{ loading() ? '—' : pastDueCount }}</strong></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon icon-rose" aria-hidden="true">!</span>
+      <div><p>Over quota</p><strong>{{ loading() ? '—' : overQuotaCount }}</strong></div>
+    </article>
+  </section>
+  <section class="overview-charts" aria-label="Workspace license charts">
+    <article class="chart-panel" aria-labelledby="plan-chart-title">
+      <div class="chart-heading">
+        <div>
+          <h2 id="plan-chart-title">Workspaces by plan</h2>
+          <p>Current distribution across license plans</p>
+        </div>
+        <span class="chart-total">{{ tenants().length }}</span>
+      </div>
+      @if (loading()) {
+        <p class="chart-empty">Loading chart data…</p>
+      } @else if (planDistribution.length === 0) {
+        <p class="chart-empty">No workspace data available yet.</p>
+      } @else {
+        <div class="chart-bars" role="list">
+          @for (bar of planDistribution; track bar.label) {
+            <div class="chart-row" role="listitem">
+              <div class="chart-row-label">
+                <span>{{ bar.label }}</span>
+                <strong>{{ bar.count }} <small>{{ bar.percentage }}%</small></strong>
+              </div>
+              <div class="chart-track" aria-hidden="true">
+                <span class="chart-fill chart-fill-plan" [style.width.%]="bar.percentage"></span>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </article>
+    <article class="chart-panel" aria-labelledby="status-chart-title">
+      <div class="chart-heading">
+        <div>
+          <h2 id="status-chart-title">License status</h2>
+          <p>Current workspace license status</p>
+        </div>
+        <span class="chart-total">{{ tenants().length }}</span>
+      </div>
+      @if (loading()) {
+        <p class="chart-empty">Loading chart data…</p>
+      } @else if (statusDistribution.length === 0) {
+        <p class="chart-empty">No workspace data available yet.</p>
+      } @else {
+        <div class="chart-bars" role="list">
+          @for (bar of statusDistribution; track bar.label) {
+            <div class="chart-row" role="listitem">
+              <div class="chart-row-label">
+                <span>{{ bar.label }}</span>
+                <strong>{{ bar.count }} <small>{{ bar.percentage }}%</small></strong>
+              </div>
+              <div class="chart-track" aria-hidden="true">
+                <span class="chart-fill chart-fill-status" [style.width.%]="bar.percentage"></span>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </article>
+  </section>
+  <section class="overview-actions" aria-label="License administration pages">
+    <a class="overview-link-card" routerLink="/workspaces">
+      <span class="stat-icon icon-green" aria-hidden="true">▣</span>
+      <span><strong>Manage workspaces</strong><small>Review usage and assign workspace licenses.</small></span>
+      <span class="overview-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="overview-link-card" routerLink="/plans">
+      <span class="stat-icon icon-blue" aria-hidden="true">◇</span>
+      <span><strong>Plans &amp; pricing</strong><small>Review plan limits and configure prices.</small></span>
+      <span class="overview-arrow" aria-hidden="true">→</span>
+    </a>
+  </section>
+}
+
+@if (page() === 'workspaces') {
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Workspaces</h2>
+        <p>Manage workspace entitlements, usage, and plan assignments.</p>
+      </div>
+    </div>
+    <div class="table-toolbar">
+      <label class="search-field">
+        <span aria-hidden="true">⌕</span>
+        <input
+          type="search"
+          aria-label="Search workspaces"
+          placeholder="Search name, slug, or ID"
+          maxlength="120"
+          [(ngModel)]="searchTerm"
+          (ngModelChange)="onWorkspaceSearchChanged($event)"
+        />
+      </label>
+      <span class="result-count">{{ loading() ? 'Loading…' : workspaceTotalCount() + ' workspaces' }}</span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Workspace</th>
+            <th scope="col">Plan</th>
+            <th scope="col">Usage</th>
+            <th scope="col">Status</th>
+            <th scope="col">Expires</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td class="empty-state" colspan="6">Loading workspaces and plans…</td></tr>
+          } @else if (tenants().length === 0) {
+            <tr><td class="empty-state" colspan="6">{{ searchTerm ? 'No workspaces match your search.' : 'No workspaces found.' }}</td></tr>
+          } @else {
+            @for (tenant of tenants(); track tenant.tenantId) {
+              <tr>
+                <td>
+                  <div class="tenant-name">{{ tenant.tenantName }}</div>
+                  <div class="tenant-meta">{{ tenant.tenantSlug }} · ID {{ tenant.tenantId }}</div>
+                </td>
+                <td>
+                  <strong class="plan-name">{{ tenant.license.planName }}</strong>
+                  <div class="tenant-meta">{{ tenant.license.planCode }}</div>
+                </td>
+                <td>
+                  <div class="usage-line">Companies <strong>{{ usage(tenant.license.companyUsage, tenant.license.companyLimit) }}</strong></div>
+                  <div class="usage-line">Active members <strong>{{ usage(tenant.license.activeMemberUsage, tenant.license.activeMemberLimit) }}</strong></div>
+                  @if (tenant.license.isOverQuota) { <span class="quota-warning">Over quota</span> }
+                </td>
+                <td><span class="status-pill" [class]="statusClass(tenant.license.status)">{{ tenant.license.status }}</span></td>
+                <td>
+                  <span>{{ dateLabel(tenant.license.expiresAt) }}</span>
+                  @if (tenant.license.status === 'PastDue' && tenant.license.graceEndsAt) {
+                    <div class="tenant-meta">Grace through {{ dateLabel(tenant.license.graceEndsAt) }}</div>
+                  }
+                </td>
+                <td class="actions-cell">
+                  <button type="button" class="button button-small button-outline" (click)="openAssignment(tenant)">Assign plan</button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination-bar">
+      <span class="pagination-range">
+        Showing {{ workspaceRangeStart }}–{{ workspaceRangeEnd }} of {{ workspaceTotalCount() }}
+      </span>
+      <div class="pagination-actions">
+        <label class="page-size-select">
+          <span>Rows per page</span>
+          <select
+            aria-label="Rows per page"
+            [ngModel]="workspacePageSize()"
+            (ngModelChange)="onWorkspacePageSizeChanged($event)"
+          >
+            <option [ngValue]="10">10</option>
+            <option [ngValue]="25">25</option>
+            <option [ngValue]="50">50</option>
+            <option [ngValue]="100">100</option>
+          </select>
+        </label>
+        <nav class="page-navigation" aria-label="Workspace pages">
+          <button
+            type="button"
+            class="button button-small button-outline"
+            (click)="goToWorkspacePage(workspacePage() - 1)"
+            [disabled]="loading() || workspacePage() <= 1"
+          >Previous</button>
+          <span>Page {{ workspacePage() }} of {{ workspaceTotalPages() || 1 }}</span>
+          <button
+            type="button"
+            class="button button-small button-outline"
+            (click)="goToWorkspacePage(workspacePage() + 1)"
+            [disabled]="loading() || workspacePage() >= workspaceTotalPages()"
+          >Next</button>
+        </nav>
+      </div>
+    </div>
+  </section>
+}
+
+@if (page() === 'plans') {
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Plan catalog</h2>
+        <p>Review plan limits and set monthly or annual prices.</p>
+      </div>
+    </div>
+    <div class="plan-grid">
+      @for (plan of plans(); track plan.code) {
+        <article class="plan-card" [class.plan-unavailable]="!plan.isAvailable">
+          <div class="plan-card-top">
+            <div>
+              <span class="plan-code">{{ plan.code }}</span>
+              <h3>{{ plan.name }}</h3>
+            </div>
+            <span class="status-pill" [class.status-active]="plan.isAvailable" [class.status-unavailable]="!plan.isAvailable">
+              {{ plan.isAvailable ? 'Available' : 'Unavailable' }}
+            </span>
+          </div>
+          <div class="plan-limits">
+            <div><span>Companies</span><strong>{{ planLimit(plan.maxCompanies) }}</strong></div>
+            <div><span>Active members</span><strong>{{ planLimit(plan.maxActiveMembers) }}</strong></div>
+            <div><span>Term</span><strong>{{ plan.trialDays ? plan.trialDays + '-day trial' : plan.billingTerm }}</strong></div>
+          </div>
+          <div class="plan-pricing">
+            <div><span>Monthly</span><strong>{{ priceLabel(plan.monthlyPriceMinorUnits, plan.priceCurrencyCode) }}</strong></div>
+            <div><span>Annual</span><strong>{{ priceLabel(plan.annualPriceMinorUnits, plan.priceCurrencyCode) }}</strong></div>
+          </div>
+          <button type="button" class="button button-outline button-small" (click)="openPricing(plan)">Configure pricing</button>
+        </article>
+      }
+    </div>
+    <p class="pricing-note">Prices are stored as minor currency units. Checkout and payment collection are not configured here.</p>
+  </section>
+}
+
+@if (selectedTenant(); as tenant) {
+  <div class="modal-backdrop" (click)="closeAssignment()">
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="assignment-title" (click)="$event.stopPropagation()">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">WORKSPACE · {{ tenant.tenantSlug }}</p>
+          <h2 id="assignment-title">Assign a license</h2>
+        </div>
+        <button type="button" class="icon-close" aria-label="Close dialog" (click)="closeAssignment()">×</button>
+      </div>
+      <p class="current-license">Current: <strong>{{ tenant.license.planName }}</strong> · {{ tenant.license.status }}</p>
+      @if (actionError()) { <div class="alert error" role="alert">{{ actionError() }}</div> }
+      <form class="editor-form" (ngSubmit)="saveAssignment()">
+        <label for="assign-plan">New plan</label>
+        <select
+          id="assign-plan"
+          name="planCode"
+          required
+          [ngModel]="assignment.planCode"
+          (ngModelChange)="onPlanChange($event)"
+        >
+          <option value="" disabled>Select a plan</option>
+          @for (plan of plans(); track plan.code) {
+            <option [value]="plan.code" [disabled]="!plan.isAvailable">{{ plan.name }}{{ plan.isAvailable ? '' : ' (unavailable)' }}</option>
+          }
+        </select>
+
+        @if (assignment.planCode === 'STARTER' || assignment.planCode === 'BUSINESS') {
+          <label for="plan-term">Billing term</label>
+          <select id="plan-term" name="term" [(ngModel)]="assignment.term" required>
+            <option value="Monthly">Monthly</option>
+            <option value="Annual">Annual</option>
+          </select>
+        }
+        @if (assignment.planCode === 'ENTERPRISE') {
+          <label for="contract-expiry">Contract expires <span>(your local time)</span></label>
+          <input id="contract-expiry" name="expiresAt" type="datetime-local" [(ngModel)]="assignment.expiresAt" required />
+        }
+        @if (assignment.planCode && assignment.planCode !== 'TRIAL') {
+          <div class="override-grid">
+            <label for="company-override">Company limit override <span>(optional)</span></label>
+            <input id="company-override" name="companyLimitOverride" type="number" min="1" step="1" [(ngModel)]="assignment.companyLimitOverride" />
+            <label for="member-override">Active-member limit override <span>(optional)</span></label>
+            <input id="member-override" name="memberLimitOverride" type="number" min="1" step="1" [(ngModel)]="assignment.activeMemberLimitOverride" />
+          </div>
+          <p class="field-help">Blank overrides use the selected plan’s limits and clear any current workspace overrides.</p>
+        }
+        @if (assignment.planCode === 'TRIAL') {
+          <p class="field-help">Trials last 14 days and can only be used once per workspace.</p>
+        }
+        <label class="checkbox-row">
+          <input type="checkbox" name="suspended" [(ngModel)]="assignment.suspended" />
+          Suspend this workspace license
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="button button-quiet" (click)="closeAssignment()" [disabled]="savingAssignment()">Cancel</button>
+          <button type="submit" class="button button-primary" [disabled]="savingAssignment() || !assignment.planCode">
+            {{ savingAssignment() ? 'Saving…' : 'Save license' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (pricingPlan(); as plan) {
+  <div class="modal-backdrop" (click)="closePricing()">
+    <section class="modal-card modal-narrow" role="dialog" aria-modal="true" aria-labelledby="pricing-title" (click)="$event.stopPropagation()">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">PLAN CATALOG · {{ plan.code }}</p>
+          <h2 id="pricing-title">Configure {{ plan.name }} pricing</h2>
+        </div>
+        <button type="button" class="icon-close" aria-label="Close dialog" (click)="closePricing()">×</button>
+      </div>
+      @if (actionError()) { <div class="alert error" role="alert">{{ actionError() }}</div> }
+      <form class="editor-form" (ngSubmit)="savePricing()">
+        <label for="monthly-price">Monthly price <span>(minor units)</span></label>
+        <input id="monthly-price" name="monthlyPrice" type="number" min="0" step="1" [(ngModel)]="pricing.monthlyPriceMinorUnits" />
+        <label for="annual-price">Annual price <span>(minor units)</span></label>
+        <input id="annual-price" name="annualPrice" type="number" min="0" step="1" [(ngModel)]="pricing.annualPriceMinorUnits" />
+        <label for="price-currency">Currency code</label>
+        <input id="price-currency" name="priceCurrency" type="text" maxlength="3" placeholder="BDT" [(ngModel)]="pricing.priceCurrencyCode" />
+        <p class="field-help">Leave both prices and currency empty to clear pricing. Saving these values does not enable checkout.</p>
+        <div class="modal-actions">
+          <button type="button" class="button button-quiet" (click)="closePricing()" [disabled]="savingPricing()">Cancel</button>
+          <button type="submit" class="button button-primary" [disabled]="savingPricing()">
+            {{ savingPricing() ? 'Saving…' : 'Save pricing' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

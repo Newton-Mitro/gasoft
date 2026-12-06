@@ -1,4 +1,5 @@
 using Finora.Application.Abstractions;
+using Finora.Application.Licensing;
 using Finora.Domain.Entities;
 using Finora.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -90,6 +91,17 @@ public static class TenantDataBackupEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
                     ["backup"] = [exception.Message],
+                });
+            }
+            catch (LicenseLimitExceededException exception)
+            {
+                return Results.Conflict(new
+                {
+                    code = "license_limit_reached",
+                    resource = exception.Resource,
+                    current = exception.Current,
+                    limit = exception.Limit,
+                    error = exception.Message
                 });
             }
         })

@@ -132,6 +132,17 @@ builder.Services
     });
 builder.Services.AddAuthorization(options =>
 {
+    var platformAdminEmails = (builder.Configuration["Licensing:PlatformAdminEmails"] ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    options.AddPolicy("PlatformLicenseAdmin", policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireAssertion(context =>
+            {
+                var email = context.User.FindFirstValue(ClaimTypes.Email) ??
+                            context.User.FindFirstValue("email");
+                return email is not null &&
+                       platformAdminEmails.Contains(email, StringComparer.OrdinalIgnoreCase);
+            }));
     options.AddPolicy("StoreCustomer", policy =>
         policy.AddAuthenticationSchemes("StoreCustomer")
             .RequireAuthenticatedUser()
@@ -188,6 +199,7 @@ app.MapAiAssistantEndpoints();
 app.MapCompanyAdministrationEndpoints();
 app.MapTenantDataBackupEndpoints();
 app.MapTenantUserEndpoints();
+app.MapTenantLicenseEndpoints();
 app.MapTaxEndpoints();
 app.MapBankReconciliationEndpoints();
 app.MapConsolidationEndpoints();

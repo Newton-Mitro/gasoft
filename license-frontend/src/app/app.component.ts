@@ -1,0 +1,60 @@
+import { Component, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from './core/auth.service';
+import { AppearanceControlComponent } from './shared/appearance-control/appearance-control.component';
+
+@Component({
+  selector: 'license-root',
+  standalone: true,
+  imports: [AppearanceControlComponent, RouterLink, RouterLinkActive, RouterOutlet],
+  template: `
+    @if (auth.isAuthenticated()) {
+      <div class="app-shell">
+        <aside class="sidebar">
+          <a class="brand" routerLink="/">
+            <span class="brand-mark" aria-hidden="true">F</span>
+            <span>Finora <small>LICENSE CONSOLE</small></span>
+          </a>
+          <div class="sidebar-label">PLATFORM</div>
+          <nav aria-label="Platform navigation">
+            <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+              <span class="nav-icon" aria-hidden="true">▦</span> Overview
+            </a>
+            <a routerLink="/workspaces" routerLinkActive="active">
+              <span class="nav-icon" aria-hidden="true">▣</span> Workspaces
+            </a>
+            <a routerLink="/plans" routerLinkActive="active">
+              <span class="nav-icon" aria-hidden="true">◇</span> Plans &amp; pricing
+            </a>
+          </nav>
+          <div class="sidebar-foot">
+            <span class="secure-mark" aria-hidden="true">●</span>
+            Restricted administration
+          </div>
+        </aside>
+        <section class="workspace">
+          <header class="topbar">
+            <div>
+              <span class="topbar-kicker">FINORA PLATFORM</span>
+              <strong>License administration</strong>
+            </div>
+            <div class="topbar-actions">
+              <license-appearance-control />
+              <button type="button" class="button button-quiet" (click)="signOut()">Sign out</button>
+            </div>
+          </header>
+          <main class="page-content"><router-outlet /></main>
+        </section>
+      </div>
+    } @else {
+      <router-outlet />
+    }
+  `,
+})
+export class AppComponent {
+  readonly auth = inject(AuthService);
+
+  signOut(): void {
+    this.auth.logout();
+  }
+}

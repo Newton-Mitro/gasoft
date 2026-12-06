@@ -162,6 +162,66 @@ public sealed class ApiEndpointTests : IClassFixture<ApiTestFactory>
     }
 
     [Fact]
+    public async Task TenantLicenseSummary_AllowsActiveWorkspaceMembers()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Tenants.Add(new Tenant { Id = 10, Name = "Workspace", Slug = "acme" });
+            db.LicensePlans.AddRange(
+                new LicensePlan
+                {
+                    Code = "STARTER",
+                    Name = "Starter",
+                    MaxCompanies = 3,
+                    MaxActiveMembers = 5,
+                    BillingTerm = "MonthlyOrAnnual",
+                    IsAvailable = true
+                },
+                new LicensePlan
+                {
+                    Code = "FREE",
+                    Name = "Free",
+                    MaxCompanies = 1,
+                    MaxActiveMembers = 2,
+                    BillingTerm = "Perpetual",
+                    IsAvailable = true
+                });
+            db.TenantLicenses.Add(new TenantLicense
+            {
+                TenantId = 10,
+                PlanCode = "STARTER",
+                Status = "Active",
+                StartsAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow,
+                Version = 1
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new("Bearer", CreateToken(10, 300, "Member"));
+
+        var response = await client.GetAsync("/api/v1/tenant/license");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("\"planCode\":\"STARTER\"", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task TenantLicenseSummary_RequiresActiveWorkspaceMembership()
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new("Bearer", CreateToken(10, 400, "Member"));
+
+        var response = await client.GetAsync("/api/v1/tenant/license");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task ProtectedEndpoint_WithActiveMembership_ReturnsUserProfile()
     {
         var client = _factory.CreateClient();

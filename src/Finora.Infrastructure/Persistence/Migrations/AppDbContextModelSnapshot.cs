@@ -2294,6 +2294,50 @@ namespace Finora.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Finora.Domain.Entities.LicensePlan", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<long?>("AnnualPriceMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("BillingTerm")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("MaxActiveMembers")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxCompanies")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("MonthlyPriceMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PriceCurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .IsFixedLength();
+
+                    b.Property<int?>("TrialDays")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("LicensePlans");
+                });
+
             modelBuilder.Entity("Finora.Domain.Entities.LoyaltyPointTransaction", b =>
                 {
                     b.Property<long>("Id")
@@ -5707,6 +5751,63 @@ namespace Finora.Infrastructure.Persistence.Migrations
                     b.ToTable("TenantEmailConfigurations");
                 });
 
+            modelBuilder.Entity("Finora.Domain.Entities.TenantLicense", b =>
+                {
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("ActiveMemberLimitOverride")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("BillingTerm")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("CompanyLimitOverride")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PlanCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("RenewalDay")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("TrialStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("UpdatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("TenantId");
+
+                    b.HasIndex("PlanCode");
+
+                    b.ToTable("TenantLicenses", t =>
+                        {
+                            t.HasCheckConstraint("CK_TenantLicenses_RenewalDay", "\"RenewalDay\" IS NULL OR (\"RenewalDay\" >= 1 AND \"RenewalDay\" <= 31)");
+                        });
+                });
+
             modelBuilder.Entity("Finora.Domain.Entities.TenantTaxRegistration", b =>
                 {
                     b.Property<long>("Id")
@@ -7307,6 +7408,21 @@ namespace Finora.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TaxCodeId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finora.Domain.Entities.TenantLicense", b =>
+                {
+                    b.HasOne("Finora.Domain.Entities.LicensePlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Finora.Domain.Entities.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("Finora.Domain.Entities.TenantLicense", "TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

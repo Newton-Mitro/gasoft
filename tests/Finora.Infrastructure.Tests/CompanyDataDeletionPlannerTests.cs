@@ -75,7 +75,9 @@ public sealed class CompanyDataDeletionPlannerTests
             FunctionalCurrencyCode = "USD"
         });
         await db.SaveChangesAsync();
-        var service = new CompanyAdministrationService(db, new CurrentTenantStub());
+        var currentTenant = new CurrentTenantStub();
+        var service = new CompanyAdministrationService(
+            db, currentTenant, TenantLicenseTestData.CreateService(db, currentTenant));
 
         var exception = await Assert.ThrowsAsync<CompanyConflictException>(() =>
             service.DeleteCompanyAsync(1, CancellationToken.None));

@@ -23,6 +23,8 @@ import {
   FormValidationErrors,
   FormValidationService,
 } from '../../../../shared/services/form-validation.service';
+import { TenantLicenseService, TenantLicenseSummary } from '../../license/tenant-license.service';
+import { TenantLicenseUsageComponent } from '../../license/tenant-license-usage.component';
 
 const ROLE_OPTIONS: Choice[] = [
   { label: 'Admin', value: 'Admin' },
@@ -32,7 +34,7 @@ const ROLE_OPTIONS: Choice[] = [
 
 @Component({
   selector: 'app-users-page',
-  imports: [FormsModule, RouterLink, RecordFormComponent, RecordPreviewComponent, PaginationComponent, FieldValidationDirective, SearchableSelectDirective, InputComponent],
+  imports: [FormsModule, RouterLink, RecordFormComponent, RecordPreviewComponent, PaginationComponent, FieldValidationDirective, SearchableSelectDirective, InputComponent, TenantLicenseUsageComponent],
   templateUrl: './users.page.html',
   styleUrls: ['../../../../shared/styles/feature-page.css', './users.page.css'],
 })
@@ -49,6 +51,7 @@ export class UsersPageComponent implements OnInit, OnDestroy {
     { key: 'isActive', label: 'Active membership', type: 'checkbox' },
   ];
   rows: TenantUser[] = [];
+  licenseSummary: TenantLicenseSummary | null = null;
   totalCount = 0;
   page = 1;
   pageSize = 25;
@@ -76,15 +79,35 @@ export class UsersPageComponent implements OnInit, OnDestroy {
     return fields;
   }
 
+  private loadLicenseSummary(): void {
+    this.licenses.getSummary().subscribe({
+      next: summary => {
+        this.licenseSummary = summary;
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.notifications.error(errorMessage(error, 'Could not load workspace license usage.'));
+      },
+    });
+  }
+
   get showCreatePreview(): boolean {
     return this.view === 'create' && !this.saving &&
       shouldShowRecordPreview(this.pageKey, 'create', this.createPreviewFields);
+  }
+
+  get memberLimitReached(): boolean {
+    const summary = this.licenseSummary;
+    return summary !== null &&
+      summary.activeMemberLimit !== null &&
+      summary.activeMemberUsage >= summary.activeMemberLimit;
   }
 
   constructor(
     private readonly route: ActivatedRoute,
     private readonly router: Router,
     private readonly users: TenantUserService,
+    private readonly licenses: TenantLicenseService,
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
 
@@ -96,15 +119,18 @@ export class UsersPageComponent implements OnInit, OnDestroy {
       this.formValidation.clear();
       this.error = '';
       this.success = '';
+      this.licenseSummary = null;
       if (this.view === 'create') {
         this.accountMode = 'new';
         this.form = {};
         this.loading = false;
+        this.loadLicenseSummary();
       } else if (this.view === 'edit') {
         this.fields = this.editFields;
         this.loadRecord();
       } else {
         this.loadRows();
+        this.loadLicenseSummary();
       }
     });
   }
@@ -164,6 +190,7 @@ export class UsersPageComponent implements OnInit, OnDestroy {
         this.notifications.success(`${updated.displayName} ${updated.isActive ? 'reactivated' : 'deactivated'}.`);
         this.success = '';
         this.saving = false;
+        this.loadLicenseSummary();
         this.changeDetector.markForCheck();
       },
       error: error => {

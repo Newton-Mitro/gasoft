@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Finora.Application.Abstractions;
 using Finora.Application.TenantUsers;
+using Finora.Application.Licensing;
 
 namespace Finora.Api.Endpoints;
 
@@ -76,6 +77,10 @@ public static class TenantUserEndpoints
             {
                 return Results.Conflict(new { error = exception.Message });
             }
+            catch (LicenseLimitExceededException exception)
+            {
+                return LicenseConflict(exception);
+            }
         })
         .WithName("CreateTenantUser");
 
@@ -99,6 +104,10 @@ public static class TenantUserEndpoints
             catch (TenantUserConflictException exception)
             {
                 return Results.Conflict(new { error = exception.Message });
+            }
+            catch (LicenseLimitExceededException exception)
+            {
+                return LicenseConflict(exception);
             }
             catch (TenantUserNotFoundException exception)
             {
@@ -131,6 +140,10 @@ public static class TenantUserEndpoints
             {
                 return Results.Conflict(new { error = exception.Message });
             }
+            catch (LicenseLimitExceededException exception)
+            {
+                return LicenseConflict(exception);
+            }
             catch (TenantUserForbiddenException exception)
             {
                 return Results.Problem(
@@ -160,4 +173,14 @@ public static class TenantUserEndpoints
             statusCode: StatusCodes.Status403Forbidden,
             title: "Forbidden",
             detail: "Only an active tenant Owner or Admin can manage users.");
+
+    private static IResult LicenseConflict(LicenseLimitExceededException exception) =>
+        Results.Conflict(new
+        {
+            code = "license_limit_reached",
+            resource = exception.Resource,
+            current = exception.Current,
+            limit = exception.Limit,
+            error = exception.Message
+        });
 }
