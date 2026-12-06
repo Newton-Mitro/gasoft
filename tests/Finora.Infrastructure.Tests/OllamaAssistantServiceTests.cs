@@ -95,6 +95,8 @@ public sealed class OllamaAssistantServiceTests
             CancellationToken.None);
 
         Assert.Contains("Hi!", result.Content, StringComparison.Ordinal);
+        Assert.Contains("Inventory movements:", result.Content, StringComparison.Ordinal);
+        Assert.Contains("Consolidated trial balance:", result.Content, StringComparison.Ordinal);
         Assert.Empty(result.Sources);
         Assert.Empty(handler.RequestBodies);
     }
@@ -136,9 +138,28 @@ public sealed class OllamaAssistantServiceTests
             [new AssistantMessage("user", "What can you do?")],
             CancellationToken.None);
 
-        Assert.Contains("cash flow", result.Content, StringComparison.Ordinal);
-        Assert.Contains("customer statements", result.Content, StringComparison.Ordinal);
-        Assert.Contains("consolidation reports", result.Content, StringComparison.Ordinal);
+        foreach (var report in new[]
+        {
+            "trial balance",
+            "retained earnings",
+            "income statement",
+            "balance sheet",
+            "budget vs. actual",
+            "cash flow",
+            "inventory valuation",
+            "inventory movements",
+            "tax summary",
+            "sales analysis",
+            "purchasing analysis",
+            "customer statement",
+            "receivables aging",
+            "payables aging",
+            "installment aging",
+            "fixed-asset depreciation",
+            "consolidated trial balance"
+        })
+            Assert.Contains($"{report}:", result.Content, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Summarize my trial balance from 2026-01-01 to 2026-01-31", result.Content, StringComparison.Ordinal);
         Assert.Empty(result.Sources);
         Assert.Empty(handler.RequestBodies);
     }

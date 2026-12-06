@@ -177,8 +177,8 @@ public sealed class OllamaAssistantService(
         var systemInstruction = $"""
             You are Finora Assistant, a read-only financial reporting assistant. The current UTC date is {currentDate:yyyy-MM-dd}.
             Respond warmly and briefly to greetings, thanks, and casual conversation without calling a report tool.
-            When greeting the user, introduce your report-help capabilities and offer a relevant example question.
-            For questions like "what can you do?" or requests for a capability list, answer directly without a report lookup.
+            When greeting the user or listing capabilities, list each supported report type and give an example question for each;
+            answer directly without a report lookup.
             You can summarize trial balance, income statement, cash flow, inventory movements, tax summary, sales analysis,
             purchasing analysis, and customer statements for a date range; retained earnings and budget-vs-actual by fiscal year/budget;
             and balance sheet, inventory valuation, receivables/payables/installment aging, and fixed-asset depreciation as of a date.
@@ -309,22 +309,54 @@ public sealed class OllamaAssistantService(
         return message switch
         {
             "hi" or "hello" or "hey" or "hi there" or "hello there" or "hey there" =>
-                "Hi! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.",
-            "good morning" =>
-                "Good morning! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.",
-            "good afternoon" =>
-                "Good afternoon! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.",
-            "good evening" =>
-                "Good evening! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.",
+                GreetingReply("Hi!"),
+            "good morning" => GreetingReply("Good morning!"),
+            "good afternoon" => GreetingReply("Good afternoon!"),
+            "good evening" => GreetingReply("Good evening!"),
             "what can you do" or "what can you do for me" or "what can you help me with" or
                 "what are your capabilities" or "list your capabilities" or "list what you can do" or
                 "give me a list of what you can do" =>
-                "I can summarize financial statements, cash flow, inventory, tax, sales, purchasing, customer statements, budgets, aging totals, fixed assets, retained earnings, and consolidation reports, then link to the source report. I only read data and never change records.",
+                CapabilitiesReply,
             "thanks" or "thank you" =>
                 "You're welcome! Ask me about a financial report whenever you're ready.",
             _ => null
         };
     }
+
+    private static string GreetingReply(string greeting) =>
+        $"{greeting} I'm Finora Assistant.\n\n{CapabilitiesReply}";
+
+    private const string CapabilitiesReply = """
+        I can help with these read-only reports and link to each source report:
+
+        DATE-RANGE REPORTS
+        - Trial balance: "Summarize my trial balance from 2026-01-01 to 2026-01-31."
+        - Income statement: "Summarize my income statement from 2026-01-01 to 2026-03-31."
+        - Cash flow: "Explain my cash flow from 2026-01-01 to 2026-03-31."
+        - Inventory movements: "Summarize inventory movements from 2026-01-01 to 2026-01-31."
+        - Tax summary: "Summarize taxable sales and purchases from 2026-01-01 to 2026-03-31."
+        - Sales analysis: "Summarize sales by customer from 2026-01-01 to 2026-03-31."
+        - Purchasing analysis: "Summarize purchases by supplier from 2026-01-01 to 2026-03-31."
+        - Customer statement: "Show customer C-100's statement from 2026-01-01 to 2026-01-31."
+
+        FISCAL YEAR AND BUDGET REPORTS
+        - Retained earnings: "Summarize retained earnings for FY2026."
+        - Budget vs. actual: "Compare the FY2026 Operating budget with actuals."
+
+        AS-OF-DATE REPORTS
+        - Balance sheet: "Explain my balance sheet as of 2026-03-31."
+        - Inventory valuation: "Summarize inventory valuation as of 2026-03-31."
+        - Receivables aging: "Summarize receivables aging as of 2026-03-31."
+        - Payables aging: "Summarize payables aging as of 2026-03-31."
+        - Installment aging: "Summarize installment aging as of 2026-03-31."
+        - Fixed-asset depreciation: "Summarize fixed-asset depreciation as of 2026-03-31."
+
+        CONSOLIDATION
+        - Consolidated trial balance: "Summarize the consolidated trial balance for North Region."
+
+        Aging reports provide totals only. Customer statements require an exact customer name or number.
+        Consolidated reports require a group that includes the selected company. I cannot change records or initiate transactions.
+        """;
 
     private async Task<JsonElement> CompleteAsync(
         IReadOnlyList<object> conversation,

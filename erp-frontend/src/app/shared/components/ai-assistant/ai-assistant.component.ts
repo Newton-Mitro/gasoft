@@ -197,13 +197,13 @@ function getLocalReply(content: string): string | null {
     case 'hi there':
     case 'hello there':
     case 'hey there':
-      return "Hi! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.";
+      return greetingReply('Hi!');
     case 'good morning':
-      return "Good morning! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.";
+      return greetingReply('Good morning!');
     case 'good afternoon':
-      return "Good afternoon! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.";
+      return greetingReply('Good afternoon!');
     case 'good evening':
-      return "Good evening! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.";
+      return greetingReply('Good evening!');
     case 'what can you do':
     case 'what can you do for me':
     case 'what can you help me with':
@@ -211,13 +211,46 @@ function getLocalReply(content: string): string | null {
     case 'list your capabilities':
     case 'list what you can do':
     case 'give me a list of what you can do':
-      return "I can summarize cash flow, trial balances, and income statements for a date range; explain balance sheets and receivables-aging totals as of a date; and link you to source reports. I can't access customer-level receivables documents or change records.";
+      return capabilitiesReply;
     case 'thanks':
     case 'thank you':
       return "You're welcome! Ask me about a financial report whenever you're ready.";
     default:
       return null;
   }
+}
+
+const capabilitiesReply = `I can help with these read-only reports and link to each source report:
+
+DATE-RANGE REPORTS
+- Trial balance: "Summarize my trial balance from 2026-01-01 to 2026-01-31."
+- Income statement: "Summarize my income statement from 2026-01-01 to 2026-03-31."
+- Cash flow: "Explain my cash flow from 2026-01-01 to 2026-03-31."
+- Inventory movements: "Summarize inventory movements from 2026-01-01 to 2026-01-31."
+- Tax summary: "Summarize taxable sales and purchases from 2026-01-01 to 2026-03-31."
+- Sales analysis: "Summarize sales by customer from 2026-01-01 to 2026-03-31."
+- Purchasing analysis: "Summarize purchases by supplier from 2026-01-01 to 2026-03-31."
+- Customer statement: "Show customer C-100's statement from 2026-01-01 to 2026-01-31."
+
+FISCAL YEAR AND BUDGET REPORTS
+- Retained earnings: "Summarize retained earnings for FY2026."
+- Budget vs. actual: "Compare the FY2026 Operating budget with actuals."
+
+AS-OF-DATE REPORTS
+- Balance sheet: "Explain my balance sheet as of 2026-03-31."
+- Inventory valuation: "Summarize inventory valuation as of 2026-03-31."
+- Receivables aging: "Summarize receivables aging as of 2026-03-31."
+- Payables aging: "Summarize payables aging as of 2026-03-31."
+- Installment aging: "Summarize installment aging as of 2026-03-31."
+- Fixed-asset depreciation: "Summarize fixed-asset depreciation as of 2026-03-31."
+
+CONSOLIDATION
+- Consolidated trial balance: "Summarize the consolidated trial balance for North Region."
+
+Aging reports provide totals only. Customer statements require an exact customer name or number. Consolidated reports require a group that includes the selected company. I cannot change records or initiate transactions.`;
+
+function greetingReply(greeting: string): string {
+  return `${greeting} I'm Finora Assistant.\n\n${capabilitiesReply}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

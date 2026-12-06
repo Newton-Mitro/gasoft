@@ -110,9 +110,33 @@ describe('AiAssistantComponent', () => {
       { role: 'user', content: 'Hi' },
       {
         role: 'assistant',
-        content: "Hi! I'm Finora Assistant. I can help explain your financial reports. For example, ask me to summarize your income statement for a date range.",
+        content: expect.stringContaining('Consolidated trial balance:'),
       },
     ]);
+    const reply = component.messages[1].content;
+    for (const report of [
+      'Trial balance',
+      'Retained earnings',
+      'Income statement',
+      'Balance sheet',
+      'Budget vs. actual',
+      'Cash flow',
+      'Inventory valuation',
+      'Inventory movements',
+      'Tax summary',
+      'Sales analysis',
+      'Purchasing analysis',
+      'Customer statement',
+      'Receivables aging',
+      'Payables aging',
+      'Installment aging',
+      'Fixed-asset depreciation',
+      'Consolidated trial balance',
+    ]) {
+      expect(reply).toContain(`${report}:`);
+    }
+    expect(reply).toContain('"Summarize my trial balance from 2026-01-01 to 2026-01-31."');
+    expect(reply).toContain('Aging reports provide totals only.');
   });
 
   it('answers good evening locally without starting a provider request', () => {
