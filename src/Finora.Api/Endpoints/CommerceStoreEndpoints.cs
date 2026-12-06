@@ -1,7 +1,10 @@
 using Finora.Application.Abstractions;
+using Finora.Application.Authentication;
 using Finora.Application.Billing;
 using Finora.Application.Ecommerce;
 using Finora.Application.Inventory;
+using Finora.Domain.Entities;
+using Finora.Infrastructure.Persistence;
 using Finora.Infrastructure.Payments;
 using System.Security.Claims;
 
@@ -101,7 +104,6 @@ public static class CommerceStoreEndpoints
         });
 
         var customerAccounts = app.MapGroup("/api/v1/public/stores/{storeSlug}/account")
-            .RequireRateLimiting("public-store-account")
             .AddEndpointFilterFactory(RequestShapeValidationEndpointFilter.Create);
 
         customerAccounts.MapPost("/register", async (
@@ -126,7 +128,7 @@ public static class CommerceStoreEndpoints
             {
                 return Results.Problem(exception.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
             }
-        }).AllowAnonymous();
+        }).AllowAnonymous().RequireRateLimiting("public-store-account");
 
         customerAccounts.MapPost("/login", async (
             string storeSlug,
@@ -143,7 +145,7 @@ public static class CommerceStoreEndpoints
             {
                 return Results.ValidationProblem(exception.Errors);
             }
-        }).AllowAnonymous();
+        }).AllowAnonymous().RequireRateLimiting("public-store-account");
 
         customerAccounts.MapPost("/verify-email", async (
             string storeSlug,
@@ -155,7 +157,7 @@ public static class CommerceStoreEndpoints
             return session is null
                 ? Results.BadRequest(new { error = "This verification link is invalid or has expired." })
                 : Results.Ok(session);
-        }).AllowAnonymous();
+        }).AllowAnonymous().RequireRateLimiting("public-store-account");
 
         customerAccounts.MapPost("/password/forgot", async (
             string storeSlug,
@@ -172,7 +174,7 @@ public static class CommerceStoreEndpoints
             {
                 message = "If an account exists for this store, a password reset link will be sent."
             });
-        }).AllowAnonymous();
+        }).AllowAnonymous().RequireRateLimiting("public-store-account");
 
         customerAccounts.MapPost("/password/reset", async (
             string storeSlug,
@@ -182,7 +184,7 @@ public static class CommerceStoreEndpoints
         {
             var errors = await service.ResetPasswordAsync(storeSlug, request, cancellationToken);
             return errors is null ? Results.NoContent() : Results.ValidationProblem(errors);
-        }).AllowAnonymous();
+        }).AllowAnonymous().RequireRateLimiting("public-store-account");
 
         customerAccounts.MapPut("/profile", async (
             string storeSlug,
@@ -204,7 +206,96 @@ public static class CommerceStoreEndpoints
             {
                 return Results.ValidationProblem(exception.Errors);
             }
-        }).RequireAuthorization("StoreCustomer");
+        }).RequireAuthorization("StoreCustomer").RequireRateLimiting("store-customer-account");
+
+        customerAccounts.MapGet("/profile/image/{userId:long}/{fileName}", async (
+            string storeSlug,
+            long userId,
+            string fileName,
+            ClaimsPrincipal user,
+            ICommerceCustomerAccountService service,
+            IAccountService accountService,
+            IWebHostEnvironment environment,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryGetStoreCustomerClaims(user, out var currentUserId, out var tenantId, out var companyId, out _) ||
+                currentUserId != userId ||
+                !await service.CanAccessStoreAsync(
+                    storeSlug, userId, tenantId, companyId, cancellationToken))
+                return Results.NotFound();
+
+            var profile = await accountService.GetProfileAsync(userId, cancellationToken);
+            if (profile is null ||
+                profile.ProfileImageUrl != ImageUpload.ProfileImageUrl(userId, fileName))
+                return Results.NotFound();
+
+            var image = ImageUpload.OpenRead(environment, "users", userId.ToString(), fileName);
+            return image.Stream is null || image.ContentType is null
+                ? Results.NotFound()
+                : Results.File(image.Stream, image.ContentType);
+        })
+        .RequireAuthorization("StoreCustomer")
+        .RequireRateLimiting("store-customer-account")
+        .WithName("GetStoreCustomerProfileImage");
+
+        customerAccounts.MapPost("/profile/image", async (
+            string storeSlug,
+            IFormFile image,
+            ClaimsPrincipal user,
+            ICommerceCustomerAccountService service,
+            IAccountService accountService,
+            AppDbContext db,
+            IWebHostEnvironment environment,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryGetStoreCustomerClaims(user, out var userId, out var tenantId, out var companyId, out _))
+                return Results.Unauthorized();
+            if (!await service.CanAccessStoreAsync(
+                    storeSlug, userId, tenantId, companyId, cancellationToken))
+                return Results.NotFound();
+
+            var currentProfile = await accountService.GetProfileAsync(userId, cancellationToken);
+            if (currentProfile is null) return Results.Unauthorized();
+
+            var savedImage = await ImageUpload.SaveAsync(
+                image, environment, "users", userId.ToString(), cancellationToken);
+            if (savedImage.Error is not null)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["image"] = [savedImage.Error] });
+
+            try
+            {
+                var profile = await accountService.UpdateProfileImageAsync(
+                    userId, savedImage.Url, cancellationToken);
+                if (profile is null)
+                {
+                    ImageUpload.Delete(environment, savedImage.Url);
+                    return Results.Unauthorized();
+                }
+
+                db.AuditLogs.Add(new AuditLog
+                {
+                    TenantId = tenantId,
+                    ActorUserId = userId,
+                    Action = "ProfileUpdated",
+                    EntityType = "UserProfile",
+                    EntityId = userId.ToString(),
+                    DetailsJson = "{\"fields\":[\"profileImageUrl\"]}",
+                    CreatedAt = DateTimeOffset.UtcNow
+                });
+                await db.SaveChangesAsync(cancellationToken);
+                ImageUpload.Delete(environment, currentProfile.ProfileImageUrl);
+                return Results.Ok(profile);
+            }
+            catch (AccountValidationException exception)
+            {
+                ImageUpload.Delete(environment, savedImage.Url);
+                return Results.ValidationProblem(exception.Errors);
+            }
+        })
+        .DisableAntiforgery()
+        .RequireAuthorization("StoreCustomer")
+        .RequireRateLimiting("store-customer-account")
+        .WithName("UploadStoreCustomerProfileImage");
 
         customerAccounts.MapGet("/orders", async (
             string storeSlug,
@@ -229,7 +320,7 @@ public static class CommerceStoreEndpoints
                 pageSize,
                 cancellationToken);
             return orders is null ? Results.NotFound() : Results.Ok(orders);
-        }).RequireAuthorization("StoreCustomer");
+        }).RequireAuthorization("StoreCustomer").RequireRateLimiting("store-customer-account");
 
         customerAccounts.MapGet("/loyalty", async (
             string storeSlug,
@@ -246,7 +337,7 @@ public static class CommerceStoreEndpoints
 
             var points = await storeService.GetLoyaltyPointsAsync(storeSlug, email, cancellationToken);
             return Results.Ok(new StoreCustomerLoyaltyBalanceDto(points));
-        }).RequireAuthorization("StoreCustomer");
+        }).RequireAuthorization("StoreCustomer").RequireRateLimiting("store-customer-account");
 
         customerAccounts.MapPost("/quote", async (
             string storeSlug,
@@ -280,7 +371,8 @@ public static class CommerceStoreEndpoints
                 return Results.NotFound();
             }
         })
-        .RequireAuthorization("StoreCustomer");
+        .RequireAuthorization("StoreCustomer")
+        .RequireRateLimiting("store-customer-account");
 
         customerAccounts.MapPost("/orders", async (
             string storeSlug,
@@ -307,7 +399,8 @@ public static class CommerceStoreEndpoints
                 cancellationToken,
                 email);
         })
-        .RequireAuthorization("StoreCustomer");
+        .RequireAuthorization("StoreCustomer")
+        .RequireRateLimiting("store-customer-account");
 
         var companies = app.MapGroup("/api/v1/companies/{companyId:long}/commerce")
             .RequireAuthorization(policy => policy.RequireRole("Owner", "Admin"))

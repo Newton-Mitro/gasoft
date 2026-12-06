@@ -1,6 +1,6 @@
 import { HttpHeaders, HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
 
 export interface StoreProduct {
   id: number;
@@ -143,6 +143,7 @@ export interface StoreCustomerSession {
   email: string;
   displayName: string;
   phone: string;
+  profileImageUrl?: string | null;
 }
 
 export interface StoreCustomerRegistrationResult {
@@ -258,6 +259,34 @@ export class CommerceApiService {
       `/api/v1/public/stores/${encodeURIComponent(slug)}/account/profile`,
       request,
       { headers: this.customerAuthorization(accessToken) },
+    );
+  }
+
+  uploadStoreCustomerProfileImage(
+    slug: string,
+    image: File,
+    accessToken: string,
+  ): Observable<{ profileImageUrl: string | null }> {
+    const formData = new FormData();
+    formData.append('image', image);
+    return this.http.post<{ profileImageUrl: string | null }>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/account/profile/image`,
+      formData,
+      { headers: this.customerAuthorization(accessToken) },
+    );
+  }
+
+  getStoreCustomerProfileImage(
+    slug: string,
+    profileImageUrl: string,
+    accessToken: string,
+  ): Observable<Blob> {
+    const match = /^\/api\/v1\/account\/profile\/image\/(\d+)\/([A-Za-z0-9._-]+)$/.exec(profileImageUrl);
+    if (!match) return throwError(() => new Error('The saved profile photo URL is invalid.'));
+
+    return this.http.get(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/account/profile/image/${match[1]}/${encodeURIComponent(match[2])}`,
+      { headers: this.customerAuthorization(accessToken), responseType: 'blob' },
     );
   }
 

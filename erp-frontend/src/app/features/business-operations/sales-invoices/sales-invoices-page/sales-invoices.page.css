@@ -106,21 +106,43 @@
 }
 
 .invoice-total-card {
+  --invoice-total-primary: var(--accent-text);
+  --invoice-total-secondary: var(--text-muted);
+  --invoice-total-value: var(--text-strong);
+  --invoice-total-breakdown-border: color-mix(in srgb, var(--accent) 18%, var(--border));
+  --invoice-total-breakdown-surface: color-mix(in srgb, var(--surface) 76%, transparent);
   display: flex;
   min-width: 0;
   flex-direction: column;
   justify-content: space-between;
   gap: 18px;
   padding: 17px;
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
   border-radius: 14px;
-  background: linear-gradient(145deg, var(--accent), var(--accent-dark));
-  color: var(--nav-active-text);
-  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 18%, transparent);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent-soft) 82%, var(--surface)),
+    color-mix(in srgb, var(--surface-raised) 76%, var(--surface))
+  );
+  color: var(--invoice-total-value);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+:host-context(html[data-theme='dark']) .invoice-total-card {
+  --invoice-total-primary: var(--nav-active-text);
+  --invoice-total-secondary: color-mix(in srgb, var(--nav-active-text) 76%, transparent);
+  --invoice-total-value: var(--nav-active-text);
+  --invoice-total-breakdown-border: color-mix(in srgb, var(--nav-active-text) 18%, transparent);
+  --invoice-total-breakdown-surface: color-mix(in srgb, var(--nav-active-text) 8%, transparent);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent) 78%, var(--surface)),
+    color-mix(in srgb, var(--accent-dark) 82%, var(--surface))
+  );
 }
 
 .invoice-total-primary > span {
-  color: color-mix(in srgb, var(--nav-active-text) 76%, transparent);
+  color: var(--invoice-total-secondary);
   font-size: 10px;
   font-weight: 600;
 }
@@ -130,7 +152,7 @@
   align-items: baseline;
   gap: 8px;
   margin-top: 5px;
-  color: var(--nav-active-text);
+  color: var(--invoice-total-primary);
   font-size: clamp(20px, 2.2vw, 27px);
   font-weight: 750;
   letter-spacing: -0.04em;
@@ -138,7 +160,7 @@
 }
 
 .invoice-grand-total small {
-  color: color-mix(in srgb, var(--nav-active-text) 78%, transparent);
+  color: var(--invoice-total-secondary);
   font-size: 11px;
   font-weight: 650;
   letter-spacing: 0;
@@ -154,18 +176,18 @@
   min-width: 0;
   gap: 4px;
   padding: 9px 8px;
-  border: 1px solid color-mix(in srgb, var(--nav-active-text) 18%, transparent);
+  border: 1px solid var(--invoice-total-breakdown-border);
   border-radius: 9px;
-  background: color-mix(in srgb, var(--nav-active-text) 8%, transparent);
+  background: var(--invoice-total-breakdown-surface);
 }
 
 .invoice-total-breakdown span {
-  color: color-mix(in srgb, var(--nav-active-text) 72%, transparent);
+  color: var(--invoice-total-secondary);
   font-size: 8px;
 }
 
 .invoice-total-breakdown strong {
-  color: var(--nav-active-text);
+  color: var(--invoice-total-value);
   font-size: 9px;
   font-weight: 700;
   overflow-wrap: anywhere;

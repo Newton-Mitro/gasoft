@@ -82,6 +82,19 @@ public sealed class ApiSurfaceTests : IClassFixture<ApiTestFactory>
     }
 
     [Fact]
+    public async Task StoreCustomerAccountRequestsAllowNormalProfileActivityBeyondAnonymousLimit()
+    {
+        using var client = StoreCustomerClient(userId: 987654321);
+
+        for (var request = 0; request < 15; request++)
+        {
+            using var response = await client.GetAsync(
+                "/api/v1/public/stores/sample/account/orders?page=1&pageSize=25");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task RoleProtectedAuditEndpoint_UsesActiveMembershipRole()
     {
         using var anonymous = _factory.CreateClient();
@@ -314,6 +327,31 @@ public sealed class ApiSurfaceTests : IClassFixture<ApiTestFactory>
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", CreateToken(tenantId, userId, claimedRole));
+        return client;
+    }
+
+    private HttpClient StoreCustomerClient(long userId)
+    {
+        var client = _factory.CreateClient();
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+            new Claim(ClaimTypes.Email, $"customer{userId}@example.test"),
+            new Claim("tenant_id", "10"),
+            new Claim("company_id", "20"),
+            new Claim("customer_scope", "store")
+        };
+        var key = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes("test-signing-key-that-is-at-least-32-bytes-long"));
+        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        var token = new JwtSecurityToken(
+            issuer: "Finora.Tests",
+            audience: "Finora.Tests.Client:store-customer",
+            claims: claims,
+            expires: DateTime.UtcNow.AddMinutes(30),
+            signingCredentials: credentials);
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
         return client;
     }
 

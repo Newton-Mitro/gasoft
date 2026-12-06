@@ -82,6 +82,20 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+    options.AddPolicy("store-customer-account", context =>
+    {
+        var storeSlug = context.Request.RouteValues["storeSlug"]?.ToString() ?? string.Empty;
+        var partitionKey = $"{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}:{storeSlug}";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
 });
 
 builder.Services

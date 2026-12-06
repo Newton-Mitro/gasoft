@@ -148,6 +148,8 @@ public sealed class CommerceCustomerAccountServiceTests
             "sample",
             new StoreCustomerEmailTokenRequest("customer@example.test", confirmationToken),
             CancellationToken.None));
+        user.ProfileImageUrl = $"/api/v1/account/profile/image/{user.Id}/avatar.jpg";
+        Assert.True((await users.UpdateAsync(user)).Succeeded);
 
         var updatedSession = await service.UpdateProfileAsync(
             "sample",
@@ -159,6 +161,7 @@ public sealed class CommerceCustomerAccountServiceTests
 
         Assert.NotNull(updatedSession);
         Assert.Equal("+880 1712 345678", updatedSession.Phone);
+        Assert.Equal(user.ProfileImageUrl, updatedSession.ProfileImageUrl);
         Assert.Equal("+880 1712 345678", (await users.FindByIdAsync(user.Id.ToString()))!.PhoneNumber);
         Assert.Equal("+880 1712 345678", (await service.LoginAsync(
             "sample",

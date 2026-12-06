@@ -1,5 +1,5 @@
 import { CommonModule, DOCUMENT } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectorRef,
   Component,
@@ -99,6 +99,14 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   profileMessage = '';
   profileSaving = false;
   profilePhone = '';
+  customerProfileImageUrl: string | null = null;
+  profileImagePreviewUrl: string | null = null;
+  selectedProfileImage: File | null = null;
+  profileImageSaving = false;
+  profileImageMessage = '';
+  private profileImageObjectUrl: string | null = null;
+  private profileImagePreviewObjectUrl: string | null = null;
+  private profileImageRequestId = 0;
   cartDrawerOpen = false;
   checkoutStep: CheckoutStep = 1;
   checkoutMessage = '';
@@ -195,6 +203,9 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.productsObserver?.disconnect();
     if (this.stripeStatusPollTimer !== undefined) window.clearTimeout(this.stripeStatusPollTimer);
+    this.profileImageRequestId++;
+    this.revokeProfileImageObjectUrl();
+    this.revokeProfileImagePreviewObjectUrl();
   }
 
   private initializeStorefront(): void {
@@ -687,6 +698,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       },
       error: error => {
         if (requestId !== this.checkoutQuoteRequestId) return;
+        if (this.handleExpiredCustomerSession(error)) return;
         this.checkoutQuoteLoading = false;
         this.checkoutQuoteError = true;
         this.checkoutMessage = apiErrorMessage(error, 'We could not calculate tax and delivery for this address.');
@@ -776,6 +788,72 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     this.accountMessage = '';
   }
 
+  onProfileImageSelected(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    const image = input.files?.[0];
+    input.value = '';
+    if (!image) return;
+
+    this.selectedProfileImage = null;
+    this.revokeProfileImagePreviewObjectUrl();
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(image.type)) {
+      this.profileImageMessage = 'Choose a JPEG, PNG, or WebP image.';
+      this.changeDetector.markForCheck();
+      return;
+    }
+    if (image.size <= 0 || image.size > 5 * 1024 * 1024) {
+      this.profileImageMessage = 'Choose an image no larger than 5 MB.';
+      this.changeDetector.markForCheck();
+      return;
+    }
+
+    this.selectedProfileImage = image;
+    this.profileImageMessage = '';
+    this.profileImagePreviewObjectUrl = URL.createObjectURL(image);
+    this.profileImagePreviewUrl = this.profileImagePreviewObjectUrl;
+    this.changeDetector.markForCheck();
+  }
+
+  uploadCustomerProfileImage(): void {
+    const session = this.customerSession;
+    const image = this.selectedProfileImage;
+    if (!session || !image || this.profileImageSaving) return;
+
+    this.profileImageSaving = true;
+    this.profileImageMessage = '';
+    this.api.uploadStoreCustomerProfileImage(
+      this.storeSlug,
+      image,
+      session.accessToken,
+    ).subscribe({
+      next: profile => {
+        this.profileImageSaving = false;
+        this.profileImageRequestId++;
+        const previewUrl = this.profileImagePreviewUrl;
+        const previewObjectUrl = this.profileImagePreviewObjectUrl;
+        this.setCustomerSession({ ...session, profileImageUrl: profile.profileImageUrl }, false, false);
+        this.selectedProfileImage = null;
+        this.profileImagePreviewUrl = null;
+        this.profileImagePreviewObjectUrl = null;
+        if (previewUrl && previewObjectUrl) {
+          this.revokeProfileImageObjectUrl();
+          this.customerProfileImageUrl = previewUrl;
+          this.profileImageObjectUrl = previewObjectUrl;
+        } else if (profile.profileImageUrl) {
+          this.loadCustomerProfileImage(profile.profileImageUrl, session.accessToken);
+        }
+        this.profileImageMessage = 'Your profile photo has been updated.';
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.profileImageSaving = false;
+        if (this.handleExpiredCustomerSession(error)) return;
+        this.profileImageMessage = apiErrorMessage(error, 'We could not upload your profile photo. Try again.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
   saveCustomerProfile(): void {
     const session = this.customerSession;
     if (!session || this.profileSaving) return;
@@ -799,13 +877,14 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     ).subscribe({
       next: updatedSession => {
         this.profileSaving = false;
-        this.setCustomerSession(updatedSession);
+        this.setCustomerSession(updatedSession, true, false);
         this.customer.phone = updatedSession.phone;
         this.profileMessage = 'Mobile number saved. It will be filled in at checkout.';
         this.changeDetector.markForCheck();
       },
       error: error => {
         this.profileSaving = false;
+        if (this.handleExpiredCustomerSession(error)) return;
         this.profileMessage = apiErrorMessage(error, 'We could not save your mobile number. Try again.');
         this.changeDetector.markForCheck();
       },
@@ -974,6 +1053,13 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       },
       error: error => {
         this.submitting = false;
+        if (this.handleExpiredCustomerSession(error)) {
+          this.checkoutQuote = null;
+          this.checkoutQuoteError = true;
+          this.toast.error(this.checkoutMessage, { className: 'store-toast store-toast-error' });
+          this.changeDetector.markForCheck();
+          return;
+        }
         this.checkoutMessage = apiErrorMessage(
           error,
           'We could not submit your order. Please review the details and try again.',
@@ -1132,6 +1218,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       },
       error: error => {
         this.ordersLoading = false;
+        if (this.handleExpiredCustomerSession(error)) return;
         this.accountMessage = apiErrorMessage(error, 'We could not load your order history.');
         this.changeDetector.markForCheck();
       },
@@ -1167,13 +1254,25 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     const email = sessionStorage.getItem(`${key}.email`);
     const displayName = sessionStorage.getItem(`${key}.displayName`);
     const phone = sessionStorage.getItem(`${key}.phone`) ?? '';
+    const profileImageUrl = sessionStorage.getItem(`${key}.profileImageUrl`);
+    if (accessToken && this.isCustomerAccessTokenExpired(accessToken)) {
+      this.clearCustomerSession();
+      this.accountMessage = 'Your store session has expired or is no longer valid. Please sign in again.';
+      return;
+    }
     if (accessToken && email && displayName) {
-      this.customerSession = { accessToken, email, displayName, phone };
+      this.customerSession = { accessToken, email, displayName, phone, profileImageUrl };
       this.profilePhone = phone;
+      if (profileImageUrl) this.loadCustomerProfileImage(profileImageUrl, accessToken);
     }
   }
 
-  private setCustomerSession(session: StoreCustomerSession): void {
+  private setCustomerSession(
+    session: StoreCustomerSession,
+    reloadProfileImage = true,
+    reloadLoyaltyPoints = true,
+  ): void {
+    const previousProfileImageUrl = this.customerSession?.profileImageUrl;
     this.customerSession = session;
     this.profilePhone = session.phone;
     const key = this.customerSessionKey();
@@ -1181,7 +1280,16 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     sessionStorage.setItem(`${key}.email`, session.email);
     sessionStorage.setItem(`${key}.displayName`, session.displayName);
     sessionStorage.setItem(`${key}.phone`, session.phone);
-    this.loadCustomerLoyaltyPoints();
+    if (session.profileImageUrl) sessionStorage.setItem(`${key}.profileImageUrl`, session.profileImageUrl);
+    else sessionStorage.removeItem(`${key}.profileImageUrl`);
+    if (reloadProfileImage && previousProfileImageUrl !== session.profileImageUrl) {
+      if (session.profileImageUrl) this.loadCustomerProfileImage(session.profileImageUrl, session.accessToken);
+      else {
+        this.profileImageRequestId++;
+        this.revokeProfileImageObjectUrl();
+      }
+    }
+    if (reloadLoyaltyPoints) this.loadCustomerLoyaltyPoints();
   }
 
   private clearCustomerSession(): void {
@@ -1190,12 +1298,52 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     sessionStorage.removeItem(`${key}.email`);
     sessionStorage.removeItem(`${key}.displayName`);
     sessionStorage.removeItem(`${key}.phone`);
+    sessionStorage.removeItem(`${key}.profileImageUrl`);
+    this.profileImageRequestId++;
+    this.revokeProfileImageObjectUrl();
+    this.revokeProfileImagePreviewObjectUrl();
     this.customerSession = null;
     this.profilePhone = '';
+    this.selectedProfileImage = null;
     this.profileMessage = '';
+    this.profileImageMessage = '';
     this.loyaltyPoints = null;
     this.loyaltyPointsLoading = false;
     this.loyaltyPointsError = '';
+  }
+
+  private loadCustomerProfileImage(profileImageUrl: string, accessToken: string): void {
+    const requestId = ++this.profileImageRequestId;
+    this.revokeProfileImageObjectUrl();
+    this.customerProfileImageUrl = null;
+    this.api.getStoreCustomerProfileImage(this.storeSlug, profileImageUrl, accessToken).subscribe({
+      next: image => {
+        if (requestId !== this.profileImageRequestId ||
+            this.customerSession?.accessToken !== accessToken) return;
+        this.profileImageObjectUrl = URL.createObjectURL(image);
+        this.customerProfileImageUrl = this.profileImageObjectUrl;
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        if (requestId !== this.profileImageRequestId ||
+            this.customerSession?.accessToken !== accessToken) return;
+        if (this.handleExpiredCustomerSession(error)) return;
+        this.profileImageMessage = apiErrorMessage(error, 'We could not load your profile photo.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  private revokeProfileImageObjectUrl(): void {
+    if (this.profileImageObjectUrl) URL.revokeObjectURL(this.profileImageObjectUrl);
+    this.profileImageObjectUrl = null;
+    this.customerProfileImageUrl = null;
+  }
+
+  private revokeProfileImagePreviewObjectUrl(): void {
+    if (this.profileImagePreviewObjectUrl) URL.revokeObjectURL(this.profileImagePreviewObjectUrl);
+    this.profileImagePreviewObjectUrl = null;
+    this.profileImagePreviewUrl = null;
   }
 
   private loadCustomerLoyaltyPoints(): void {
@@ -1213,6 +1361,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
       error: error => {
         this.loyaltyPoints = null;
         this.loyaltyPointsLoading = false;
+        if (this.handleExpiredCustomerSession(error)) return;
         this.loyaltyPointsError = apiErrorMessage(error, 'Could not load your loyalty points.');
         this.changeDetector.markForCheck();
       },
@@ -1221,6 +1370,38 @@ export class CommerceStorefront implements OnInit, OnDestroy {
 
   private customerSessionKey(): string {
     return `finora.storeCustomer.${this.storeSlug}`;
+  }
+
+  private isCustomerAccessTokenExpired(accessToken: string): boolean {
+    const payload = accessToken.split('.')[1];
+    if (!payload) return true;
+
+    try {
+      const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+      const claims: unknown = JSON.parse(atob(padded));
+      if (typeof claims !== 'object' || claims === null || !('exp' in claims)) return true;
+      return typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now();
+    } catch {
+      return true;
+    }
+  }
+
+  private handleExpiredCustomerSession(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 401) return false;
+
+    if (this.customerSession) {
+      this.clearCustomerSession();
+      this.pointsToRedeem = 0;
+      this.invalidateCheckoutQuote();
+    }
+    const message = 'Your store session has expired or is no longer valid. Please sign in again.';
+    this.accountMessage = message;
+    this.profileMessage = message;
+    this.profileImageMessage = message;
+    this.checkoutMessage = message;
+    this.changeDetector.markForCheck();
+    return true;
   }
 
   private clearAccountLinkFromAddress(): void {

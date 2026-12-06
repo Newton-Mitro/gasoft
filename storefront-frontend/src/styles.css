@@ -443,6 +443,19 @@ html[data-theme='dark'] .store-toast .hot-toast-close-btn { filter: invert(1); }
 .account-profile strong, .account-profile small { display: block; }
 .account-profile strong { color: var(--text-strong); font-size: 9px; }
 .account-profile small { margin-top: 3px; color: var(--text-muted); font-size: 8px; }
+.account-profile { justify-content: space-between; gap: 18px; }
+.account-profile-identity { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.account-profile-identity > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.account-avatar { overflow: hidden; }
+.account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.account-profile-photo-controls { display: grid; flex: 0 0 auto; justify-items: start; gap: 5px; }
+.account-avatar-picker { position: relative; min-height: 36px; overflow: hidden; padding: 0 12px; border-radius: 9px; cursor: pointer; }
+.account-avatar-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.account-avatar-picker:focus-within { outline: 3px solid color-mix(in srgb, var(--focus-color) 45%, transparent); outline-offset: 2px; }
+.account-profile-photo-controls > .store-button { min-height: 36px; padding: 0 12px; border-radius: 9px; cursor: pointer; }
+.account-profile-photo-controls > .store-button:disabled { opacity: .6; cursor: wait; }
+.account-profile-photo-controls > small { max-width: 240px; overflow-wrap: anywhere; color: var(--text-muted); font-size: 8px; }
+.account-profile-photo-message { margin: 1px 0 0; color: var(--text-muted); font-size: 8px; line-height: 1.45; }
 .account-orders { margin-top: 22px; }
 .account-orders-heading, .account-order-heading { display: flex; justify-content: space-between; gap: 10px; }
 .account-orders-heading { align-items: center; margin-bottom: 11px; padding-bottom: 10px; border-bottom: 1px solid var(--border); color: var(--text-strong); font-size: 11px; }
@@ -580,6 +593,8 @@ img.account-auth-mark { display: block; width: 70px; height: 48px; margin: 0 aut
   .account-auth-content .account-auth-form { padding: 20px; border-radius: 17px; }
   .account-page-nav { width: 100%; gap: 3px; border-radius: 15px; }
   .account-page-nav a { min-height: 40px; flex: 1 1 auto; justify-content: center; gap: 7px; padding: 0 8px; font-size: 10px; }
+  .account-profile { flex-wrap: wrap; }
+  .account-profile-photo-controls { width: 100%; }
   .account-overview-card { gap: 10px; padding: 13px; border-radius: 17px; }
   .account-overview-profile { gap: 9px; }
   .account-profile-page { padding: 16px; }

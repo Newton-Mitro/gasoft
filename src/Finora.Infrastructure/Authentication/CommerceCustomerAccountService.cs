@@ -426,7 +426,10 @@ public sealed class CommerceCustomerAccountService(
             tokenService.CreateStoreCustomerToken(user.Id, email, store.TenantId, store.CompanyId),
             email,
             string.IsNullOrWhiteSpace(user.DisplayName) ? email : user.DisplayName,
-            user.PhoneNumber ?? string.Empty);
+            user.PhoneNumber ?? string.Empty)
+        {
+            ProfileImageUrl = user.ProfileImageUrl
+        };
     }
 
     private string BuildAccountLink(string storeSlug, params (string Key, string Value)[] query)

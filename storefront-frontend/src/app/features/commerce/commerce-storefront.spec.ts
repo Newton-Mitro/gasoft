@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, NgForm, Validators } from '@angular/forms';
@@ -66,6 +66,8 @@ describe('CommerceStorefront checkout', () => {
     getStoreCustomerOrders: ReturnType<typeof vi.fn>;
     getStoreCustomerLoyalty: ReturnType<typeof vi.fn>;
     updateStoreCustomerProfile: ReturnType<typeof vi.fn>;
+    uploadStoreCustomerProfileImage: ReturnType<typeof vi.fn>;
+    getStoreCustomerProfileImage: ReturnType<typeof vi.fn>;
     createPublicOrder: ReturnType<typeof vi.fn>;
     getCheckoutQuote: ReturnType<typeof vi.fn>;
   };
@@ -81,6 +83,8 @@ describe('CommerceStorefront checkout', () => {
       getStoreCustomerOrders: vi.fn(),
       getStoreCustomerLoyalty: vi.fn().mockReturnValue(of({ availablePoints: 0 })),
       updateStoreCustomerProfile: vi.fn(),
+      uploadStoreCustomerProfileImage: vi.fn(),
+      getStoreCustomerProfileImage: vi.fn(),
       createPublicOrder: vi.fn(),
       getCheckoutQuote: vi.fn(),
     };
@@ -218,6 +222,142 @@ describe('CommerceStorefront checkout', () => {
     page.beginCheckout();
 
     expect(page.customer.phone).toBe('+880 1712 345678');
+  });
+
+  it('uploads a profile photo and persists its URL with the store customer session', () => {
+    const profileImageUrl = '/api/v1/account/profile/image/42/avatar.jpg';
+    const image = new File(['photo'], 'avatar.jpg', { type: 'image/jpeg' });
+    const urlApi = {
+      createObjectURL: vi.fn(() => 'blob:profile-photo'),
+      revokeObjectURL: vi.fn(),
+    };
+    page.storeSlug = 'apple';
+    page.customerSession = {
+      accessToken: 'customer-token',
+      email: 'shopper@example.com',
+      displayName: 'Shopper',
+      phone: '',
+    };
+    vi.stubGlobal('URL', urlApi);
+    api.uploadStoreCustomerProfileImage.mockReturnValue(of({ profileImageUrl }));
+
+    try {
+      page.onProfileImageSelected({
+        currentTarget: { files: [image], value: image.name },
+      } as unknown as Event);
+      page.uploadCustomerProfileImage();
+
+      expect(api.uploadStoreCustomerProfileImage).toHaveBeenCalledWith(
+        'apple',
+        image,
+        'customer-token',
+      );
+      expect(page.customerSession?.profileImageUrl).toBe(profileImageUrl);
+      expect(sessionStorage.getItem('finora.storeCustomer.apple.profileImageUrl')).toBe(profileImageUrl);
+      expect(page.profileImageMessage).toBe('Your profile photo has been updated.');
+      expect(page.customerProfileImageUrl).toBe('blob:profile-photo');
+    } finally {
+      page.ngOnDestroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows the profile photo picker to a signed-in store customer', () => {
+    routeState.snapshot.routeConfig.path = 'shop/:storeSlug/account/profile';
+    page.storeSlug = 'apple';
+    page.page = 'profile';
+    sessionStorage.setItem(
+      'finora.storeCustomer.apple.token',
+      'e30.eyJleHAiOjk5OTk5OTk5OTl9.sig',
+    );
+    sessionStorage.setItem('finora.storeCustomer.apple.email', 'shopper@example.com');
+    sessionStorage.setItem('finora.storeCustomer.apple.displayName', 'Shopper');
+    api.getPublicStore.mockReturnValue(of({
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: [],
+    }));
+
+    fixture.detectChanges();
+
+    const picker = fixture.nativeElement.querySelector(
+      '.account-profile-photo-controls input[type="file"]',
+    ) as HTMLInputElement | null;
+    expect(picker).not.toBeNull();
+    expect(picker?.accept).toBe('image/jpeg,image/png,image/webp');
+    expect(fixture.nativeElement.querySelector('.account-profile')?.textContent).toContain('Shopper');
+  });
+
+  it('clears an expired customer session and prompts the shopper to sign in again', () => {
+    routeState.snapshot.routeConfig.path = 'shop/:storeSlug/account/profile';
+    page.storeSlug = 'apple';
+    page.page = 'profile';
+    sessionStorage.setItem(
+      'finora.storeCustomer.apple.token',
+      'e30.eyJleHAiOjk5OTk5OTk5OTl9.sig',
+    );
+    sessionStorage.setItem('finora.storeCustomer.apple.email', 'shopper@example.com');
+    sessionStorage.setItem('finora.storeCustomer.apple.displayName', 'Shopper');
+    api.getPublicStore.mockReturnValue(of({
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: [],
+    }));
+    api.getStoreCustomerLoyalty.mockReturnValue(throwError(() =>
+      new HttpErrorResponse({ status: 401, statusText: 'Unauthorized' }),
+    ));
+
+    fixture.detectChanges();
+
+    expect(page.customerSession).toBeNull();
+    expect(sessionStorage.getItem('finora.storeCustomer.apple.token')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Your store session has expired or is no longer valid.');
+    expect(fixture.nativeElement.querySelector('.account-access-required')).not.toBeNull();
+  });
+
+  it('clears an already expired stored token before making account requests', () => {
+    routeState.snapshot.routeConfig.path = 'shop/:storeSlug/account/profile';
+    page.storeSlug = 'apple';
+    page.page = 'profile';
+    sessionStorage.setItem('finora.storeCustomer.apple.token', 'e30.eyJleHAiOjF9.sig');
+    sessionStorage.setItem('finora.storeCustomer.apple.email', 'shopper@example.com');
+    sessionStorage.setItem('finora.storeCustomer.apple.displayName', 'Shopper');
+    api.getPublicStore.mockReturnValue(of({
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: [],
+    }));
+
+    fixture.detectChanges();
+
+    expect(sessionStorage.getItem('finora.storeCustomer.apple.token')).toBeNull();
+    expect(api.getStoreCustomerLoyalty).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Your store session has expired or is no longer valid.');
+  });
+
+  it('rejects profile photo files outside the supported image formats', () => {
+    const input = {
+      files: [new File(['photo'], 'avatar.gif', { type: 'image/gif' })],
+      value: 'avatar.gif',
+    };
+
+    page.onProfileImageSelected({ currentTarget: input } as unknown as Event);
+
+    expect(page.selectedProfileImage).toBeNull();
+    expect(page.profileImageMessage).toBe('Choose a JPEG, PNG, or WebP image.');
+    expect(input.value).toBe('');
   });
 
   it('asks before clearing the entire shopping bag', async () => {
@@ -682,7 +822,10 @@ describe('CommerceStorefront checkout', () => {
     routeState.snapshot.routeConfig.path = 'shop/:storeSlug/account/orders';
     page.storeSlug = 'apple';
     page.page = 'orders';
-    sessionStorage.setItem('finora.storeCustomer.apple.token', 'customer-token');
+    sessionStorage.setItem(
+      'finora.storeCustomer.apple.token',
+      'e30.eyJleHAiOjk5OTk5OTk5OTl9.sig',
+    );
     sessionStorage.setItem('finora.storeCustomer.apple.email', 'shopper@example.test');
     sessionStorage.setItem('finora.storeCustomer.apple.displayName', 'Shopper');
     api.getPublicStore.mockReturnValue(of({
@@ -725,7 +868,9 @@ describe('CommerceStorefront checkout', () => {
 
     fixture.detectChanges();
 
-    expect(api.getStoreCustomerOrders).toHaveBeenCalledWith('apple', 'customer-token', 1, 25);
+    expect(api.getStoreCustomerOrders).toHaveBeenCalledWith(
+      'apple', 'e30.eyJleHAiOjk5OTk5OTk5OTl9.sig', 1, 25,
+    );
     expect(page.customerOrdersTotalCount).toBe(51);
     expect(fixture.nativeElement.querySelector('.account-order')?.tagName).toBe('DETAILS');
     expect(fixture.nativeElement.querySelector('.account-order')?.open).toBe(false);
@@ -742,7 +887,9 @@ describe('CommerceStorefront checkout', () => {
     fixture.nativeElement.querySelector('.account-orders-pagination button:last-child').click();
     fixture.detectChanges();
 
-    expect(api.getStoreCustomerOrders).toHaveBeenLastCalledWith('apple', 'customer-token', 2, 25);
+    expect(api.getStoreCustomerOrders).toHaveBeenLastCalledWith(
+      'apple', 'e30.eyJleHAiOjk5OTk5OTk5OTl9.sig', 2, 25,
+    );
     expect(page.customerOrdersPage).toBe(2);
     expect(fixture.nativeElement.querySelector('.account-order')?.textContent).toContain('ORD-1026');
   });

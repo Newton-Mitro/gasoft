@@ -141,7 +141,10 @@ public sealed record StoreCustomerPasswordResetRequest(string? Email, string? To
 
 public sealed record UpdateStoreCustomerProfileRequest(string? Phone);
 
-public sealed record StoreCustomerSessionDto(string AccessToken, string Email, string DisplayName, string Phone);
+public sealed record StoreCustomerSessionDto(string AccessToken, string Email, string DisplayName, string Phone)
+{
+    public string? ProfileImageUrl { get; init; }
+}
 
 public sealed record StoreCustomerRegistrationResult(string Message, StoreCustomerSessionDto? Session);
 

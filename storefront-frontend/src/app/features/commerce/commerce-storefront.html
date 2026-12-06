@@ -254,6 +254,9 @@
               <div>
                 <h2>Sign in to view your {{ page === 'profile' ? 'profile' : 'order history' }}.</h2>
                 <p>Your account details and purchases are ready when you are.</p>
+                @if (accountMessage) {
+                  <p class="account-message" role="status">{{ accountMessage }}</p>
+                }
               </div>
               <a class="store-button" [routerLink]="accountRoute">Sign in to your account <span>→</span></a>
             </div>
@@ -271,8 +274,33 @@
             @if (page === 'profile') {
               <section class="account-profile-page" aria-label="Profile details">
                 <div class="account-profile">
-                  <span class="account-avatar">{{ customerSession.displayName.charAt(0).toUpperCase() }}</span>
-                  <span><strong>{{ customerSession.displayName }}</strong><small>{{ customerSession.email }}</small></span>
+                  <div class="account-profile-identity">
+                    <span class="account-avatar">
+                      @if (profileImagePreviewUrl || customerProfileImageUrl) {
+                        <img [src]="profileImagePreviewUrl || customerProfileImageUrl" [alt]="customerSession.displayName + ' profile photo'" />
+                      } @else {
+                        {{ customerSession.displayName.charAt(0).toUpperCase() }}
+                      }
+                    </span>
+                    <span><strong>{{ customerSession.displayName }}</strong><small>{{ customerSession.email }}</small></span>
+                  </div>
+                  <div class="account-profile-photo-controls">
+                    <label class="store-button account-avatar-picker">
+                      {{ selectedProfileImage ? 'Choose another photo' : 'Choose photo' }}
+                      <input name="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose profile photo" (change)="onProfileImageSelected($event)" />
+                    </label>
+                    @if (selectedProfileImage) {
+                      <button class="store-button" type="button" [disabled]="profileImageSaving" (click)="uploadCustomerProfileImage()">
+                        {{ profileImageSaving ? 'Uploading…' : 'Upload photo' }}
+                      </button>
+                      <small>{{ selectedProfileImage.name }}</small>
+                    } @else {
+                      <small>JPEG, PNG, or WebP · up to 5 MB</small>
+                    }
+                    @if (profileImageMessage) {
+                      <p class="account-profile-photo-message" role="status">{{ profileImageMessage }}</p>
+                    }
+                  </div>
                 </div>
                 <dl class="account-profile-details">
                   <div><dt>Full name</dt><dd>{{ customerSession.displayName }}</dd></div>

@@ -64,47 +64,54 @@
     <div class="loading-card"><span class="spinner"></span> Loading inventory item…</div>
   }
   @if (!loading) {
-    <section class="item-image-editor panel" aria-label="Product image">
-      <div class="item-image-preview">
-        @if (imagePreviewUrl; as previewUrl) {
-          <img [src]="previewUrl" [alt]="draftImageAlt" />
-        } @else {
-          <span>{{ draftImageInitial }}</span>
-        }
-      </div>
-      <div class="item-image-fields">
-        <label class="field-label" for="item-image-upload">Product image</label>
-        <label class="button secondary item-image-picker">
-          Choose image
-          <input
-            id="item-image-upload"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            aria-describedby="item-image-hint"
-            (change)="onImageSelected($event)"
-          />
-        </label>
-        <small id="item-image-hint">JPEG, PNG, or WebP · up to 5 MB</small>
-        @if (imageError) {
-          <p class="alert error">{{ imageError }}</p>
-        }
-      </div>
-    </section>
-    <section class="item-variants-editor panel" aria-label="Product variants">
-      <div>
-        <p class="eyebrow">CUSTOMER OPTIONS</p>
-        <h2>Product variants</h2>
-        <p>Set options such as Color or Size. Shoppers choose one value for each option.</p>
-      </div>
-      @for (option of variantDrafts; track $index) {
-        <div class="item-variant-row">
-          <label>Option name<input [name]="'variantName' + $index" [ngModelOptions]="{standalone: true}" [(ngModel)]="option.name" placeholder="Color" /></label>
-          <label>Values (comma separated)<input [name]="'variantValues' + $index" [ngModelOptions]="{standalone: true}" [(ngModel)]="option.values" placeholder="Black, White" /></label>
-          <button class="button secondary" type="button" (click)="removeVariantOption($index)">Remove</button>
+    <div class="item-editor-tools">
+      <section class="item-image-editor panel" aria-label="Product image">
+        <div class="item-image-preview">
+          @if (imagePreviewUrl; as previewUrl) {
+            <img [src]="previewUrl" [alt]="draftImageAlt" />
+          } @else {
+            <span>{{ draftImageInitial }}</span>
+          }
         </div>
-      }
-      <button class="button secondary" type="button" (click)="addVariantOption()">Add option</button>
-    </section>
+        <div class="item-image-fields">
+          <p class="eyebrow">PRODUCT MEDIA</p>
+          <label class="field-label" for="item-image-upload">Product image</label>
+          <p class="item-image-description">Help your team and shoppers recognize this item at a glance.</p>
+          <label class="button secondary item-image-picker">
+            Choose image
+            <input
+              id="item-image-upload"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-describedby="item-image-hint"
+              (change)="onImageSelected($event)"
+            />
+          </label>
+          <small id="item-image-hint">JPEG, PNG, or WebP · up to 5 MB</small>
+          @if (imageError) {
+            <p class="alert error">{{ imageError }}</p>
+          }
+        </div>
+      </section>
+      <section class="item-variants-editor panel" aria-label="Product variants">
+        <div class="item-variants-heading">
+          <span class="item-editor-icon" aria-hidden="true"><i class="fa-solid fa-swatchbook"></i></span>
+          <div>
+            <p class="eyebrow">CUSTOMER OPTIONS</p>
+            <h2>Product variants</h2>
+            <p>Shoppers and POS staff choose one value for each option.</p>
+          </div>
+        </div>
+        @for (option of variantDrafts; track $index) {
+          <div class="item-variant-row">
+            <label>Option name<input [name]="'variantName' + $index" [ngModelOptions]="{standalone: true}" [(ngModel)]="option.name" placeholder="Color" /></label>
+            <label>Values (comma separated)<input [name]="'variantValues' + $index" [ngModelOptions]="{standalone: true}" [(ngModel)]="option.values" placeholder="Black, White" /></label>
+            <button class="button secondary item-remove-variant" type="button" (click)="removeVariantOption($index)">Remove</button>
+          </div>
+        }
+        <button class="button secondary item-add-variant" type="button" (click)="addVariantOption()"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add option</button>
+      </section>
+    </div>
     <app-record-form
       [pageKey]="pageKey"
       [title]="title"
