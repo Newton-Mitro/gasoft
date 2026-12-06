@@ -5,13 +5,19 @@
     <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load coupons</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="loadCoupons()">Try again</button></section>
   } @else {
     <div class="page-wrap">
-      <section class="page-heading"><div><p class="eyebrow">STORE PROMOTIONS</p><h1><i class="page-heading-icon fa-solid fa-ticket" aria-hidden="true"></i>Coupons</h1><p class="page-description">Manage fixed or percentage discounts, expiry dates, minimums, and usage caps.</p></div></section>
+      <section class="page-heading">
+        <div>
+          <p class="eyebrow">STORE PROMOTIONS</p>
+          <h1><i class="page-heading-icon fa-solid fa-ticket" aria-hidden="true"></i>Coupons</h1>
+          <p class="page-description">Manage fixed or percentage discounts, expiry dates, minimums, and usage caps.</p>
+        </div>
+        <button class="button primary" type="button" [disabled]="saving || totalCouponCount >= 100" (click)="openCreateCouponDialog()">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>Create coupon
+        </button>
+      </section>
       <section class="panel table-panel coupon-table-panel" aria-label="Configured coupon codes">
         <div class="table-header">
           <div><h2>Configured coupons</h2><span>{{ totalCouponCount }} {{ totalCouponCount === 1 ? 'coupon' : 'coupons' }}</span></div>
-          <button class="button primary" type="button" [disabled]="saving || totalCouponCount >= 100" (click)="openCreateCouponDialog()">
-            <i class="fa-solid fa-plus" aria-hidden="true"></i>Create coupon
-          </button>
         </div>
         @if (!totalCouponCount) {
           <div class="empty-state">

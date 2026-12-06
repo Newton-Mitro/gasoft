@@ -106,17 +106,28 @@ export class CommerceCouponSettings extends CommerceStoreSettingsBase implements
       ? this.api.createCommerceCoupon(companyId, coupon)
       : this.api.updateCommerceCoupon(companyId, editingCode, coupon);
     request.subscribe({
-      next: () => {
+      next: savedCoupon => {
         this.saving = false;
         if (editingCode === null) {
           this.totalCouponCount += 1;
           this.couponPage = Math.max(1, Math.ceil(this.totalCouponCount / this.couponPageSize));
+          if (this.couponPage === 1) {
+            this.coupons = [
+              ...this.coupons,
+              { originalCode: savedCoupon.code, coupon: { ...savedCoupon } },
+            ];
+            this.couponTotalPages = 1;
+            this.couponLoading = false;
+          } else {
+            this.loadCouponPage(companyId);
+          }
+        } else {
+          this.loadCouponPage(companyId);
         }
         this.closeCouponDialog();
         this.toast.success(editingCode === null ? 'Coupon added.' : 'Coupon saved.', {
           className: 'app-toast app-toast-success',
         });
-        this.loadCouponPage(companyId);
         this.changeDetector.markForCheck();
       },
       error: error => {

@@ -127,6 +127,19 @@ describe('CommerceCouponSettings', () => {
     expect(api.saveCommerceStoreSettings).not.toHaveBeenCalled();
   });
 
+  it('shows a newly created coupon immediately when it fits on the first page', () => {
+    const settings = createSettings();
+    settings.company = company;
+    settings.couponDraft.code = ' welcome10 ';
+
+    settings.saveCoupon();
+
+    expect(settings.coupons.map(entry => entry.coupon.code)).toEqual(['WELCOME10']);
+    expect(settings.totalCouponCount).toBe(1);
+    expect(settings.couponTotalPages).toBe(1);
+    expect(api.getCommerceCouponsPage).not.toHaveBeenCalled();
+  });
+
   it('loads the selected page and uses server-returned pagination metadata', () => {
     const settings = createSettings();
     settings.company = company;
