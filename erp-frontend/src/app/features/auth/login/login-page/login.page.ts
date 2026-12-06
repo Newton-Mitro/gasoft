@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService, WorkspaceOption } from '../../../../core/auth.service';
@@ -377,7 +377,6 @@ import { appBrandingConfig } from '../../../../app-branding.config';
       width: 1px;
       height: 1px;
       opacity: 0;
-      pointer-events: none;
     }
 
     .workspace-choice:hover {
@@ -536,7 +535,7 @@ import { appBrandingConfig } from '../../../../app-branding.config';
           <p class="eyebrow">{{ availableWorkspaces ? 'CHOOSE YOUR WORKSPACE' : 'WORKSPACE SIGN IN' }}</p>
           <h2>{{ availableWorkspaces ? 'Choose a workspace' : 'Welcome back.' }}</h2>
           <p class="auth-intro">
-            {{ availableWorkspaces ? 'Select the workspace you want to open.' : 'Sign in to open your business workspace.' }}
+            {{ availableWorkspaces ? 'Select the workspace you want to open.' : 'Continue to verify your sign-in and load your available workspaces.' }}
           </p>
           @if (error) { <div class="alert error" role="alert">{{ error }}</div> }
           @if (!availableWorkspaces) {
@@ -551,14 +550,14 @@ import { appBrandingConfig } from '../../../../app-branding.config';
             <div class="workspace-list" role="radiogroup" aria-label="Available workspaces">
               @for (workspace of availableWorkspaces; track workspace.tenantId) {
                 <label class="workspace-choice" [class.selected]="selectedTenantId === workspace.tenantId">
-                <app-input
-                  type="radio"
-                  name="tenantId"
-                  [value]="workspace.tenantId"
-                  [(ngModel)]="selectedTenantId"
-                  [ngModelOptions]="{ standalone: true }"
-                  required
-                />
+                  <input
+                    type="radio"
+                    name="tenantId"
+                    [value]="workspace.tenantId"
+                    [(ngModel)]="selectedTenantId"
+                    [ngModelOptions]="{ standalone: true }"
+                    required
+                  />
                   <span class="workspace-avatar" aria-hidden="true">{{ workspace.name.charAt(0).toUpperCase() }}</span>
                   <span class="workspace-copy">
                     <span class="workspace-name">{{ workspace.name }}</span>
@@ -591,6 +590,7 @@ import { appBrandingConfig } from '../../../../app-branding.config';
 export class LoginPage {
   readonly notifications = inject(NotificationService);
   readonly theme = inject(ThemeService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   readonly appName = appBrandingConfig.appName;
   email = '';
   password = '';
@@ -623,15 +623,23 @@ export class LoginPage {
     this.error = '';
     this.auth.getSignInWorkspaces(this.email.trim(), this.password).subscribe({
       next: workspaces => {
+        if (workspaces.length === 0) {
+          this.error = 'No workspace is available for this account.';
+          this.busy = false;
+          this.changeDetector.markForCheck();
+          return;
+        }
         this.availableWorkspaces = workspaces;
         this.selectedTenantId = workspaces.length === 1 ? workspaces[0].tenantId : null;
         if (workspaces.length === 1) this.openWorkspace(workspaces[0].tenantId);
         else this.busy = false;
+        this.changeDetector.markForCheck();
       },
       error: error => {
         this.error = '';
         this.notifications.error(errorMessage(error, 'Sign-in failed. Check your email and password.'));
         this.busy = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -669,6 +677,7 @@ export class LoginPage {
         this.availableWorkspaces = null;
         this.selectedTenantId = null;
         this.password = '';
+        this.changeDetector.markForCheck();
       },
     });
   }

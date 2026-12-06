@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { PosAuthService, PosWorkspace } from '../../core/pos-auth.service';
@@ -109,6 +109,7 @@ import { posBranding } from '../../core/pos-branding';
 export class PosLoginPage {
   private readonly auth = inject(PosAuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   readonly theme = inject(PosThemeService);
   readonly businessName = posBranding.businessName;
   readonly mainAppUrl = posBranding.mainAppUrl;
@@ -133,6 +134,7 @@ export class PosLoginPage {
         if (workspaces.length === 0) {
           this.error = 'No workspace is available for this account.';
           this.busy = false;
+          this.changeDetector.markForCheck();
           return;
         }
         this.workspaces = workspaces;
@@ -144,10 +146,12 @@ export class PosLoginPage {
           this.selectedTenantId = null;
           this.busy = false;
         }
+        this.changeDetector.markForCheck();
       },
       error: error => {
         this.error = errorText(error, 'We could not verify those details. Please try again.');
         this.busy = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -164,6 +168,7 @@ export class PosLoginPage {
         this.workspaces = null;
         this.selectedTenantId = null;
         this.password = '';
+        this.changeDetector.markForCheck();
       },
     });
   }
