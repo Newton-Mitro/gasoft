@@ -1,12 +1,11 @@
 <div class="commerce-dashboard-content">
   @if (loading) {
-    <div class="loading-state"><span class="spinner"></span><strong>Loading delivery methods</strong><span>Connecting to Gasoft…</span></div>
+    <div class="loading-state"><span class="spinner"></span><strong>Loading delivery methods</strong><span>Connecting to Finora…</span></div>
   } @else if (error) {
     <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load delivery methods</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="loadSettings()">Try again</button></section>
   } @else {
     <div class="page-wrap">
       <section class="page-heading"><div><p class="eyebrow">STORE CHECKOUT</p><h1><i class="page-heading-icon fa-solid fa-truck-fast" aria-hidden="true"></i>Delivery methods</h1><p class="page-description">Set the flat-rate delivery options customers can choose at checkout.</p></div></section>
-      <commerce-settings-nav />
       <section class="panel store-config-panel">
         <div class="panel-heading"><div><h2>Delivery options</h2><p>Keep at least one delivery method available.</p></div></div>
         <form class="store-config-form" (ngSubmit)="saveStoreSettings('Delivery methods saved.')">

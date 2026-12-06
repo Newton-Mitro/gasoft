@@ -3,8 +3,8 @@ import { ThemeColor, ThemeService } from './theme.service';
 
 describe('ThemeService', () => {
   beforeEach(() => {
-    localStorage.removeItem('gasoft.themeMode');
-    localStorage.removeItem('gasoft.themeColor');
+    localStorage.removeItem('finora.themeMode');
+    localStorage.removeItem('finora.themeColor');
     delete document.documentElement.dataset['theme'];
     delete document.documentElement.dataset['accent'];
     TestBed.configureTestingModule({ providers: [ThemeService] });
@@ -20,8 +20,8 @@ describe('ThemeService', () => {
 
     expect(document.documentElement.dataset['theme']).toBe('dark');
     expect(document.documentElement.dataset['accent']).toBe('ocean');
-    expect(localStorage.getItem('gasoft.themeMode')).toBe('dark');
-    expect(localStorage.getItem('gasoft.themeColor')).toBe('ocean');
+    expect(localStorage.getItem('finora.themeMode')).toBe('dark');
+    expect(localStorage.getItem('finora.themeColor')).toBe('ocean');
   });
 
   it('uses the system appearance by default and rejects unknown accents', () => {

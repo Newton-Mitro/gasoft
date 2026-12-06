@@ -1,0 +1,267 @@
+.coupon-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(90vh, 820px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 30px 90px rgb(0 0 0 / 38%);
+}
+
+.coupon-dialog[open] {
+  animation: coupon-dialog-enter 180ms ease-out;
+}
+
+.coupon-dialog::backdrop {
+  background: rgb(5 18 13 / 62%);
+  backdrop-filter: blur(3px);
+}
+
+@keyframes coupon-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.coupon-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 23px 26px;
+  border-bottom: 1px solid var(--border);
+  background:
+    radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--accent) 18%, transparent), transparent 58%),
+    linear-gradient(115deg, var(--surface-raised), var(--surface));
+}
+
+.coupon-dialog-title-group {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 13px;
+}
+
+.coupon-dialog-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
+  border-radius: 15px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 19px;
+}
+
+.coupon-dialog-title-group .eyebrow {
+  margin-bottom: 5px;
+  font-size: 9px;
+}
+
+.coupon-dialog-header h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.coupon-dialog-subtitle {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.coupon-dialog-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.coupon-dialog-close i {
+  display: block;
+  line-height: 1;
+}
+
+.coupon-dialog-close:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--text-strong);
+}
+
+.coupon-dialog-form {
+  padding: 23px 26px 25px;
+}
+
+.coupon-dialog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 20px;
+}
+
+.coupon-dialog-field {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 8px;
+  color: var(--text-strong);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+}
+
+.coupon-dialog-field .editable-line {
+  display: flex;
+  min-width: 0;
+}
+
+.coupon-dialog-field small {
+  min-height: 14px;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 450;
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+
+.coupon-dialog-field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  font: inherit;
+}
+
+.coupon-dialog-field select:focus-visible {
+  border-color: var(--focus-color);
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-color) 17%, transparent);
+}
+
+.coupon-dialog-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 21px;
+  padding: 13px 15px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  border-radius: 13px;
+  background:
+    linear-gradient(105deg, var(--accent-soft), color-mix(in srgb, var(--surface) 80%, var(--accent-soft)));
+}
+
+.coupon-dialog-preview-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--accent-text);
+  box-shadow: var(--surface-shadow);
+}
+
+.coupon-dialog-preview > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.coupon-dialog-preview > div small {
+  color: var(--text-muted);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+}
+
+.coupon-dialog-preview > div strong {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.coupon-dialog-preview > div span {
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.coupon-dialog-preview-kind {
+  margin-left: auto;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
+  border-radius: 999px;
+  color: var(--accent-text);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+
+.coupon-dialog-error {
+  margin: 16px 0 0;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--error-text) 24%, transparent);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--error-text) 8%, var(--surface));
+  color: var(--error-text);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.coupon-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 21px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coupon-dialog[open] {
+    animation: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .coupon-dialog-header,
+  .coupon-dialog-form {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .coupon-dialog-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .coupon-dialog-field small {
+    min-height: 0;
+  }
+}

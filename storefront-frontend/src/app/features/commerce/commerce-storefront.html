@@ -278,6 +278,17 @@
                   <div><dt>Full name</dt><dd>{{ customerSession.displayName }}</dd></div>
                   <div><dt>Email address</dt><dd>{{ customerSession.email }}</dd></div>
                 </dl>
+                <form class="account-profile-form" (ngSubmit)="saveCustomerProfile()">
+                  <label class="checkout-field">Mobile number
+                    <app-input name="profilePhone" required type="tel" maxlength="40" autocomplete="tel" [(ngModel)]="profilePhone" placeholder="+880 1..." />
+                  </label>
+                  @if (profileMessage) {
+                    <p class="account-message" role="status">{{ profileMessage }}</p>
+                  }
+                  <button class="store-button" type="submit" [disabled]="profileSaving || !profilePhone.trim()">
+                    {{ profileSaving ? 'Saving…' : 'Save mobile number' }}
+                  </button>
+                </form>
                 <button class="account-switch account-signout" type="button" (click)="logoutCustomer()">Sign out</button>
               </section>
             } @else {

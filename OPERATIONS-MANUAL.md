@@ -1,10 +1,10 @@
-# Gasoft Operations Manual
+# Finora Operations Manual
 
-This manual explains the operational workflows available in the Gasoft web application. Menu labels may vary slightly by release. Follow your company's accounting policies and obtain approval before posting or closing financial records.
+This manual explains the operational workflows available in the Finora web application. Menu labels may vary slightly by release. Follow your company's accounting policies and obtain approval before posting or closing financial records.
 
 ## 1. Sign in and choose a company
 
-1. Sign in with your Gasoft account.
+1. Sign in with your Finora account.
 2. Use **Current company** in the left navigation to select the company you are working in. Company-scoped records and reports use this selection; changing it reloads the application.
 3. Use the left navigation to open a module. Related links are grouped by module, with setup and transaction steps ordered in workflow sequence. On a narrow screen, open the navigation menu first.
 4. Use the profile link to manage your personal account. Appearance and theme color can be changed in the sidebar. The notification inbox contains personal notifications; items can be marked read or dismissed.
@@ -135,7 +135,7 @@ Set the date filters before interpreting results. Financial statement reports us
 - **Company settings**: review company details, functional currency, and logo.
 - **Tax codes & rates**: maintain company tax codes and effective-dated rates. Confirm tax treatment and rates with an authoritative source.
 - **Tax registrations**: review and maintain applicable registrations.
-- **Team members**: add a new account or grant a workspace role to an existing Gasoft user. Edit access to change the role or active membership; deactivate or reactivate users from the list as appropriate.
+- **Team members**: add a new account or grant a workspace role to an existing Finora user. Edit access to change the role or active membership; deactivate or reactivate users from the list as appropriate.
 - **Audit history**: Owners and Admins can filter workspace audit records by action, record type, and date. Actions include company/logo updates, data exports, postings, status changes, profile updates, and authentication events. Expand **View changes** to inspect available details. Sensitive credential and bank-account fields are excluded from audit details.
 
 ## 9. Common page controls and troubleshooting

@@ -310,6 +310,21 @@
   box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 5%, transparent);
 }
 
+.quote-form,
+.convert-form {
+  position: relative;
+}
+
+.quote-form::before,
+.convert-form::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, var(--focus-color)));
+  content: '';
+}
+
 .quote-form .section-heading {
   align-items: center;
   margin-bottom: 12px;

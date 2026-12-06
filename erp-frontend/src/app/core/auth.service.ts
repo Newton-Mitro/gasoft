@@ -40,10 +40,10 @@ interface RegistrationRequest {
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly tokenKey = 'gasoft.accessToken';
-  private readonly companyKey = 'gasoft.companyId';
-  private readonly tenantKey = 'gasoft.tenantId';
-  private readonly workspaceSlugKey = 'gasoft.workspaceSlug';
+  private readonly tokenKey = 'finora.accessToken';
+  private readonly companyKey = 'finora.companyId';
+  private readonly tenantKey = 'finora.tenantId';
+  private readonly workspaceSlugKey = 'finora.workspaceSlug';
   readonly accessToken = signal<string | null>(localStorage.getItem(this.tokenKey));
   readonly companyId = signal<number | null>(this.readId(this.companyKey));
   readonly tenantId = signal<number | null>(this.readId(this.tenantKey));

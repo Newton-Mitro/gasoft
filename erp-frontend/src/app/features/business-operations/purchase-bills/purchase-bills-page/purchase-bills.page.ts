@@ -28,7 +28,7 @@ export class PurchaseBillsPageComponent implements OnInit, OnDestroy {
   readonly description = 'Record supplier bills and the expense or asset account for each item.';
   readonly fields: Field[] = [
     { key: 'partyId', label: 'Supplier', type: 'select', required: true, optionSource: 'parties' },
-    { key: 'billNumber', label: 'Bill number', required: true },
+    { key: 'billNumber', label: 'Bill number (leave blank to generate)', maxLength: 40 },
     { key: 'billDate', label: 'Bill date', type: 'date', required: true },
     { key: 'dueDate', label: 'Due date', type: 'date', required: true },
     { key: 'currencyCode', label: 'Currency code', type: 'select', required: true, optionSource: 'currencies' },
@@ -103,7 +103,8 @@ export class PurchaseBillsPageComponent implements OnInit, OnDestroy {
   submit(): void {
     const partyId = Number(this.form['partyId']);
     const exchangeRate = Number(this.form['exchangeRate']);
-    if (!isPositiveId(partyId) || !String(this.form['billNumber'] ?? '').trim() ||
+    const billNumber = String(this.form['billNumber'] ?? '').trim();
+    if (!isPositiveId(partyId) || billNumber.length > 40 ||
       !String(this.form['billDate'] ?? '') || !String(this.form['dueDate'] ?? '') ||
       !String(this.form['currencyCode'] ?? '').trim() || !Number.isFinite(exchangeRate) || exchangeRate <= 0 ||
       !this.documentLines.length || this.documentLines.some(line =>
@@ -119,7 +120,7 @@ export class PurchaseBillsPageComponent implements OnInit, OnDestroy {
 
     const payload: PurchaseBillPayload = {
       partyId,
-      billNumber: String(this.form['billNumber']).trim(),
+      billNumber,
       billDate: String(this.form['billDate']),
       dueDate: String(this.form['dueDate']),
       currencyCode: String(this.form['currencyCode']),

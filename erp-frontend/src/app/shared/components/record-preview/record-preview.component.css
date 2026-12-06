@@ -4,9 +4,19 @@
 }
 
 .record-preview {
+  position: relative;
   margin: 0 0 24px;
   padding: 22px;
+  overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+}
+
+.record-preview::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, var(--focus-color)));
+  content: '';
 }
 
 .preview-heading {

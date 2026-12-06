@@ -12,8 +12,8 @@ describe('ThemeService persistence', () => {
     theme.setMode('dark');
     theme.setColor('ocean');
 
-    expect(localStorage.getItem('gasoft.themeMode')).toBe('dark');
-    expect(localStorage.getItem('gasoft.themeColor')).toBe('ocean');
+    expect(localStorage.getItem('finora.themeMode')).toBe('dark');
+    expect(localStorage.getItem('finora.themeColor')).toBe('ocean');
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({});

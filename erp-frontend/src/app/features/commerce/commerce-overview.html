@@ -1,6 +1,6 @@
 <div class="commerce-dashboard-content">
   @if (loading) {
-    <div class="loading-state"><span class="spinner"></span><strong>Loading commerce overview</strong><span>Connecting to Gasoft…</span></div>
+    <div class="loading-state"><span class="spinner"></span><strong>Loading commerce overview</strong><span>Connecting to Finora…</span></div>
   } @else if (error) {
     <section class="error-state">
       <span class="error-mark">!</span>
@@ -56,7 +56,7 @@
       </section>
       <section class="overview-grid">
         <article class="panel recent-panel">
-          <div class="panel-heading"><div><h2>Recent sales</h2><p>Latest sales invoices from Gasoft</p></div><a class="text-link" routerLink="/commerce/sales">View all <span>→</span></a></div>
+          <div class="panel-heading"><div><h2>Recent sales</h2><p>Latest sales invoices from Finora</p></div><a class="text-link" routerLink="/commerce/sales">View all <span>→</span></a></div>
           @if (recentInvoices.length) {
             <div class="table-scroll"><table><thead><tr><th>INVOICE</th><th>DATE</th><th>ITEMS</th><th>STATUS</th><th class="amount-col">TOTAL</th></tr></thead><tbody>
               @for (invoice of recentInvoices; track invoice.id) {
@@ -64,7 +64,7 @@
               }
             </tbody></table></div>
           } @else {
-            <div class="empty-inline"><span class="empty-symbol">▤</span><strong>No sales invoices yet</strong><p>Sales created in Gasoft will appear here.</p></div>
+            <div class="empty-inline"><span class="empty-symbol">▤</span><strong>No sales invoices yet</strong><p>Sales created in Finora will appear here.</p></div>
           }
         </article>
         <article class="panel product-panel">
@@ -80,7 +80,7 @@
           }
         </article>
       </section>
-      <section class="integration-banner"><span class="integration-mark">f.</span><div><strong>One source of truth for your business</strong><p>Catalog, customers, sales documents, and currency are managed through your connected Gasoft workspace.</p></div><span class="integration-arrow">↗</span></section>
+      <section class="integration-banner"><span class="integration-mark">f.</span><div><strong>One source of truth for your business</strong><p>Catalog, customers, sales documents, and currency are managed through your connected Finora workspace.</p></div><span class="integration-arrow">↗</span></section>
     </div>
   }
 </div>

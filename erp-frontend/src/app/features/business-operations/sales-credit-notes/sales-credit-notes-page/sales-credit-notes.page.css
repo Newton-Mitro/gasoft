@@ -1,5 +1,15 @@
 .credit-form {
+  position: relative;
   padding: 20px;
+}
+
+.credit-form::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  border-radius: 10px 10px 0 0;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, var(--focus-color)));
+  content: '';
 }
 
 .section-heading,

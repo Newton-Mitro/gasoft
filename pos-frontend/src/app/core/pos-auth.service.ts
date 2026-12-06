@@ -16,10 +16,10 @@ interface PosLoginResult {
 
 @Injectable({ providedIn: 'root' })
 export class PosAuthService {
-  private readonly tokenKey = 'gasoft.accessToken';
-  private readonly companyKey = 'gasoft.companyId';
-  private readonly tenantKey = 'gasoft.tenantId';
-  private readonly slugKey = 'gasoft.workspaceSlug';
+  private readonly tokenKey = 'finora.accessToken';
+  private readonly companyKey = 'finora.companyId';
+  private readonly tenantKey = 'finora.tenantId';
+  private readonly slugKey = 'finora.workspaceSlug';
   readonly token = signal(localStorage.getItem(this.tokenKey));
   readonly companyId = signal(readId(this.companyKey));
   readonly tenantId = signal(readId(this.tenantKey));

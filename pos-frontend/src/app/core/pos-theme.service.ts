@@ -9,8 +9,8 @@ export interface PosThemeColorOption {
   label: string;
 }
 
-const MODE_STORAGE_KEY = 'gasoft.themeMode';
-const COLOR_STORAGE_KEY = 'gasoft.themeColor';
+const MODE_STORAGE_KEY = 'finora.themeMode';
+const COLOR_STORAGE_KEY = 'finora.themeColor';
 
 export const POS_THEME_COLORS: PosThemeColorOption[] = [
   { id: 'forest', label: 'Forest' },

@@ -16,10 +16,10 @@ Let a company sell to a customer on an agreed payment schedule, track each due d
 
 ## Existing foundation
 
-- [`SalesInvoice`](../src/Gasoft.Domain/Entities/SalesInvoice.cs) already stores the customer, invoice total, due date, allocated amount, credits, refunds, and posting status.
-- [`BillingService.Invoices`](../src/Gasoft.Infrastructure/Persistence/BillingService.Invoices.cs) posts the invoice total to receivables and its revenue/tax accounts.
-- [`Payment`](../src/Gasoft.Domain/Entities/Payment.cs) and [`PaymentAllocation`](../src/Gasoft.Domain/Entities/PaymentAllocation.cs) represent customer receipts and their invoice allocations.
-- [`BillingService.Payments`](../src/Gasoft.Infrastructure/Persistence/BillingService.Payments.cs) validates invoice/customer/currency compatibility and posts receipts to cash and receivables.
+- [`SalesInvoice`](../src/Finora.Domain/Entities/SalesInvoice.cs) already stores the customer, invoice total, due date, allocated amount, credits, refunds, and posting status.
+- [`BillingService.Invoices`](../src/Finora.Infrastructure/Persistence/BillingService.Invoices.cs) posts the invoice total to receivables and its revenue/tax accounts.
+- [`Payment`](../src/Finora.Domain/Entities/Payment.cs) and [`PaymentAllocation`](../src/Finora.Domain/Entities/PaymentAllocation.cs) represent customer receipts and their invoice allocations.
+- [`BillingService.Payments`](../src/Finora.Infrastructure/Persistence/BillingService.Payments.cs) validates invoice/customer/currency compatibility and posts receipts to cash and receivables.
 - The ERP has shared paginated index patterns, reusable form controls, account/currency lookups, and existing invoice/payment screens.
 
 There are no installment-plan entities or endpoints today.

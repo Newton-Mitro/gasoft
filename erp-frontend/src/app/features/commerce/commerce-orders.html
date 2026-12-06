@@ -1,12 +1,12 @@
 <div class="commerce-dashboard-content">
   @if (loading) {
-    <div class="loading-state"><span class="spinner"></span><strong>Loading store orders</strong><span>Connecting to Gasoft…</span></div>
+    <div class="loading-state"><span class="spinner"></span><strong>Loading store orders</strong><span>Connecting to Finora…</span></div>
   } @else if (error) {
     <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load store orders</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="load()">Try again</button></section>
   } @else {
     <div class="page-wrap">
       <section class="page-heading">
-        <div><p class="eyebrow">CUSTOMER CHECKOUTS</p><h1><i class="page-heading-icon fa-solid fa-bag-shopping" aria-hidden="true"></i>Store orders</h1><p class="page-description">Review online orders. Fulfillment posts the sale and reduces stock in Gasoft.</p></div>
+        <div><p class="eyebrow">CUSTOMER CHECKOUTS</p><h1><i class="page-heading-icon fa-solid fa-bag-shopping" aria-hidden="true"></i>Store orders</h1><p class="page-description">Review online orders. Fulfillment posts the sale and reduces stock in Finora.</p></div>
         @if (storeSettings?.isEnabled) { <a class="button secondary" [href]="storefrontUrl" target="_blank" rel="noreferrer">View public store <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a> }
       </section>
       <div class="notice-banner"><span class="notice-icon">i</span><p><strong>Advance each order through its fulfillment stages.</strong> Processing posts the sale and reduces inventory. Online orders require verified payment; confirm COD collection before processing.</p></div>

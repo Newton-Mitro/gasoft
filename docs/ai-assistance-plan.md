@@ -18,8 +18,8 @@ Install Ollama, pull the model, and optionally configure the local server URL or
 
 ```sh
 ollama pull qwen2.5:3b
-dotnet user-secrets set "Ai:Ollama:BaseUrl" "http://localhost:11434" --project src/Gasoft.Api
-dotnet user-secrets set "Ai:Ollama:Model" "qwen2.5:3b" --project src/Gasoft.Api
+dotnet user-secrets set "Ai:Ollama:BaseUrl" "http://localhost:11434" --project src/Finora.Api
+dotnet user-secrets set "Ai:Ollama:Model" "qwen2.5:3b" --project src/Finora.Api
 ```
 
 For hosted environments, configure `Ai__Ollama__BaseUrl` and `Ai__Ollama__Model`. The assistant sends the current question, recent in-memory conversation, and bounded report summaries to the configured Ollama server; keep the server local if company data should not leave the machine.
@@ -45,7 +45,7 @@ The MVP must not post journals, edit records, initiate payments, or perform othe
 
 - Add an assistant API and application service; keep provider-specific code behind an interface so the provider can be changed independently.
 - Keep provider credentials in server-side configuration, such as environment variables or secret storage. Never expose them to the Angular client.
-- Reuse authentication and tenant-membership enforcement in [`Program.cs`](../src/Gasoft.Api/Program.cs) and [`TenantMembershipMiddleware.cs`](../src/Gasoft.Api/Middleware/TenantMembershipMiddleware.cs).
+- Reuse authentication and tenant-membership enforcement in [`Program.cs`](../src/Finora.Api/Program.cs) and [`TenantMembershipMiddleware.cs`](../src/Finora.Api/Middleware/TenantMembershipMiddleware.cs).
 - Expose a small allowlist of typed, read-only report operations. Each operation must independently enforce company access and return bounded, structured data.
 - Do not allow arbitrary SQL, unrestricted database access, or model-generated API destinations.
 - Add request-size limits, timeouts, rate limits, cancellation, and explicit handling for provider failures.

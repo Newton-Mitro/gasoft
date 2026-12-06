@@ -1,12 +1,11 @@
 <div class="commerce-dashboard-content">
   @if (loading) {
-    <div class="loading-state"><span class="spinner"></span><strong>Loading feature settings</strong><span>Connecting to Gasoft…</span></div>
+    <div class="loading-state"><span class="spinner"></span><strong>Loading feature settings</strong><span>Connecting to Finora…</span></div>
   } @else if (error) {
     <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load feature settings</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="loadSettings()">Try again</button></section>
   } @else {
     <div class="page-wrap">
       <section class="page-heading"><div><p class="eyebrow">COMPANY OPTIONS</p><h1><i class="page-heading-icon fa-solid fa-sliders" aria-hidden="true"></i>Features</h1><p class="page-description">Choose which checkout and sales features this company uses.</p></div></section>
-      <commerce-settings-nav />
       <section class="panel store-config-panel">
         <div class="panel-heading"><div><h2>Company features</h2><p>Changes apply to new sales and storefront checkouts. Existing documents and balances are preserved.</p></div></div>
         <form class="store-config-form" (ngSubmit)="saveStoreSettings('Feature settings saved.')">

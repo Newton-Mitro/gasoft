@@ -1,12 +1,12 @@
 {
-  "name": "gasoft-erp-frontend",
+  "name": "finora-erp-frontend",
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve gasoft-erp",
-    "build": "ng build gasoft-erp && node scripts/check-initial-bundle.mjs",
-    "watch": "ng build gasoft-erp --watch --configuration development",
-    "test": "ng test gasoft-erp",
+    "start": "ng serve finora-erp",
+    "build": "ng build finora-erp && node scripts/check-initial-bundle.mjs",
+    "watch": "ng build finora-erp --watch --configuration development",
+    "test": "ng test finora-erp",
     "test:e2e": "playwright test"
   },
   "private": true,

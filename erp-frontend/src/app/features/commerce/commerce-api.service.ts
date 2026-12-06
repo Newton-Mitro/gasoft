@@ -244,6 +244,29 @@ export class CommerceApiService {
     return this.http.get<CommerceStoreSettings>(`/api/v1/companies/${companyId}/commerce/store`);
   }
 
+  getCommerceCouponsPage(companyId: number, page: number, pageSize: number): Observable<PagedResult<CommerceCoupon>> {
+    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    return this.http.get<unknown>(`/api/v1/companies/${companyId}/commerce/coupons/page`, { params })
+      .pipe(map(result => parsePagedResult(result, isCommerceCoupon, 'commerce coupons')));
+  }
+
+  createCommerceCoupon(companyId: number, coupon: CommerceCoupon): Observable<CommerceCoupon> {
+    return this.http.post<CommerceCoupon>(`/api/v1/companies/${companyId}/commerce/coupons`, coupon);
+  }
+
+  updateCommerceCoupon(companyId: number, code: string, coupon: CommerceCoupon): Observable<CommerceCoupon> {
+    return this.http.put<CommerceCoupon>(
+      `/api/v1/companies/${companyId}/commerce/coupons/${encodeURIComponent(code)}`,
+      coupon,
+    );
+  }
+
+  deleteCommerceCoupon(companyId: number, code: string): Observable<void> {
+    return this.http.delete<void>(
+      `/api/v1/companies/${companyId}/commerce/coupons/${encodeURIComponent(code)}`,
+    );
+  }
+
   saveCommerceStoreSettings(
     companyId: number,
     settings: Pick<
@@ -389,6 +412,17 @@ function isCommerceOrder(value: unknown): value is CommerceOrder {
     typeof order['createdAt'] === 'string' &&
     Array.isArray(order['lines']) &&
     order['lines'].every(isCommerceOrderLine);
+}
+
+function isCommerceCoupon(value: unknown): value is CommerceCoupon {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const coupon = value as Record<string, unknown>;
+  return typeof coupon['code'] === 'string' &&
+    (coupon['discountType'] === 'percentage' || coupon['discountType'] === 'fixed') &&
+    isFiniteNumber(coupon['discountValue']) &&
+    (coupon['expiresOn'] === null || typeof coupon['expiresOn'] === 'string') &&
+    isFiniteNumber(coupon['minimumSubtotal']) &&
+    (coupon['usageLimit'] === null || Number.isSafeInteger(coupon['usageLimit']));
 }
 
 function isInvoice(value: unknown): value is Invoice {

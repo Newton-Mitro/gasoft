@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "gasoft-erp": {
+    "finora-erp": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -55,10 +55,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "gasoft-erp:build:production"
+              "buildTarget": "finora-erp:build:production"
             },
             "development": {
-              "buildTarget": "gasoft-erp:build:development"
+              "buildTarget": "finora-erp:build:development"
             }
           },
           "options": {

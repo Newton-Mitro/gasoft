@@ -1,6 +1,6 @@
 <div class="commerce-dashboard-content">
   @if (loading) {
-    <div class="loading-state"><span class="spinner"></span><strong>Loading store profile</strong><span>Connecting to Gasoft…</span></div>
+    <div class="loading-state"><span class="spinner"></span><strong>Loading store profile</strong><span>Connecting to Finora…</span></div>
   } @else if (error) {
     <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load the store profile</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="load()">Try again</button></section>
   } @else {
@@ -9,10 +9,9 @@
         <div><p class="eyebrow">YOUR ONLINE STORE</p><h1><i class="page-heading-icon fa-solid fa-store" aria-hidden="true"></i>Store profile</h1><p class="page-description">Manage your store address and publishing status.</p></div>
         @if (storeSettings?.isEnabled) { <a class="button secondary" [href]="storefrontUrl" target="_blank" rel="noreferrer">Preview store <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a> }
       </section>
-      <commerce-settings-nav />
       <div class="store-admin-layout">
         <section class="panel store-config-panel">
-          <div class="panel-heading"><div><h2>Store profile</h2><p>Your shop is tied to this Gasoft company.</p></div><span class="store-state" [class.published]="storeSettingsForm.isEnabled"><span></span>{{ storeSettingsForm.isEnabled ? 'Published' : 'Unpublished' }}</span></div>
+          <div class="panel-heading"><div><h2>Store profile</h2><p>Your shop is tied to this Finora company.</p></div><span class="store-state" [class.published]="storeSettingsForm.isEnabled"><span></span>{{ storeSettingsForm.isEnabled ? 'Published' : 'Unpublished' }}</span></div>
           <form class="store-config-form" (ngSubmit)="saveStoreSettings(storeSettingsForm.isEnabled ? 'Your public store is published.' : 'Store profile saved.')">
             <label class="form-field">Store URL slug<span class="slug-input"><span>/shop/</span><app-input name="storeSlug" required maxlength="80" pattern="[a-z0-9]+([\-][a-z0-9]+)*" [(ngModel)]="storeSettingsForm.storeSlug" placeholder="your-store-name" /></span></label>
             <p class="settings-help">Your public address: <strong>{{ storefrontUrl || '/shop/' + storeSettingsForm.storeSlug }}</strong></p>

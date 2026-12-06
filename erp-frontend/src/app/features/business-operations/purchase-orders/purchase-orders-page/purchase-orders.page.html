@@ -58,7 +58,8 @@
       <div class="header-fields-column">
         <label>
           <span>Order number</span>
-          <app-input name="orderNumber" required maxlength="40" [(ngModel)]="orderNumber" placeholder="PO-1001" />
+          <app-input name="orderNumber" maxlength="40" [(ngModel)]="orderNumber" placeholder="Leave blank to generate" />
+          <small>Leave blank to generate an order number automatically.</small>
         </label>
         <label>
           <span>Currency</span>

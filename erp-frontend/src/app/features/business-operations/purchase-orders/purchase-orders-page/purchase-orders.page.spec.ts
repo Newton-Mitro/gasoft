@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { ApiService } from '../../../../core/api.service';
 import { AuthService } from '../../../../core/auth.service';
 import { CompanyService } from '../../../settings/company/company.service';
@@ -38,7 +38,7 @@ describe('PurchaseOrdersPageComponent validation', () => {
     return { page, service, validation: TestBed.inject(FormValidationService) };
   }
 
-  it('shows field-level order errors and skips saving invalid values', () => {
+  it('shows field-level errors and skips saving invalid values', () => {
     const { page, service, validation } = createPage();
     page.lines = [{ itemId: null, description: '', quantity: 0, unitCost: 0 }];
 
@@ -47,11 +47,26 @@ describe('PurchaseOrdersPageComponent validation', () => {
     expect(service.create).not.toHaveBeenCalled();
     expect(validation.messagesFor('supplier')).toEqual(['Select a supplier.']);
     expect(validation.messagesFor('warehouse')).toEqual(['Select a warehouse.']);
-    expect(validation.messagesFor('orderNumber')).toEqual(['Enter an order number.']);
+    expect(validation.messagesFor('orderNumber')).toEqual([]);
     expect(validation.messagesFor('item-0')).toEqual(['Select an inventory item.']);
     expect(validation.messagesFor('description-0')).toEqual(['Enter a line description.']);
     expect(validation.messagesFor('quantity-0')).toEqual(['Quantity must be greater than zero.']);
     expect(validation.messagesFor('unit-cost-0')).toEqual(['Unit cost must be greater than zero.']);
+  });
+
+  it('allows the server to generate an order number when the field is blank', () => {
+    const create = vi.fn(() => NEVER);
+    const { page, service } = createPage({ create });
+    page.supplierId = 1;
+    page.warehouseId = 2;
+    page.orderDate = '2026-11-18';
+    page.currencyCode = 'USD';
+    page.exchangeRate = 1;
+    page.lines = [{ itemId: 3, description: 'Stock item', quantity: 1, unitCost: 5 }];
+
+    page.saveOrder();
+
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ orderNumber: '' }));
   });
 
   it('shows a server field validation error beside its matching order field', () => {

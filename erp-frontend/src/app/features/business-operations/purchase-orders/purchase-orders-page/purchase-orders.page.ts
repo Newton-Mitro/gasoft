@@ -516,8 +516,7 @@ function validateOrder(page: PurchaseOrdersPageComponent): FormValidationErrors 
   const errors: FormValidationErrors = {};
   if (!isPositiveId(page.supplierId)) errors['supplier'] = ['Select a supplier.'];
   if (!isPositiveId(page.warehouseId)) errors['warehouse'] = ['Select a warehouse.'];
-  if (!page.orderNumber.trim()) errors['orderNumber'] = ['Enter an order number.'];
-  else if (page.orderNumber.trim().length > 40) {
+  if (page.orderNumber.trim().length > 40) {
     errors['orderNumber'] = ['Order number must be 40 characters or fewer.'];
   }
   if (!isDateOnly(page.orderDate)) errors['orderDate'] = ['Enter a valid order date.'];

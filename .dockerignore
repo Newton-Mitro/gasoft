@@ -9,4 +9,4 @@
 **/.angular
 **/coverage
 **/TestResults
-src/Gasoft.Api/App_Data/uploads
+src/Finora.Api/App_Data/uploads

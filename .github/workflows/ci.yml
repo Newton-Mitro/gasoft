@@ -14,13 +14,13 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: gasoft_test
+          POSTGRES_DB: finora_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d gasoft_test"
+          --health-cmd "pg_isready -U postgres -d finora_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -29,11 +29,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet restore Gasoft.slnx
-      - run: dotnet format Gasoft.slnx --verify-no-changes --no-restore
-      - run: dotnet test Gasoft.slnx --no-restore --configuration Release
+      - run: dotnet restore Finora.slnx
+      - run: dotnet format Finora.slnx --verify-no-changes --no-restore
+      - run: dotnet test Finora.slnx --no-restore --configuration Release
         env:
-          GASOFT_TEST_POSTGRES: Host=localhost;Port=5432;Database=gasoft_test;Username=postgres;Password=postgres
+          FINORA_TEST_POSTGRES: Host=localhost;Port=5432;Database=finora_test;Username=postgres;Password=postgres
 
   erp-frontend:
     runs-on: ubuntu-latest

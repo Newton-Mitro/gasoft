@@ -1,12 +1,11 @@
 <div class="commerce-dashboard-content">
   @if (loading) {
-    <div class="loading-state"><span class="spinner"></span><strong>Loading payment settings</strong><span>Connecting to Gasoft…</span></div>
+    <div class="loading-state"><span class="spinner"></span><strong>Loading payment settings</strong><span>Connecting to Finora…</span></div>
   } @else if (error) {
     <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load payment settings</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="loadSettings()">Try again</button></section>
   } @else {
     <div class="page-wrap">
       <section class="page-heading"><div><p class="eyebrow">STORE CHECKOUT</p><h1><i class="page-heading-icon fa-solid fa-credit-card" aria-hidden="true"></i>Payment methods</h1><p class="page-description">Choose how customers can pay for their orders.</p></div></section>
-      <commerce-settings-nav />
       <section class="panel store-config-panel">
         <div class="panel-heading"><div><h2>Available payment methods</h2><p>Enable at least one method for customers to complete checkout.</p></div></div>
         <form class="store-config-form" (ngSubmit)="saveStoreSettings('Payment methods saved.')">

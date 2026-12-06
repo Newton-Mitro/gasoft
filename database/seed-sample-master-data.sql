@@ -1,4 +1,4 @@
--- Sample master data for Gasoft's PostgreSQL database.
+-- Sample master data for Finora's PostgreSQL database.
 -- Apply the EF Core migrations first, then replace these IDs with an existing
 -- tenant/company pair. Existing records are preserved except NULL company
 -- prices and missing or blank item descriptions, which are filled.

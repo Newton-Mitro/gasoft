@@ -65,6 +65,7 @@ describe('CommerceStorefront checkout', () => {
     getPublicOrder: ReturnType<typeof vi.fn>;
     getStoreCustomerOrders: ReturnType<typeof vi.fn>;
     getStoreCustomerLoyalty: ReturnType<typeof vi.fn>;
+    updateStoreCustomerProfile: ReturnType<typeof vi.fn>;
     createPublicOrder: ReturnType<typeof vi.fn>;
     getCheckoutQuote: ReturnType<typeof vi.fn>;
   };
@@ -79,6 +80,7 @@ describe('CommerceStorefront checkout', () => {
       getPublicOrder: vi.fn(),
       getStoreCustomerOrders: vi.fn(),
       getStoreCustomerLoyalty: vi.fn().mockReturnValue(of({ availablePoints: 0 })),
+      updateStoreCustomerProfile: vi.fn(),
       createPublicOrder: vi.fn(),
       getCheckoutQuote: vi.fn(),
     };
@@ -118,6 +120,45 @@ describe('CommerceStorefront checkout', () => {
 
     expect(page.checkoutStep).toBe(3);
     expect(page.checkoutMessage).toBe('');
+  });
+
+  it('saves the customer mobile number and uses it to prefill checkout', () => {
+    page.storeSlug = 'apple';
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: createProducts(1),
+    };
+    page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
+    page.customerSession = {
+      accessToken: 'customer-token',
+      email: 'shopper@example.com',
+      displayName: 'Shopper',
+      phone: '',
+    };
+    page.profilePhone = '+880 1712 345678';
+    api.updateStoreCustomerProfile.mockReturnValue(of({
+      ...page.customerSession,
+      phone: '+880 1712 345678',
+    }));
+
+    page.saveCustomerProfile();
+
+    expect(api.updateStoreCustomerProfile).toHaveBeenCalledWith(
+      'apple',
+      { phone: '+880 1712 345678' },
+      'customer-token',
+    );
+    expect(page.customerSession?.phone).toBe('+880 1712 345678');
+    expect(sessionStorage.getItem('finora.storeCustomer.apple.phone')).toBe('+880 1712 345678');
+
+    page.beginCheckout();
+
+    expect(page.customer.phone).toBe('+880 1712 345678');
   });
 
   it('asks before clearing the entire shopping bag', async () => {
@@ -215,7 +256,12 @@ describe('CommerceStorefront checkout', () => {
     };
     page.cart.set('1:[]', { productId: 1, quantity: 1, variantOptions: {} });
     page.selectedDeliveryMethod = 'Standard delivery';
-    page.customerSession = { accessToken: 'customer-token', email: 'shopper@example.com', displayName: 'Shopper' };
+    page.customerSession = {
+      accessToken: 'customer-token',
+      email: 'shopper@example.com',
+      displayName: 'Shopper',
+      phone: '',
+    };
     api.getCheckoutQuote.mockImplementation((_slug: string, request: { pointsToRedeem?: number }) => of({
       currencyCode: 'CAD',
       subtotal: 10,
@@ -342,7 +388,7 @@ describe('CommerceStorefront checkout', () => {
       stripeEnabled: true,
       products: createProducts(1),
     }));
-    sessionStorage.setItem('gasoft.storePendingPayment.apple', JSON.stringify({
+    sessionStorage.setItem('finora.storePendingPayment.apple', JSON.stringify({
       orderNumber: order.orderNumber,
       lines: [{ productId: 1, quantity: 1 }],
     }));
@@ -354,14 +400,14 @@ describe('CommerceStorefront checkout', () => {
     expect(page.cart.get('1:[]')?.quantity).toBe(1);
     page.returnToStore();
     expect(page.cart.get('1:[]')?.quantity).toBe(1);
-    expect(sessionStorage.getItem('gasoft.storePendingPayment.apple')).toBeNull();
+    expect(sessionStorage.getItem('finora.storePendingPayment.apple')).toBeNull();
   });
 
   it('clears only the matching cart after a hosted payment is confirmed', () => {
     const order = createOrder('Paid', 'Fulfilled');
     routeState.snapshot.queryParamMap = convertToParamMap({ payment: 'Paid' });
     api.getPublicOrder.mockReturnValue(of(order));
-    sessionStorage.setItem('gasoft.storePendingPayment.apple', JSON.stringify({
+    sessionStorage.setItem('finora.storePendingPayment.apple', JSON.stringify({
       orderNumber: order.orderNumber,
       lines: [{ productId: 1, quantity: 1 }],
     }));
@@ -371,7 +417,7 @@ describe('CommerceStorefront checkout', () => {
     fixture.detectChanges();
 
     expect(page.cart.size).toBe(0);
-    expect(sessionStorage.getItem('gasoft.storePendingPayment.apple')).toBeNull();
+    expect(sessionStorage.getItem('finora.storePendingPayment.apple')).toBeNull();
   });
 
   it('resolves a valid product id for the product detail view', () => {
@@ -577,9 +623,9 @@ describe('CommerceStorefront checkout', () => {
     routeState.snapshot.routeConfig.path = 'shop/:storeSlug/account/orders';
     page.storeSlug = 'apple';
     page.page = 'orders';
-    sessionStorage.setItem('gasoft.storeCustomer.apple.token', 'customer-token');
-    sessionStorage.setItem('gasoft.storeCustomer.apple.email', 'shopper@example.test');
-    sessionStorage.setItem('gasoft.storeCustomer.apple.displayName', 'Shopper');
+    sessionStorage.setItem('finora.storeCustomer.apple.token', 'customer-token');
+    sessionStorage.setItem('finora.storeCustomer.apple.email', 'shopper@example.test');
+    sessionStorage.setItem('finora.storeCustomer.apple.displayName', 'Shopper');
     api.getPublicStore.mockReturnValue(of({
       storeSlug: 'apple',
       storeName: 'Apple Store',

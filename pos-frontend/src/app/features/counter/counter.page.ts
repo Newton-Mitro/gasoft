@@ -40,8 +40,8 @@ type SettingKey = {
 type RegisterTenderMethod = PosTender['method'];
 type PaymentMethod = RegisterTenderMethod | 'SSLCOMMERZ' | 'Stripe';
 type PaymentMode = 'single' | 'split';
-const SSL_PENDING_ORDER_KEY = 'gasoft.pos.pending-sslcommerz';
-const STRIPE_PENDING_ORDER_KEY = 'gasoft.pos.pending-stripe';
+const SSL_PENDING_ORDER_KEY = 'finora.pos.pending-sslcommerz';
+const STRIPE_PENDING_ORDER_KEY = 'finora.pos.pending-stripe';
 const DEFAULT_PAYMENT_METHOD: PaymentMethod = 'Cash';
 const CUSTOMER_SEARCH_RESULT_LIMIT = 50;
 

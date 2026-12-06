@@ -96,6 +96,9 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   pointsToRedeem = 0;
   error = '';
   accountMessage = '';
+  profileMessage = '';
+  profileSaving = false;
+  profilePhone = '';
   cartDrawerOpen = false;
   checkoutStep: CheckoutStep = 1;
   checkoutMessage = '';
@@ -577,6 +580,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     if (this.customerSession) {
       this.customer.customerName = this.customerSession.displayName;
       this.customer.email = this.customerSession.email;
+      if (this.customerSession.phone) this.customer.phone = this.customerSession.phone;
     }
     const availablePaymentMethods = [
       store.cashOnDeliveryEnabled ? 'CashOnDelivery' : null,
@@ -768,6 +772,42 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   setAccountMode(mode: CustomerAccountMode): void {
     this.accountMode = mode;
     this.accountMessage = '';
+  }
+
+  saveCustomerProfile(): void {
+    const session = this.customerSession;
+    if (!session || this.profileSaving) return;
+
+    const phone = this.profilePhone.trim();
+    if (!phone) {
+      this.profileMessage = 'Enter a mobile number.';
+      return;
+    }
+    if (phone.length > 40) {
+      this.profileMessage = 'Mobile number must be 40 characters or fewer.';
+      return;
+    }
+
+    this.profileSaving = true;
+    this.profileMessage = '';
+    this.api.updateStoreCustomerProfile(
+      this.storeSlug,
+      { phone },
+      session.accessToken,
+    ).subscribe({
+      next: updatedSession => {
+        this.profileSaving = false;
+        this.setCustomerSession(updatedSession);
+        this.customer.phone = updatedSession.phone;
+        this.profileMessage = 'Mobile number saved. It will be filled in at checkout.';
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.profileSaving = false;
+        this.profileMessage = apiErrorMessage(error, 'We could not save your mobile number. Try again.');
+        this.changeDetector.markForCheck();
+      },
+    });
   }
 
   submitAccount(): void {
@@ -1124,15 +1164,21 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     const accessToken = sessionStorage.getItem(`${key}.token`);
     const email = sessionStorage.getItem(`${key}.email`);
     const displayName = sessionStorage.getItem(`${key}.displayName`);
-    if (accessToken && email && displayName) this.customerSession = { accessToken, email, displayName };
+    const phone = sessionStorage.getItem(`${key}.phone`) ?? '';
+    if (accessToken && email && displayName) {
+      this.customerSession = { accessToken, email, displayName, phone };
+      this.profilePhone = phone;
+    }
   }
 
   private setCustomerSession(session: StoreCustomerSession): void {
     this.customerSession = session;
+    this.profilePhone = session.phone;
     const key = this.customerSessionKey();
     sessionStorage.setItem(`${key}.token`, session.accessToken);
     sessionStorage.setItem(`${key}.email`, session.email);
     sessionStorage.setItem(`${key}.displayName`, session.displayName);
+    sessionStorage.setItem(`${key}.phone`, session.phone);
     this.loadCustomerLoyaltyPoints();
   }
 
@@ -1141,7 +1187,10 @@ export class CommerceStorefront implements OnInit, OnDestroy {
     sessionStorage.removeItem(`${key}.token`);
     sessionStorage.removeItem(`${key}.email`);
     sessionStorage.removeItem(`${key}.displayName`);
+    sessionStorage.removeItem(`${key}.phone`);
     this.customerSession = null;
+    this.profilePhone = '';
+    this.profileMessage = '';
     this.loyaltyPoints = null;
     this.loyaltyPointsLoading = false;
     this.loyaltyPointsError = '';
@@ -1169,7 +1218,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   }
 
   private customerSessionKey(): string {
-    return `gasoft.storeCustomer.${this.storeSlug}`;
+    return `finora.storeCustomer.${this.storeSlug}`;
   }
 
   private clearAccountLinkFromAddress(): void {
@@ -1202,7 +1251,7 @@ export class CommerceStorefront implements OnInit, OnDestroy {
   }
 
   private pendingPaymentCartKey(): string {
-    return `gasoft.storePendingPayment.${this.storeSlug}`;
+    return `finora.storePendingPayment.${this.storeSlug}`;
   }
 
   private restorePendingPaymentCart(order: CommerceOrder): void {

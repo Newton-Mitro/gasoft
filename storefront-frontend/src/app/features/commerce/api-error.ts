@@ -10,7 +10,7 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       const messages = Object.values(body.errors).flatMap(value => Array.isArray(value) ? value : []);
       if (messages.every(value => typeof value === 'string') && messages.length) return messages.join(' ');
     }
-    if (error.status === 0) return 'Cannot reach the Gasoft API. Check that the API is running.';
+    if (error.status === 0) return 'Cannot reach the Finora API. Check that the API is running.';
     if (error.status >= 500) return 'The server could not complete this request. Please try again.';
   }
   return fallback;

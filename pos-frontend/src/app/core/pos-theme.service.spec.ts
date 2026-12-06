@@ -3,8 +3,8 @@ import { PosThemeColor, PosThemeService } from './pos-theme.service';
 
 describe('PosThemeService', () => {
   beforeEach(() => {
-    localStorage.removeItem('gasoft.themeMode');
-    localStorage.removeItem('gasoft.themeColor');
+    localStorage.removeItem('finora.themeMode');
+    localStorage.removeItem('finora.themeColor');
     delete document.documentElement.dataset['theme'];
     delete document.documentElement.dataset['accent'];
     TestBed.configureTestingModule({ providers: [PosThemeService] });
@@ -20,8 +20,8 @@ describe('PosThemeService', () => {
 
     expect(document.documentElement.dataset['theme']).toBe('dark');
     expect(document.documentElement.dataset['accent']).toBe('ocean');
-    expect(localStorage.getItem('gasoft.themeMode')).toBe('dark');
-    expect(localStorage.getItem('gasoft.themeColor')).toBe('ocean');
+    expect(localStorage.getItem('finora.themeMode')).toBe('dark');
+    expect(localStorage.getItem('finora.themeColor')).toBe('ocean');
   });
 
   it('defaults to system mode and forest color and rejects unknown colors', () => {

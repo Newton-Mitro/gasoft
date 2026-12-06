@@ -142,6 +142,7 @@ export interface StoreCustomerSession {
   accessToken: string;
   email: string;
   displayName: string;
+  phone: string;
 }
 
 export interface StoreCustomerRegistrationResult {
@@ -245,6 +246,18 @@ export class CommerceApiService {
     return this.http.post<StoreCustomerSession>(
       `/api/v1/public/stores/${encodeURIComponent(slug)}/account/login`,
       request,
+    );
+  }
+
+  updateStoreCustomerProfile(
+    slug: string,
+    request: { phone: string },
+    accessToken: string,
+  ): Observable<StoreCustomerSession> {
+    return this.http.put<StoreCustomerSession>(
+      `/api/v1/public/stores/${encodeURIComponent(slug)}/account/profile`,
+      request,
+      { headers: this.customerAuthorization(accessToken) },
     );
   }
 

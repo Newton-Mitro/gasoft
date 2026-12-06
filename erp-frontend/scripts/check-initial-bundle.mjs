@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const outputDirectory = fileURLToPath(new URL('../dist/gasoft-erp/browser/', import.meta.url));
+const outputDirectory = fileURLToPath(new URL('../dist/finora-erp/browser/', import.meta.url));
 const index = readFileSync(resolve(outputDirectory, 'index.html'), 'utf8');
 const assets = new Set(
   [...index.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)]

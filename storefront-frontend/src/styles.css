@@ -511,6 +511,9 @@ img.account-auth-mark { display: block; width: 70px; height: 48px; margin: 0 aut
 .account-profile-details > div { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-muted); }
 .account-profile-details dt { color: var(--text-muted); font-size: 10px; }
 .account-profile-details dd { overflow-wrap: anywhere; margin: 7px 0 0; color: var(--text-strong); font-size: 13px; font-weight: 650; }
+.account-profile-form { display: grid; max-width: 440px; gap: 5px; margin-top: 20px; }
+.account-profile-form .checkout-field { color: var(--text-strong); }
+.account-profile-form .store-button { justify-self: start; margin-top: 5px; }
 .account-orders-page { margin-top: 0; }
 .account-orders-page .account-orders-heading { align-items: baseline; margin-bottom: 14px; padding: 0 2px 13px; border-color: var(--border); font-size: 16px; }
 .account-orders-page .account-orders-heading strong { display: inline-flex; align-items: center; gap: 9px; }

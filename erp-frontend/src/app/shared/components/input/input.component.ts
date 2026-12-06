@@ -95,6 +95,20 @@ type InputType =
       height: 38px;
     }
 
+    :host-context(.store-config-form) .app-input-control:not([type='checkbox']):not([type='radio']) {
+      width: 100%;
+      min-width: 0;
+      height: 42px;
+    }
+
+    :host-context(.slug-input) .app-input-control:not([type='checkbox']):not([type='radio']) {
+      flex: 1;
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+    }
+
     :host-context(.member-fields) .app-input-control:not([type='checkbox']):not([type='radio']) {
       width: 100%;
       min-width: 0;

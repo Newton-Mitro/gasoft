@@ -5,8 +5,8 @@ The current schema is consolidated into the single EF Core migration
 
 ```sh
 dotnet ef database update \
-  --project src/Gasoft.Infrastructure/Gasoft.Infrastructure.csproj \
-  --startup-project src/Gasoft.Api/Gasoft.Api.csproj
+  --project src/Finora.Infrastructure/Finora.Infrastructure.csproj \
+  --startup-project src/Finora.Api/Finora.Api.csproj
 ```
 
 Future schema changes should use incremental migrations after this baseline.

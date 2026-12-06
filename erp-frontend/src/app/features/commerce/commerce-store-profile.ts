@@ -4,11 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { InputComponent } from '../../shared/components/input/input.component';
 import { CommerceStoreSettingsBase } from './commerce-store-settings-base';
-import { CommerceSettingsNav } from './commerce-settings-nav';
 
 @Component({
   selector: 'commerce-store-profile',
-  imports: [CommonModule, FormsModule, InputComponent, CommerceSettingsNav],
+  imports: [CommonModule, FormsModule, InputComponent],
   host: { class: 'commerce-scope commerce-dashboard-scope' },
   styleUrls: ['../../shared/styles/feature-page.css', './commerce-dashboard.css'],
   templateUrl: './commerce-store-profile.html',

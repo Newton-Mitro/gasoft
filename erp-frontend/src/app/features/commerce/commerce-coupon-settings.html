@@ -1,66 +1,97 @@
 <div class="commerce-dashboard-content">
   @if (loading) {
-    <div class="loading-state"><span class="spinner"></span><strong>Loading coupons</strong><span>Connecting to Gasoft…</span></div>
+    <div class="loading-state"><span class="spinner"></span><strong>Loading coupons</strong><span>Connecting to Finora…</span></div>
   } @else if (error) {
-    <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load coupons</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="loadSettings()">Try again</button></section>
+    <section class="error-state"><span class="error-mark">!</span><h1>We couldn't load coupons</h1><p>{{ error }}</p><button class="button primary" type="button" (click)="loadCoupons()">Try again</button></section>
   } @else {
     <div class="page-wrap">
       <section class="page-heading"><div><p class="eyebrow">STORE PROMOTIONS</p><h1><i class="page-heading-icon fa-solid fa-ticket" aria-hidden="true"></i>Coupons</h1><p class="page-description">Manage fixed or percentage discounts, expiry dates, minimums, and usage caps.</p></div></section>
-      <commerce-settings-nav />
-      <section class="panel store-config-panel">
-        <div class="panel-heading"><div><h2>Coupon codes</h2><p>Add or edit codes below, then save to apply your changes at checkout.</p></div></div>
-        <form class="store-config-form" (ngSubmit)="saveStoreSettings('Coupons saved.')">
-          <section class="coupon-builder" aria-labelledby="coupon-builder-title">
-            <div class="coupon-section-heading">
-              <span class="coupon-section-icon"><i class="fa-solid fa-plus" aria-hidden="true"></i></span>
-              <div><h3 id="coupon-builder-title">Create a coupon</h3><p>Set the discount, eligibility, and any usage limits.</p></div>
-            </div>
-            <div class="commerce-config-row coupon-config-row coupon-create-row">
-              <label class="form-field">Code<app-input name="newCouponCode" maxlength="40" [(ngModel)]="couponDraft.code" placeholder="WELCOME10" /></label>
-              <label class="form-field">Type<select name="newCouponType" [(ngModel)]="couponDraft.discountType"><option value="percentage">Percent</option><option value="fixed">Fixed</option></select></label>
-              <label class="form-field">Discount<app-input name="newCouponValue" type="number" [(ngModel)]="couponDraft.discountValue" /></label>
-              <label class="form-field">Minimum subtotal<app-input name="newCouponMinimum" type="number" [(ngModel)]="couponDraft.minimumSubtotal" /></label>
-              <label class="form-field">Expires<app-input name="newCouponExpiry" type="date" [(ngModel)]="couponDraft.expiresOn" /></label>
-              <label class="form-field">Usage limit<app-input name="newCouponUsage" type="number" [(ngModel)]="couponDraft.usageLimit" /></label>
-              <button class="button secondary" type="button" (click)="addCoupon()"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add coupon</button>
-            </div>
-            @if (couponError) {
-              <p class="coupon-form-error" role="alert">{{ couponError }}</p>
-            }
-          </section>
-          <section class="coupon-list-section" aria-label="Configured coupon codes">
-            <div class="coupon-list-heading">
-              <div><h3>Configured coupons</h3><p>Changes are applied when you save.</p></div>
-              <span class="coupon-count">{{ storeSettingsForm.coupons.length }} configured</span>
-            </div>
-            @if (!storeSettingsForm.coupons.length) {
-              <div class="empty-inline coupon-empty">
-                <span class="coupon-empty-icon"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span>
-                <div><strong>No coupons yet</strong><p>Create your first discount code above.</p></div>
-              </div>
-            } @else {
-              @for (coupon of storeSettingsForm.coupons; track $index) {
-                <article class="coupon-editor-card">
-                  <div class="coupon-editor-heading">
-                    <span class="coupon-editor-icon"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span>
-                    <div class="coupon-editor-summary"><strong>{{ coupon.code }}</strong><small>{{ coupon.discountType === 'percentage' ? coupon.discountValue + '% off' : 'Fixed discount' }}</small></div>
-                    <button class="button secondary coupon-remove-button" type="button" [attr.aria-label]="'Remove coupon ' + coupon.code" (click)="removeCoupon($index)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i><span>Remove</span></button>
-                  </div>
-                  <div class="commerce-config-row coupon-config-row coupon-edit-row">
-                    <label class="form-field">Code<app-input [name]="'couponCode' + $index" required maxlength="40" [(ngModel)]="coupon.code" /></label>
-                    <label class="form-field">Type<select [name]="'couponType' + $index" [(ngModel)]="coupon.discountType"><option value="percentage">Percent</option><option value="fixed">Fixed</option></select></label>
-                    <label class="form-field">Discount<app-input [name]="'couponValue' + $index" type="number" min="0.01" step="0.01" [(ngModel)]="coupon.discountValue" /></label>
-                    <label class="form-field">Minimum subtotal<app-input [name]="'couponMinimum' + $index" type="number" min="0" step="0.01" [(ngModel)]="coupon.minimumSubtotal" /></label>
-                    <label class="form-field">Expires<app-input [name]="'couponExpiry' + $index" type="date" [(ngModel)]="coupon.expiresOn" /></label>
-                    <label class="form-field">Usage limit<app-input [name]="'couponUsage' + $index" type="number" min="1" step="1" [(ngModel)]="coupon.usageLimit" /></label>
-                  </div>
-                </article>
-              }
-            }
-          </section>
-          <div class="store-config-actions"><span>Coupon discounts are applied to product subtotal.</span><button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save coupons' }}</button></div>
-        </form>
+      <section class="panel table-panel coupon-table-panel" aria-label="Configured coupon codes">
+        <div class="table-header">
+          <div><h2>Configured coupons</h2><span>{{ totalCouponCount }} {{ totalCouponCount === 1 ? 'coupon' : 'coupons' }}</span></div>
+          <button class="button primary" type="button" [disabled]="saving || totalCouponCount >= 100" (click)="openCreateCouponDialog()">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>Create coupon
+          </button>
+        </div>
+        @if (!totalCouponCount) {
+          <div class="empty-state">
+            <span class="empty-icon"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span>
+            <h3>No coupons yet</h3>
+            <p>Create your first discount code to offer a promotion at checkout.</p>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table class="coupon-table">
+              <thead>
+                <tr><th>Code</th><th>Type</th><th>Discount</th><th>Minimum subtotal</th><th>Expires</th><th>Usage limit</th><th>Actions</th></tr>
+              </thead>
+              <tbody>
+                @for (couponEntry of coupons; track couponEntry.originalCode) {
+                  <tr>
+                    <td><strong class="coupon-code">{{ couponEntry.coupon.code }}</strong></td>
+                    <td>{{ couponEntry.coupon.discountType === 'percentage' ? 'Percent' : 'Fixed' }}</td>
+                    <td>{{ couponEntry.coupon.discountValue | number:'1.2-2' }}{{ couponEntry.coupon.discountType === 'percentage' ? '%' : '' }}</td>
+                    <td>{{ couponEntry.coupon.minimumSubtotal | number:'1.2-2' }}</td>
+                    <td>{{ couponEntry.coupon.expiresOn || '—' }}</td>
+                    <td>{{ couponEntry.coupon.usageLimit ?? 'Unlimited' }}</td>
+                    <td class="action-cell">
+                      <div class="coupon-table-actions">
+                        <button class="button secondary table-action" type="button" [disabled]="saving" [attr.aria-label]="'Edit coupon ' + couponEntry.originalCode" (click)="openEditCouponDialog(couponEntry)">Edit</button>
+                        <button class="button secondary table-action" type="button" [disabled]="saving" [attr.aria-label]="'Remove coupon ' + couponEntry.originalCode" (click)="removeCoupon(couponEntry.originalCode)">Remove</button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <app-pagination
+          [loading]="couponLoading || saving"
+          [page]="couponPage"
+          [pageSize]="couponPageSize"
+          [totalCount]="totalCouponCount"
+          [totalPages]="couponTotalPages"
+          (pageChange)="onCouponPageChange($event)"
+        />
       </section>
+      <dialog #couponDialog class="coupon-dialog" aria-labelledby="coupon-dialog-title" (cancel)="cancelCouponDialog($event)" (close)="onCouponDialogClosed()">
+        <div class="coupon-dialog-header">
+          <div class="coupon-dialog-title-group">
+            <span class="coupon-dialog-icon"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span>
+            <div>
+              <p class="eyebrow">{{ editingOriginalCode === null ? 'NEW COUPON' : 'EDIT COUPON' }}</p>
+              <h2 id="coupon-dialog-title">{{ editingOriginalCode === null ? 'Create a coupon' : 'Edit coupon' }}</h2>
+              <p class="coupon-dialog-subtitle">{{ editingOriginalCode === null ? 'Set up a discount for your customers.' : 'Update the discount details below.' }}</p>
+            </div>
+          </div>
+          <button class="icon-button coupon-dialog-close" type="button" aria-label="Close coupon dialog" [disabled]="saving" (click)="closeCouponDialog()">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <form class="coupon-dialog-form" (ngSubmit)="saveCoupon()">
+          <div class="coupon-dialog-grid">
+            <label class="coupon-dialog-field coupon-dialog-code">Coupon code<span class="editable-line"><app-input name="couponCode" required maxlength="40" placeholder="WELCOME10" [(ngModel)]="couponDraft.code" /></span><small>Use 2–40 letters, numbers, hyphens, or underscores.</small></label>
+            <label class="coupon-dialog-field">Discount type<select name="couponType" [(ngModel)]="couponDraft.discountType"><option value="percentage">Percentage</option><option value="fixed">Fixed amount</option></select><small>Choose a percent or a fixed currency amount.</small></label>
+            <label class="coupon-dialog-field">Discount value<span class="editable-line"><app-input name="couponValue" type="number" min="0.01" step="0.01" [(ngModel)]="couponDraft.discountValue" /></span><small>{{ couponDraft.discountType === 'percentage' ? 'Must be less than 100%.' : 'Applied in ' + (company?.functionalCurrencyCode ?? 'company currency') + '.' }}</small></label>
+            <label class="coupon-dialog-field">Minimum subtotal<span class="editable-line"><app-input name="couponMinimum" type="number" min="0" step="0.01" [(ngModel)]="couponDraft.minimumSubtotal" /></span><small>Leave at 0 to apply to any order.</small></label>
+            <label class="coupon-dialog-field">Expiration date<span class="editable-line"><app-input name="couponExpiry" type="date" [(ngModel)]="couponDraft.expiresOn" /></span><small>Optional; no date means it does not expire.</small></label>
+            <label class="coupon-dialog-field">Usage limit<span class="editable-line"><app-input name="couponUsage" type="number" min="1" step="1" [(ngModel)]="couponDraft.usageLimit" /></span><small>Optional; leave empty for unlimited use.</small></label>
+          </div>
+          <div class="coupon-dialog-preview" aria-live="polite">
+            <span class="coupon-dialog-preview-icon"><i class="fa-solid fa-tag" aria-hidden="true"></i></span>
+            <div><small>CHECKOUT PREVIEW</small><strong>{{ couponPreviewCode }}</strong><span>{{ couponPreviewDiscount }}</span></div>
+            <span class="coupon-dialog-preview-kind">{{ couponDraft.discountType === 'percentage' ? 'PERCENT' : 'FIXED' }}</span>
+          </div>
+          @if (couponError) {
+            <p class="coupon-dialog-error" role="alert">{{ couponError }}</p>
+          }
+          <div class="coupon-dialog-actions">
+            <button class="button secondary" type="button" [disabled]="saving" (click)="closeCouponDialog()">Cancel</button>
+            <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Saving…' : editingOriginalCode === null ? 'Create coupon' : 'Save changes' }}</button>
+          </div>
+        </form>
+      </dialog>
     </div>
   }
 </div>
