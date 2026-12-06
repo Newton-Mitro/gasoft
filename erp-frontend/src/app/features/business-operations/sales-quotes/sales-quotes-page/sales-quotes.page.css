@@ -305,7 +305,7 @@
 .convert-form {
   padding: 18px;
   border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--border));
-  border-radius: 12px;
+  border-radius: 0 0 12px 12px;
   background: var(--surface);
   box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 5%, transparent);
 }
@@ -320,7 +320,7 @@
   position: absolute;
   inset: 0 0 auto;
   height: 4px;
-  border-radius: 12px 12px 0 0;
+  border-radius: 0;
   background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, var(--focus-color)));
   content: '';
 }

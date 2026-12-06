@@ -14,6 +14,7 @@
 .setup-card {
   position: relative;
   padding: 0;
+  border-radius: 0 0 16px 16px;
 }
 
 .setup-card::before {

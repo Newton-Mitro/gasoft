@@ -19,7 +19,7 @@
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 0 0 16px 16px;
   background: var(--surface);
   box-shadow: 0 14px 36px color-mix(in srgb, var(--text-strong) 7%, transparent), 0 2px 6px color-mix(in srgb, var(--text-strong) 4%, transparent);
 }
@@ -415,7 +415,7 @@
 }
 
 .form-panel.transaction-form:not(.journal-entry-form) {
-  border-radius: 12px;
+  border-radius: 0 0 12px 12px;
   box-shadow: 0 8px 22px color-mix(in srgb, var(--text-strong) 5%, transparent);
 }
 

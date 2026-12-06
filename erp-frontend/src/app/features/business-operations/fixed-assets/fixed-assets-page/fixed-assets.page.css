@@ -2,7 +2,7 @@
 .asset-acquisition-layout { display: grid; gap: 18px; min-width: 0; }
 .asset-form, .table-panel { margin-bottom: 16px; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .asset-acquisition-layout .asset-form { min-width: 0; margin: 0; }
-.asset-create-panel { position: relative; overflow: hidden; padding: 0; }
+.asset-create-panel { position: relative; overflow: hidden; padding: 0; border-radius: 0 0 10px 10px; }
 .asset-create-panel::before { position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, var(--focus-color))); content: ''; }
 .asset-create-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px; border-bottom: 1px solid var(--border); background: linear-gradient(110deg, color-mix(in srgb, var(--accent-soft) 68%, var(--surface)), var(--surface) 72%); }
 .asset-create-heading .eyebrow { margin: 0 0 5px; color: var(--accent-text); font-size: 9px; font-weight: 750; letter-spacing: .09em; }
