@@ -1,12 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NEVER, of, throwError } from 'rxjs';
 import { ApiService } from '../../../../core/api.service';
 import { AuthService } from '../../../../core/auth.service';
 import { CompanyService } from '../../../settings/company/company.service';
 import { FormValidationService } from '../../../../shared/services/form-validation.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
+import { PurchaseOrder } from '../purchase-orders.model';
 import { PurchaseOrdersService } from '../purchase-orders.service';
 import { PurchaseOrdersPageComponent } from './purchase-orders.page';
 
@@ -24,6 +26,7 @@ describe('PurchaseOrdersPageComponent validation', () => {
       receive: vi.fn(() => of({ movement: { quantityIn: 1, movementNumber: 'GRN-1' } })),
       ...serviceOverrides,
     } as unknown as PurchaseOrdersService;
+    const router = { navigateByUrl: vi.fn(() => Promise.resolve(true)) };
     const page = TestBed.runInInjectionContext(
       () =>
         new PurchaseOrdersPageComponent(
@@ -33,10 +36,22 @@ describe('PurchaseOrdersPageComponent validation', () => {
           {} as AuthService,
           {} as CompanyService,
           { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
+          { snapshot: { data: {}, paramMap: { get: () => null } } } as unknown as ActivatedRoute,
+          router as unknown as Router,
         ),
     );
-    return { page, service, validation: TestBed.inject(FormValidationService) };
+    return { page, service, validation: TestBed.inject(FormValidationService), router };
   }
+
+  it('navigates create and draft-edit actions to their own routes', () => {
+    const { page, router } = createPage();
+
+    page.beginCreate();
+    page.editOrder({ id: 8, status: 'Draft' } as PurchaseOrder);
+
+    expect(router.navigateByUrl).toHaveBeenNthCalledWith(1, '/purchase-orders/create');
+    expect(router.navigateByUrl).toHaveBeenNthCalledWith(2, '/purchase-orders/8/edit');
+  });
 
   it('shows field-level errors and skips saving invalid values', () => {
     const { page, service, validation } = createPage();

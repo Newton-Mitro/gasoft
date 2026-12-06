@@ -494,6 +494,10 @@
   border-radius: 7px;
 }
 
+.form-panel.transaction-form.sales-invoice-form:not(.journal-entry-form) {
+  border-radius: 0;
+}
+
 @media (max-width: 700px) {
   .form-panel.transaction-form:not(.journal-entry-form) .form-panel-heading {
     padding: 14px 16px 12px;

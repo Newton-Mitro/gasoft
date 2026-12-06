@@ -226,6 +226,11 @@ kbd { padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; backg
 .product-detail-description { margin: 0; padding: 12px; border: 1px solid var(--line-soft); border-radius: 8px; color: var(--ink); font-size: 11px; line-height: 1.6; white-space: pre-wrap; }
 .product-detail-price { color: var(--accent-text); font-size: 20px; }
 .product-detail-footer { display: flex; justify-content: flex-end; gap: 9px; padding-top: 15px; border-top: 1px solid var(--line-soft); }
+.product-variant-summary, .variant-picker-options { display: grid; gap: 8px; margin: 16px 0; padding: 12px; border: 1px solid var(--line-soft); border-radius: 8px; color: var(--muted); font-size: 10px; }
+.product-variant-summary strong { color: var(--ink-strong); }
+.variant-picker-options { gap: 13px; padding: 18px 0; border: 0; }
+.variant-picker-option { display: grid; gap: 6px; color: var(--ink-strong); font-size: 10px; font-weight: 700; }
+.variant-picker-option select { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; }
 .payment-layout { display: grid; min-height: 0; flex: 1 1 auto; grid-template-columns: .9fr 1.1fr; gap: 25px; overflow-y: auto; padding-top: 22px; }
 .payment-summary { padding: 17px; border-radius: 9px; background: var(--accent-soft); }
 .amount-due { display: block; margin: 10px 0 19px; color: var(--accent-text); font-family: Manrope, ui-sans-serif, sans-serif; font-size: clamp(30px, 5vw, 43px); letter-spacing: -.07em; }

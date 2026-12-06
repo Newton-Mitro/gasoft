@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { errorMessage } from '../../../../shared/utils/page-utils';
 import { PaginationComponent, PageChange } from '../../../../shared/components/pagination/pagination.component';
@@ -100,6 +101,8 @@ export class FixedAssetsPageComponent implements OnInit {
   constructor(
     private readonly service: FixedAssetsService,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
   ) {}
 
   ngOnInit(): void {
@@ -150,6 +153,10 @@ export class FixedAssetsPageComponent implements OnInit {
   }
 
   beginCreate(): void {
+    void this.router.navigateByUrl('/fixed-assets/create');
+  }
+
+  private initializeCreate(): void {
     this.formValidation.clear();
     this.resetForms();
     this.creating = true;
@@ -179,8 +186,7 @@ export class FixedAssetsPageComponent implements OnInit {
       creditAccountId: Number(this.acquisitionCreditAccountId),
     };
     this.submit(() => this.service.create(payload), 'Asset acquired and posted to the ledger.', () => {
-      this.creating = false;
-      this.load();
+      void this.router.navigateByUrl('/fixed-assets');
     });
   }
 
@@ -257,6 +263,10 @@ export class FixedAssetsPageComponent implements OnInit {
 
   cancel(): void {
     this.formValidation.clear();
+    if (this.route.snapshot.data['view'] === 'create') {
+      void this.router.navigateByUrl('/fixed-assets');
+      return;
+    }
     this.creating = false;
     this.depreciatingAsset = null;
     this.disposingAsset = null;
@@ -307,6 +317,9 @@ export class FixedAssetsPageComponent implements OnInit {
       next: result => {
         this.applySetup(result);
         this.loading = false;
+        if (this.route.snapshot.data['view'] === 'create') {
+          this.initializeCreate();
+        }
         this.changeDetector.markForCheck();
       },
       error: error => {

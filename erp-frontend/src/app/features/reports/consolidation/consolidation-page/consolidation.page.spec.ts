@@ -1,6 +1,6 @@
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { ApiService } from '../../../../core/api.service';
 import { FormValidationService } from '../../../../shared/services/form-validation.service';
@@ -23,16 +23,26 @@ describe('ConsolidationPageComponent validation', () => {
       saveEliminations: vi.fn(() => of(undefined)),
     } as unknown as ConsolidationService;
     const api = { get: vi.fn(() => of([])) } as unknown as ApiService;
+    const router = { navigateByUrl: vi.fn(() => Promise.resolve(true)) };
     const page = TestBed.runInInjectionContext(
       () => new ConsolidationPageComponent(
         {} as ActivatedRoute,
         service,
         api,
         { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
+        router as unknown as Router,
       ),
     );
-    return { page, service, validation: TestBed.inject(FormValidationService) };
+    return { page, service, validation: TestBed.inject(FormValidationService), router };
   }
+
+  it('navigates group creation to its dedicated route', () => {
+    const { page, router } = createPage();
+
+    page.beginCreate();
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/reports/consolidation/groups/create');
+  });
 
   it('shows field-level errors for invalid group details and company selection', () => {
     const { page, service, validation } = createPage();

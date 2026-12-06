@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { OptionDataService } from '../../../../shared/data/option-data.service';
 import { FormValidationService } from '../../../../shared/services/form-validation.service';
@@ -20,6 +21,24 @@ describe('SalesCreditNotesPageComponent support data', () => {
     });
   }
 
+  it('navigates credit-note creation to its dedicated route', () => {
+    configureTestBed();
+    const router = { navigateByUrl: vi.fn(() => Promise.resolve(true)) };
+    const page = TestBed.runInInjectionContext(() => new SalesCreditNotesPageComponent(
+      {} as SalesCreditNotesService,
+      {} as SalesInvoiceService,
+      {} as OptionDataService,
+      { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
+      { snapshot: { data: {} } } as unknown as ActivatedRoute,
+      router as unknown as Router,
+    ));
+    page.supportDataLoading = false;
+
+    page.beginCreate();
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/sales-credit-notes/create');
+  });
+
   it('keeps credit-note actions unavailable when required form options fail to load', () => {
     const notifications = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
@@ -37,6 +56,8 @@ describe('SalesCreditNotesPageComponent support data', () => {
       } as unknown as SalesInvoiceService,
       { getOptions: vi.fn(() => of([])) } as unknown as OptionDataService,
       { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
+      { snapshot: { data: {} } } as unknown as ActivatedRoute,
+      { navigateByUrl: vi.fn(() => Promise.resolve(true)) } as unknown as Router,
     ));
 
     page.ngOnInit();
@@ -61,6 +82,8 @@ describe('SalesCreditNotesPageComponent support data', () => {
       { getAll: vi.fn(() => of([])) } as unknown as SalesInvoiceService,
       { getOptions: vi.fn(() => of([])) } as unknown as OptionDataService,
       { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
+      { snapshot: { data: {} } } as unknown as ActivatedRoute,
+      { navigateByUrl: vi.fn(() => Promise.resolve(true)) } as unknown as Router,
     ));
 
     page.ngOnInit();
@@ -68,6 +91,63 @@ describe('SalesCreditNotesPageComponent support data', () => {
     expect(page.error).toBe('Credit note listing failed.');
     expect(page.notes).toEqual([]);
     expect(page.loading).toBe(false);
+  });
+
+  it('shows the source invoice and positive credit quantities in the live draft preview', () => {
+    configureTestBed();
+    const page = TestBed.runInInjectionContext(() => new SalesCreditNotesPageComponent(
+      {} as SalesCreditNotesService,
+      { getAll: vi.fn(() => of([])) } as unknown as SalesInvoiceService,
+      { getOptions: vi.fn(() => of([])) } as unknown as OptionDataService,
+      { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
+      { snapshot: { data: {} } } as unknown as ActivatedRoute,
+      { navigateByUrl: vi.fn(() => Promise.resolve(true)) } as unknown as Router,
+    ));
+    page.invoices = [{
+      id: 7,
+      partyId: 3,
+      invoiceNumber: 'INV-7',
+      invoiceDate: '2026-11-10',
+      dueDate: '2026-12-10',
+      currencyCode: 'USD',
+      exchangeRate: 1,
+      grandTotal: 50,
+      allocatedTotal: 0,
+      creditedTotal: 0,
+      refundedTotal: 0,
+      status: 'Posted',
+      lines: [{
+        id: 9,
+        accountId: 10,
+        taxCodeId: null,
+        description: 'Consulting',
+        quantity: 2,
+        unitPrice: 25,
+      }],
+    }];
+    page.selectedInvoiceId = 7;
+    page.creditNoteNumber = 'CN-7';
+    page.creditNoteDate = '2026-12-01';
+    page.reason = 'Returned service';
+    page.lines = [{
+      invoiceLineId: 9,
+      description: 'Consulting',
+      originalQuantity: 2,
+      quantity: 1,
+    }];
+
+    expect(page.selectedInvoice()?.invoiceNumber).toBe('INV-7');
+    expect(page.creditNoteNumber).toBe('CN-7');
+    expect(page.creditNoteDate).toBe('2026-12-01');
+    expect(page.previewLines).toEqual([{
+      invoiceLineId: 9,
+      description: 'Consulting',
+      originalQuantity: 2,
+      quantity: 1,
+    }]);
+
+    page.lines[0].quantity = 0;
+    expect(page.previewLines).toEqual([]);
   });
 
   it('loads invoice line details before building a credit note', () => {
@@ -111,6 +191,8 @@ describe('SalesCreditNotesPageComponent support data', () => {
       invoicesService as unknown as SalesInvoiceService,
       { getOptions: vi.fn(() => of([])) } as unknown as OptionDataService,
       { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
+      { snapshot: { data: {} } } as unknown as ActivatedRoute,
+      { navigateByUrl: vi.fn(() => Promise.resolve(true)) } as unknown as Router,
     ));
 
     page.ngOnInit();

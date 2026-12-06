@@ -163,6 +163,68 @@ describe('CounterPage', () => {
     expect(page.filteredItems).toEqual([]);
   });
 
+  it('selects POS product options, tracks each combination separately, and sends them on checkout', () => {
+    const page = fixture.componentInstance;
+    configurePayment(page);
+    page.cart = [];
+    const item: PosItem = {
+      id: 1,
+      categoryId: 2,
+      sku: 'SHIRT-1',
+      name: 'T-shirt',
+      description: null,
+      baseUnitCode: 'EA',
+      unitSellingPrice: 20,
+      sellingPriceCurrencyCode: 'BDT',
+      imageUrl: null,
+      variantOptions: [
+        { name: 'Size', values: ['S', 'M'] },
+        { name: 'Color', values: ['Blue', 'Red'] },
+      ],
+    };
+    page.items = [item];
+    page.balances = [{ itemId: 1, warehouseId: 1, quantity: 2 }];
+
+    page.addItem(item);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.variant-picker-dialog')).not.toBeNull();
+
+    page.variantSelection = { Size: 'XL', Color: 'Blue' };
+    page.confirmVariantSelection();
+    expect(page.cart).toHaveLength(0);
+    expect(page.variantItem).toBe(item);
+
+    page.variantSelection = { Size: 'M', Color: 'Blue' };
+    page.confirmVariantSelection();
+    page.addItem(item);
+    page.variantSelection = { Size: 'S', Color: 'Red' };
+    page.confirmVariantSelection();
+
+    expect(page.cart).toHaveLength(2);
+    expect(page.cart.map(line => line.variantOptions)).toEqual([
+      { Size: 'M', Color: 'Blue' },
+      { Size: 'S', Color: 'Red' },
+    ]);
+    expect(page.canAddItem(item)).toBe(false);
+
+    page.takePayment();
+
+    expect(quoteCall).toHaveBeenCalledWith(1, expect.objectContaining({
+      lines: [
+        expect.objectContaining({
+          itemId: 1,
+          description: 'SHIRT-1 · T-shirt (Size: M, Color: Blue)',
+          quantity: 1,
+        }),
+        expect.objectContaining({
+          itemId: 1,
+          description: 'SHIRT-1 · T-shirt (Size: S, Color: Red)',
+          quantity: 1,
+        }),
+      ],
+    }));
+  });
+
   it('searches customers by number and limits large result lists', () => {
     const page = fixture.componentInstance;
     page.customers = Array.from({ length: 60 }, (_, index) => ({
@@ -547,7 +609,7 @@ describe('CounterPage', () => {
       unitSellingPrice: 10,
       sellingPriceCurrencyCode: 'BDT',
       imageUrl: null,
-    }, quantity: 2 }];
+    }, quantity: 2, variantOptions: {} }];
     page.discountType = 'Percentage';
     page.discountValue = 10;
 
@@ -573,7 +635,7 @@ describe('CounterPage', () => {
       unitSellingPrice: 10,
       sellingPriceCurrencyCode: 'BDT',
       imageUrl: null,
-    }, quantity: 1 }];
+    }, quantity: 1, variantOptions: {} }];
     page.discountType = 'Fixed';
     page.discountValue = 5;
 
@@ -631,6 +693,7 @@ function configurePayment(page: CounterPage): void {
       imageUrl: null,
     },
     quantity: 1,
+    variantOptions: {},
   }];
   page.quote = paymentQuote(100);
 }

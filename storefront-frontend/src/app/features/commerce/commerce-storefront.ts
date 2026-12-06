@@ -531,7 +531,9 @@ export class CommerceStorefront implements OnInit, OnDestroy {
 
   confirmVariantSelection(): void {
     if (!this.variantProduct) return;
-    if ((this.variantProduct.variantOptions ?? []).some(option => !this.variantSelection[option.name])) {
+    const options = this.variantProduct.variantOptions ?? [];
+    if (Object.keys(this.variantSelection).length !== options.length ||
+        options.some(option => !option.values.includes(this.variantSelection[option.name] ?? ''))) {
       this.toast.error('Choose an option for each product variant.', {
         className: 'store-toast store-toast-error',
       });

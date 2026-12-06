@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../../../../core/api.service';
 import { AuthService } from '../../../../core/auth.service';
@@ -100,13 +101,19 @@ export class PurchaseOrdersPageComponent implements OnInit {
     private readonly auth: AuthService,
     private readonly company: CompanyService,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
   ) {}
 
   ngOnInit(): void {
+    const view = this.route.snapshot.data['view'];
+    const recordId = positiveId(this.route.snapshot.paramMap.get('recordId'));
+    this.editing = view === 'edit';
     const companyId = this.auth.companyId();
     if (!companyId) {
       this.error = 'Choose a company before managing purchase orders.';
       this.loading = false;
+      this.editing = false;
       return;
     }
     forkJoin({
@@ -135,14 +142,29 @@ export class PurchaseOrdersPageComponent implements OnInit {
         this.totalCount = result.orders.totalCount;
         this.totalPages = result.orders.totalPages;
         this.currencyCode = this.functionalCurrency;
-        this.selectFirstOrder();
-        this.loading = false;
+        if (view === 'edit') {
+          if (recordId === null) {
+            this.loading = false;
+            this.notifications.error('A valid purchase order ID is required to edit this record.');
+            void this.router.navigateByUrl('/purchase-orders');
+          } else {
+            this.loadOrderForEdit(recordId);
+          }
+        } else {
+          this.loading = false;
+          if (view === 'create') {
+            this.initializeCreate();
+          } else {
+            this.selectFirstOrder();
+          }
+        }
         this.changeDetector.markForCheck();
       },
       error: error => {
         this.error = '';
         this.notifications.error(errorMessage(error, 'Could not load purchase order data.'));
         this.loading = false;
+        this.editing = false;
         this.changeDetector.markForCheck();
       },
     });
@@ -170,6 +192,10 @@ export class PurchaseOrdersPageComponent implements OnInit {
   }
 
   beginCreate(): void {
+    void this.router.navigateByUrl('/purchase-orders/create');
+  }
+
+  private initializeCreate(): void {
     this.formValidation.clear();
     this.selectedOrderId = null;
     this.editing = true;
@@ -189,6 +215,31 @@ export class PurchaseOrdersPageComponent implements OnInit {
 
   editOrder(order: PurchaseOrder): void {
     if (order.status !== 'Draft') return;
+    void this.router.navigateByUrl(`/purchase-orders/${order.id}/edit`);
+  }
+
+  private loadOrderForEdit(orderId: number): void {
+    this.service.getOrder(orderId).subscribe({
+      next: order => {
+        if (order.status !== 'Draft') {
+          this.loading = false;
+          this.notifications.error('Only draft purchase orders can be edited.');
+          void this.router.navigateByUrl('/purchase-orders');
+          return;
+        }
+        this.applyOrderToForm(order);
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.loading = false;
+        this.notifications.error(errorMessage(error, 'Could not load this purchase order.'));
+        void this.router.navigateByUrl('/purchase-orders');
+      },
+    });
+  }
+
+  private applyOrderToForm(order: PurchaseOrder): void {
     this.formValidation.clear();
     this.selectedOrderId = order.id;
     this.editing = true;
@@ -212,9 +263,7 @@ export class PurchaseOrdersPageComponent implements OnInit {
 
   cancelEdit(): void {
     this.formValidation.clear();
-    this.editing = false;
-    this.error = '';
-    this.selectFirstOrder();
+    void this.router.navigateByUrl('/purchase-orders');
   }
 
   addLine(): void {
@@ -285,6 +334,7 @@ export class PurchaseOrdersPageComponent implements OnInit {
         this.notifications.success(`Purchase order ${order.orderNumber} saved as a draft.`);
         this.success = '';
         this.changeDetector.markForCheck();
+        void this.router.navigateByUrl('/purchase-orders');
       },
       error: error => {
         this.error = '';
@@ -599,6 +649,12 @@ function serverValidationErrors(error: unknown): FormValidationErrors {
 
 function isPositiveId(value: number | null): value is number {
   return Number.isSafeInteger(value) && value !== null && value > 0;
+}
+
+function positiveId(value: string | null): number | null {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const parsed = Number(value);
+  return isPositiveId(parsed) ? parsed : null;
 }
 
 function isDateOnly(value: string): boolean {

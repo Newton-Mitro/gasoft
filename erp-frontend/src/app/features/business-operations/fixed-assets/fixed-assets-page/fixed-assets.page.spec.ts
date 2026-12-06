@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { FormValidationService } from '../../../../shared/services/form-validation.service';
@@ -14,6 +15,7 @@ describe('FixedAssetsPageComponent validation', () => {
     dispose: ReturnType<typeof vi.fn>;
   };
   let notifications: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let router: { navigateByUrl: ReturnType<typeof vi.fn> };
   let validation: FormValidationService;
 
   beforeEach(() => {
@@ -23,6 +25,7 @@ describe('FixedAssetsPageComponent validation', () => {
       dispose: vi.fn(() => of({})),
     };
     notifications = { success: vi.fn(), error: vi.fn() };
+    router = { navigateByUrl: vi.fn(() => Promise.resolve(true)) };
     TestBed.configureTestingModule({
       providers: [{ provide: NotificationService, useValue: notifications }],
     });
@@ -31,8 +34,16 @@ describe('FixedAssetsPageComponent validation', () => {
       () => new FixedAssetsPageComponent(
         service as never,
         { markForCheck: vi.fn() } as never,
+        { snapshot: { data: {} } } as unknown as ActivatedRoute,
+        router as unknown as Router,
       ),
     );
+  });
+
+  it('navigates acquisitions to their dedicated create route', () => {
+    page.beginCreate();
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/fixed-assets/create');
   });
 
   it('shows acquisition errors on the fields that need attention', () => {

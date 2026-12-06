@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../../../../core/api.service';
 import { errorMessage } from '../../../../shared/utils/page-utils';
@@ -54,17 +54,23 @@ export class ConsolidationPageComponent implements OnInit {
   private routeGroupId: number | null = null;
   private routeRunId: number | null = null;
   private setupLoaded = false;
+  private routeView: 'index' | 'create-group' | 'edit-group' = 'index';
+  private routeEditGroupId: number | null = null;
 
   constructor(
     private readonly route: ActivatedRoute,
     private readonly service: ConsolidationService,
     private readonly api: ApiService,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly router: Router,
   ) {
     this.destroyRef.onDestroy(() => this.unregisterValidationFields.forEach(unregister => unregister()));
   }
 
   ngOnInit(): void {
+    const view = this.route.snapshot.data['view'];
+    this.routeView = view === 'create-group' || view === 'edit-group' ? view : 'index';
+    this.routeEditGroupId = positiveId(this.route.snapshot.paramMap.get('groupId'));
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.routeGroupId = positiveId(params.get('groupId'));
       this.routeRunId = positiveId(params.get('runId'));
@@ -83,8 +89,21 @@ export class ConsolidationPageComponent implements OnInit {
         this.reportingCurrencyCode = this.companies[0]?.functionalCurrencyCode ?? '';
         this.setupLoaded = true;
         this.loading = false;
-        if (this.groups.length) this.applyRouteSelection();
-        else this.beginCreate();
+        if (this.routeView === 'create-group') {
+          this.initializeCreate();
+        } else if (this.routeView === 'edit-group') {
+          if (this.routeEditGroupId === null ||
+            !this.groups.some(group => group.id === this.routeEditGroupId)) {
+            this.notifications.error('The selected consolidation group is no longer available.');
+            void this.router.navigateByUrl('/reports/consolidation');
+          } else {
+            this.selectGroup(this.routeEditGroupId, true);
+          }
+        } else if (this.groups.length) {
+          this.applyRouteSelection();
+        } else {
+          this.beginCreate();
+        }
         this.changeDetector.markForCheck();
       },
       error: error => {
@@ -124,6 +143,10 @@ export class ConsolidationPageComponent implements OnInit {
   }
 
   beginCreate(): void {
+    void this.router.navigateByUrl('/reports/consolidation/groups/create');
+  }
+
+  private initializeCreate(): void {
     this.formValidation.clear();
     this.editing = true;
     this.selectedGroupId = null;
@@ -140,6 +163,10 @@ export class ConsolidationPageComponent implements OnInit {
   editGroup(): void {
     const group = this.selectedGroup;
     if (!group || this.runs.length) return;
+    void this.router.navigateByUrl(`/reports/consolidation/groups/${group.id}/edit`);
+  }
+
+  private initializeEditGroup(group: ConsolidationGroup): void {
     this.formValidation.clear();
     this.editing = true;
     this.code = group.code;
@@ -151,8 +178,8 @@ export class ConsolidationPageComponent implements OnInit {
 
   cancelEdit(): void {
     this.formValidation.clear();
-    this.editing = false;
-    if (this.selectedGroup) this.selectGroup(this.selectedGroup.id);
+    const queryParams = this.selectedGroupId ? `?groupId=${this.selectedGroupId}` : '';
+    void this.router.navigateByUrl(`/reports/consolidation${queryParams}`);
   }
 
   saveGroup(): void {
@@ -199,7 +226,7 @@ export class ConsolidationPageComponent implements OnInit {
         this.saving = false;
         this.editing = false;
         this.notifications.success(`Consolidation group ${group.name} ${action} successfully.`);
-        this.selectGroup(group.id);
+        void this.router.navigateByUrl(`/reports/consolidation?groupId=${group.id}`);
         this.changeDetector.markForCheck();
       },
       error: error => {
@@ -211,10 +238,11 @@ export class ConsolidationPageComponent implements OnInit {
     });
   }
 
-  selectGroup(groupId: number | string): void {
+  selectGroup(groupId: number | string, editAfterLoad = false): void {
     const id = Number(groupId);
     const group = this.groups.find(item => item.id === id);
     if (!group) return;
+    if (editAfterLoad) this.loading = true;
     this.formValidation.clear();
     this.selectedGroupId = id;
     this.selectedRunId = null;
@@ -232,6 +260,17 @@ export class ConsolidationPageComponent implements OnInit {
     this.service.getRuns(id).subscribe({
       next: runs => {
         this.runs = runs;
+        if (editAfterLoad) {
+          this.loading = false;
+          if (runs.length) {
+            this.notifications.error('Groups with consolidation runs cannot be edited.');
+            void this.router.navigateByUrl(`/reports/consolidation?groupId=${id}`);
+            return;
+          }
+          this.initializeEditGroup(group);
+          this.changeDetector.markForCheck();
+          return;
+        }
         if (this.routeGroupId === id &&
           this.routeRunId !== null &&
           runs.some(run => run.id === this.routeRunId)) {
@@ -242,6 +281,10 @@ export class ConsolidationPageComponent implements OnInit {
       error: error => {
         this.error = '';
         this.notifications.error(errorMessage(error, 'Could not load consolidation runs.'));
+        if (editAfterLoad) {
+          this.loading = false;
+          void this.router.navigateByUrl(`/reports/consolidation?groupId=${id}`);
+        }
         this.changeDetector.markForCheck();
       },
     });
@@ -471,7 +514,7 @@ export class ConsolidationPageComponent implements OnInit {
   }
 
   private applyRouteSelection(): void {
-    if (!this.setupLoaded) return;
+    if (!this.setupLoaded || this.routeView !== 'index') return;
     const targetGroup = this.routeGroupId === null
       ? this.groups[0]
       : this.groups.find(group => group.id === this.routeGroupId);

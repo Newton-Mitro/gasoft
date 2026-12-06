@@ -17,47 +17,79 @@
 @if (loading) { <div class="loading-card"><span class="spinner"></span> Loading credit notes…</div> }
 
 @if (!loading && creating) {
-  <section class="credit-form panel">
-    <div class="section-heading"><div><h2>Create credit note</h2><p>Credit quantities are priced and taxed using the source invoice lines.</p></div></div>
-    <div class="header-fields">
-      <label><span>Posted invoice</span>
-        <select appSearchableSelect name="invoice" [ngModel]="selectedInvoiceId" (ngModelChange)="selectInvoice($event)">
-          <option [ngValue]="null" disabled>Select invoice</option>
-          @for (invoice of creditableInvoices; track invoice.id) {
-            <option [ngValue]="invoice.id">{{ invoice.invoiceNumber }} · {{ invoice.currencyCode }} {{ invoice.grandTotal }}</option>
-          }
-        </select>
-      </label>
-      <label><span>Credit note number</span><app-input name="creditNoteNumber" maxlength="40" [(ngModel)]="creditNoteNumber" /></label>
-      <label><span>Credit note date</span><app-input name="creditNoteDate" type="date" [(ngModel)]="creditNoteDate" /></label>
-      <label class="reason-field"><span>Reason</span><app-input name="reason" maxlength="500" [(ngModel)]="reason" placeholder="Returned items, pricing adjustment…" /></label>
-    </div>
-    @if (invoiceLinesLoading) {
-      <div class="loading-card"><span class="spinner"></span> Loading invoice lines…</div>
-    }
-    @if (invoiceLinesError) {
-      <div class="alert error" role="alert">{{ invoiceLinesError }}</div>
-    }
-    @if (selectedInvoiceId && !invoiceLinesLoading && !invoiceLinesError && lines.length) {
-      <div class="table-scroll"><table>
-        <thead><tr><th>Invoice line</th><th>Original quantity</th><th>Credit quantity</th><th>Unit price</th></tr></thead>
-        <tbody>
-          @for (line of lines; track line.invoiceLineId; let index = $index) {
-            <tr>
-              <td>{{ line.description }}</td><td>{{ line.originalQuantity }}</td>
-              <td><app-input class="quantity-input" type="number" min="0" [max]="line.originalQuantity" step="0.000001"
-                [(ngModel)]="line.quantity" [name]="'quantity-' + index" /></td>
-              <td>{{ selectedInvoice()?.currencyCode }} {{ sourceUnitPrice(line.invoiceLineId) }}</td>
-            </tr>
-          }
-        </tbody>
-      </table></div>
-    }
-    <div class="form-actions">
-      <button class="button primary" type="button" [disabled]="saving || invoiceLinesLoading || !!invoiceLinesError" (click)="create()">{{ saving ? 'Saving…' : 'Save draft credit note' }}</button>
-      <button class="button secondary" type="button" [disabled]="saving" (click)="cancel()">Cancel</button>
-    </div>
-  </section>
+  <div class="credit-note-create-layout">
+    <section class="credit-form panel">
+      <div class="section-heading"><div><h2>Create credit note</h2><p>Credit quantities are priced and taxed using the source invoice lines.</p></div></div>
+      <div class="header-fields">
+        <label><span>Posted invoice</span>
+          <select appSearchableSelect name="invoice" [ngModel]="selectedInvoiceId" (ngModelChange)="selectInvoice($event)">
+            <option [ngValue]="null" disabled>Select invoice</option>
+            @for (invoice of creditableInvoices; track invoice.id) {
+              <option [ngValue]="invoice.id">{{ invoice.invoiceNumber }} · {{ invoice.currencyCode }} {{ invoice.grandTotal }}</option>
+            }
+          </select>
+        </label>
+        <label><span>Credit note number</span><app-input name="creditNoteNumber" maxlength="40" [(ngModel)]="creditNoteNumber" /></label>
+        <label><span>Credit note date</span><app-input name="creditNoteDate" type="date" [(ngModel)]="creditNoteDate" /></label>
+        <label class="reason-field"><span>Reason</span><app-input name="reason" maxlength="500" [(ngModel)]="reason" placeholder="Returned items, pricing adjustment…" /></label>
+      </div>
+      @if (invoiceLinesLoading) {
+        <div class="loading-card"><span class="spinner"></span> Loading invoice lines…</div>
+      }
+      @if (invoiceLinesError) {
+        <div class="alert error" role="alert">{{ invoiceLinesError }}</div>
+      }
+      @if (selectedInvoiceId && !invoiceLinesLoading && !invoiceLinesError && lines.length) {
+        <div class="table-scroll"><table>
+          <thead><tr><th>Invoice line</th><th>Original quantity</th><th>Credit quantity</th><th>Unit price</th></tr></thead>
+          <tbody>
+            @for (line of lines; track line.invoiceLineId; let index = $index) {
+              <tr>
+                <td>{{ line.description }}</td><td>{{ line.originalQuantity }}</td>
+                <td><app-input class="quantity-input" type="number" min="0" [max]="line.originalQuantity" step="0.000001"
+                  [(ngModel)]="line.quantity" [name]="'quantity-' + index" /></td>
+                <td>{{ selectedInvoice()?.currencyCode }} {{ sourceUnitPrice(line.invoiceLineId) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      }
+      <div class="form-actions">
+        <button class="button primary" type="button" [disabled]="saving || invoiceLinesLoading || !!invoiceLinesError" (click)="create()">{{ saving ? 'Saving…' : 'Save draft credit note' }}</button>
+        <button class="button secondary" type="button" [disabled]="saving" (click)="cancel()">Cancel</button>
+      </div>
+    </section>
+    <aside class="credit-note-preview panel" aria-label="Credit note preview">
+      <div class="credit-note-preview-heading">
+        <div><p class="eyebrow">LIVE PREVIEW</p><h2>Credit note draft</h2></div>
+        <span class="status-tag">Draft</span>
+      </div>
+      <div class="credit-note-preview-number">
+        <span>Credit note number</span>
+        <strong>{{ creditNoteNumber || 'Not set' }}</strong>
+      </div>
+      <dl class="credit-note-preview-details">
+        <div><dt>Source invoice</dt><dd>{{ selectedInvoice()?.invoiceNumber ?? 'Not selected' }}</dd></div>
+        <div><dt>Credit date</dt><dd>{{ creditNoteDate || 'Not set' }}</dd></div>
+        <div><dt>Reason</dt><dd>{{ reason || 'Not provided' }}</dd></div>
+      </dl>
+      <div class="credit-note-preview-lines">
+        <div class="credit-note-preview-lines-heading">
+          <strong>Credit lines</strong>
+          <span>{{ previewLines.length }} selected</span>
+        </div>
+        @for (line of previewLines; track line.invoiceLineId) {
+          <div class="credit-note-preview-line">
+            <span>{{ line.description }}</span>
+            <strong>{{ line.quantity }} × {{ selectedInvoice()?.currencyCode }} {{ sourceUnitPrice(line.invoiceLineId) }}</strong>
+          </div>
+        } @empty {
+          <p>Choose an invoice and enter a credit quantity to preview the lines.</p>
+        }
+      </div>
+      <p class="credit-note-preview-note">Tax and final totals are calculated from the source invoice when you save.</p>
+    </aside>
+  </div>
 }
 
 @if (!loading && postingNote) {

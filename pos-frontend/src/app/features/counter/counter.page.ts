@@ -25,6 +25,13 @@ import { PosWorkspaceHeaderComponent } from '../../shared/pos-workspace-header.c
 interface CartLine {
   item: PosItem;
   quantity: number;
+  variantOptions: Record<string, string>;
+}
+
+interface PendingCartLine {
+  item: PosItem;
+  quantity: number;
+  variantOptions?: Record<string, string>;
 }
 
 interface SplitTenderLine {
@@ -48,7 +55,7 @@ const CUSTOMER_SEARCH_RESULT_LIMIT = 50;
 interface PendingPaymentOrder {
   transactionId: string;
   companyId: number;
-  cart: CartLine[];
+  cart: PendingCartLine[];
   discountType: 'None' | 'Percentage' | 'Fixed';
   discountValue: number;
   pointsToRedeem: number;
@@ -146,6 +153,8 @@ export class CounterPage implements OnInit, OnDestroy {
   settings: PosSettings = { ...EMPTY_SETTINGS };
   selectedCustomerId: number | null = null;
   cart: CartLine[] = [];
+  variantItem: PosItem | null = null;
+  variantSelection: Record<string, string> = {};
   discountType: 'None' | 'Percentage' | 'Fixed' = 'None';
   discountValue = 0;
   pointsToRedeem = 0;
@@ -375,7 +384,8 @@ export class CounterPage implements OnInit, OnDestroy {
 
   canAddItem(item: PosItem): boolean {
     return !this.companyLoading && !this.stockLoading &&
-      this.availableQuantity(item.id) > 0 && this.hasSellingPrice(item);
+      this.cartQuantityForItem(item.id) < this.availableQuantity(item.id) &&
+      this.hasSellingPrice(item);
   }
 
   showItemDetails(item: PosItem): void {
@@ -553,7 +563,7 @@ export class CounterPage implements OnInit, OnDestroy {
     return this.settingsLoaded && this.registerSetupComplete && this.cart.length > 0 &&
       this.selectedCustomerId !== null &&
       this.cart.every(line => line.quantity > 0 &&
-        line.quantity <= this.availableQuantity(line.item.id) &&
+        this.cartQuantityForItem(line.item.id) <= this.availableQuantity(line.item.id) &&
         this.hasSellingPrice(line.item));
   }
 
@@ -695,16 +705,66 @@ export class CounterPage implements OnInit, OnDestroy {
       this.error = `Set a ${this.currencyCode} selling price for ${item.name} before adding it.`;
       return;
     }
-    const available = this.availableQuantity(item.id);
-    const line = this.cart.find(candidate => candidate.item.id === item.id);
-    if (available < 1 || (line && line.quantity >= available)) {
-      this.error = `${item.name} has no more stock available in this register's location.`;
+    if (item.variantOptions?.length) {
+      this.variantItem = item;
+      this.variantSelection = Object.fromEntries(
+        item.variantOptions.map(option => [option.name, option.values[0] ?? '']),
+      );
+      this.error = '';
       return;
     }
+    this.addVariantToCart(item, {});
+  }
+
+  confirmVariantSelection(): void {
+    const item = this.variantItem;
+    if (!item) return;
+    const options = item.variantOptions ?? [];
+    if (Object.keys(this.variantSelection).length !== options.length ||
+        options.some(option => !option.values.includes(this.variantSelection[option.name] ?? ''))) {
+      this.error = 'Choose a valid value for every product option.';
+      return;
+    }
+    const added = this.addVariantToCart(item, Object.fromEntries(
+      options.map(option => [option.name, this.variantSelection[option.name]]),
+    ));
+    if (added) this.cancelVariantSelection();
+  }
+
+  cancelVariantSelection(): void {
+    this.variantItem = null;
+    this.variantSelection = {};
+    this.error = '';
+  }
+
+  private addVariantToCart(item: PosItem, variantOptions: Record<string, string>): boolean {
+    const available = this.availableQuantity(item.id);
+    const itemQuantity = this.cartQuantityForItem(item.id);
+    if (available < 1 || itemQuantity >= available) {
+      this.error = `${item.name} has no more stock available in this register's location.`;
+      return false;
+    }
+    const key = cartLineKey(item.id, variantOptions);
+    const line = this.cart.find(candidate => cartLineKey(candidate.item.id, candidate.variantOptions) === key);
     if (line) line.quantity += 1;
-    else this.cart = [...this.cart, { item, quantity: 1 }];
+    else this.cart = [...this.cart, { item, quantity: 1, variantOptions: { ...variantOptions } }];
     this.error = '';
     this.lastSale = null;
+    return true;
+  }
+
+  cartLineKey(line: CartLine): string {
+    return cartLineKey(line.item.id, line.variantOptions);
+  }
+
+  variantDescription(variantOptions: Record<string, string>): string {
+    return Object.entries(variantOptions).map(([name, value]) => `${name}: ${value}`).join(', ');
+  }
+
+  cartQuantityForItem(itemId: number): number {
+    return this.cart
+      .filter(line => line.item.id === itemId)
+      .reduce((total, line) => total + line.quantity, 0);
   }
 
   addFirstMatch(): void {
@@ -714,17 +774,23 @@ export class CounterPage implements OnInit, OnDestroy {
     this.search = '';
   }
 
-  changeQuantity(itemId: number, amount: number): void {
-    const line = this.cart.find(candidate => candidate.item.id === itemId);
-    if (!line) return;
-    const next = line.quantity + amount;
-    if (next <= 0) this.removeItem(itemId);
-    else if (next <= this.availableQuantity(itemId)) line.quantity = next;
-    else this.error = `Only ${this.availableQuantity(itemId)} units are available.`;
+  changeQuantity(line: CartLine, amount: number): void {
+    const currentLine = this.cart.find(candidate => this.cartLineKey(candidate) === this.cartLineKey(line));
+    if (!currentLine) return;
+    const next = currentLine.quantity + amount;
+    const itemQuantity = this.cartQuantityForItem(currentLine.item.id);
+    if (next <= 0) this.removeItem(currentLine);
+    else if (itemQuantity - currentLine.quantity + next <= this.availableQuantity(currentLine.item.id)) {
+      currentLine.quantity = next;
+      this.error = '';
+    } else {
+      this.error = `Only ${this.availableQuantity(currentLine.item.id)} units are available.`;
+    }
   }
 
-  removeItem(itemId: number): void {
-    this.cart = this.cart.filter(line => line.item.id !== itemId);
+  removeItem(line: CartLine): void {
+    const key = this.cartLineKey(line);
+    this.cart = this.cart.filter(candidate => this.cartLineKey(candidate) !== key);
   }
 
   async clearOrder(): Promise<void> {
@@ -1073,7 +1139,10 @@ export class CounterPage implements OnInit, OnDestroy {
           value.transactionId !== transactionId ||
           value.companyId !== companyId)
         return;
-      this.cart = value.cart;
+      this.cart = value.cart.map(line => ({
+        ...line,
+        variantOptions: line.variantOptions ?? {},
+      }));
       this.discountType = value.discountType;
       this.discountValue = value.discountValue;
       this.pointsToRedeem = value.pointsToRedeem;
@@ -1185,7 +1254,9 @@ export class CounterPage implements OnInit, OnDestroy {
       exchangeRate: 1,
       lines: this.cart.map(line => ({
         itemId: line.item.id,
-        description: `${line.item.sku} · ${line.item.name}`,
+        description: `${line.item.sku} · ${line.item.name}${line.variantOptions && Object.keys(line.variantOptions).length
+          ? ` (${this.variantDescription(line.variantOptions)})`
+          : ''}`,
         revenueAccountId: this.settings.revenueAccountId!,
         taxCodeId: isCanadianCompany(this.company) ? null : this.settings.taxCodeId,
         quantity: line.quantity,
@@ -1261,11 +1332,12 @@ function isPendingPaymentOrder(value: unknown): value is PendingPaymentOrder {
       value['installmentCadence'] === 'Monthly' || value['installmentCadence'] === 'Weekly');
 }
 
-function isStoredCartLine(value: unknown): value is CartLine {
+function isStoredCartLine(value: unknown): value is PendingCartLine {
   if (!isRecord(value) || !isRecord(value['item'])) return false;
   const item = value['item'];
   return typeof value['quantity'] === 'number' && Number.isSafeInteger(value['quantity']) &&
     value['quantity'] > 0 &&
+    (value['variantOptions'] === undefined || isStringRecord(value['variantOptions'])) &&
     Number.isSafeInteger(item['id']) &&
     typeof item['sku'] === 'string' &&
     typeof item['name'] === 'string' &&
@@ -1275,6 +1347,17 @@ function isStoredCartLine(value: unknown): value is CartLine {
     (item['sellingPriceCurrencyCode'] === null || typeof item['sellingPriceCurrencyCode'] === 'string');
 }
 
+function cartLineKey(itemId: number, variantOptions: Record<string, string>): string {
+  const normalizedOptions = Object.entries(variantOptions)
+    .map(([name, value]) => [name.toLocaleLowerCase(), value.toLocaleLowerCase()] as const)
+    .sort(([left], [right]) => left.localeCompare(right));
+  return `${itemId}:${JSON.stringify(normalizedOptions)}`;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.values(value).every(item => typeof item === 'string');
 }

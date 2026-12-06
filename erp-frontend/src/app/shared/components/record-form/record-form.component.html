@@ -1,5 +1,5 @@
 <div class="record-form-layout" [class.has-preview]="showPreview">
-  <section class="form-panel panel" [class.transaction-form]="pageKey === 'sales-invoices' || pageKey === 'purchase-bills' || pageKey === 'journal-entries'" [class.journal-entry-form]="pageKey === 'journal-entries'">
+  <section class="form-panel panel" [class.transaction-form]="pageKey === 'sales-invoices' || pageKey === 'purchase-bills' || pageKey === 'journal-entries'" [class.journal-entry-form]="pageKey === 'journal-entries'" [class.sales-invoice-form]="pageKey === 'sales-invoices'">
     <div class="form-panel-heading">
       <div class="form-heading-copy">
         <p class="eyebrow">{{ eyebrow }}</p>

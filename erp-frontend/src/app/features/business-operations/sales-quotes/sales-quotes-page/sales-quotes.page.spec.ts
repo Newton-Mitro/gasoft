@@ -1,11 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ApiService } from '../../../../core/api.service';
 import { OptionDataService } from '../../../../shared/data/option-data.service';
 import { FormValidationService } from '../../../../shared/services/form-validation.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
+import { SalesQuote } from '../sales-quote.model';
 import { SalesQuotesService } from '../sales-quotes.service';
 import { SalesQuotesPageComponent } from './sales-quotes.page';
 
@@ -23,14 +25,29 @@ describe('SalesQuotesPageComponent validation', () => {
       convert: vi.fn(() => of({})),
       ...serviceOverrides,
     } as unknown as SalesQuotesService;
+    const router = { navigateByUrl: vi.fn(() => Promise.resolve(true)) };
     const page = TestBed.runInInjectionContext(() => new SalesQuotesPageComponent(
       service,
       {} as OptionDataService,
       {} as ApiService,
       { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
+      { snapshot: { data: {}, paramMap: { get: () => null } } } as unknown as ActivatedRoute,
+      router as unknown as Router,
     ));
-    return { page, service, validation: TestBed.inject(FormValidationService) };
+    return { page, service, validation: TestBed.inject(FormValidationService), router };
   }
+
+  it('navigates quote create and edit actions to dedicated routes', () => {
+    const { page, router } = createPage();
+    page.supportDataLoading = false;
+    const quote = { id: 12, status: 'Draft' } as SalesQuote;
+
+    page.beginCreate();
+    page.beginEdit(quote);
+
+    expect(router.navigateByUrl).toHaveBeenNthCalledWith(1, '/sales-quotes/create');
+    expect(router.navigateByUrl).toHaveBeenNthCalledWith(2, '/sales-quotes/12/edit');
+  });
 
   it('shows field-level errors and does not save invalid quote details', () => {
     const { page, service, validation } = createPage();
@@ -123,6 +140,8 @@ describe('SalesQuotesPageComponent validation', () => {
         }))),
       } as unknown as ApiService,
       { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
+      { snapshot: { data: {}, paramMap: { get: () => null } } } as unknown as ActivatedRoute,
+      { navigateByUrl: vi.fn(() => Promise.resolve(true)) } as unknown as Router,
     ));
 
     page.ngOnInit();

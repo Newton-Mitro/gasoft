@@ -7,6 +7,7 @@ import { INVENTORY_ROUTES } from './inventory/inventory.routes';
 import { PROFILE_ROUTES } from './profile/profile.routes';
 import { SETTINGS_ROUTES } from './settings/settings.routes';
 import { COMMERCE_ROUTES } from './commerce/commerce.routes';
+import { REPORTS_ROUTES } from './reports/reports.routes';
 import { adminGuard, authGuard } from '../core/auth.guard';
 import { routes } from '../app.routes';
 
@@ -69,6 +70,27 @@ describe('feature routes', () => {
     expect(FISCAL_YEARS_ROUTES.find(route =>
       route.path === 'general-ledger/fiscal-years/:recordId/starting-balances')?.data?.['view'])
       .toBe('starting-balances');
+  });
+
+  it('provides dedicated routes for create and edit screens', () => {
+    const expectedRoutes = [
+      ['purchase-orders/create', 'purchase-orders', 'create'],
+      ['purchase-orders/:recordId/edit', 'purchase-orders', 'edit'],
+      ['sales-quotes/create', 'sales-quotes', 'create'],
+      ['sales-quotes/:recordId/edit', 'sales-quotes', 'edit'],
+      ['sales-credit-notes/create', 'sales-credit-notes', 'create'],
+      ['fixed-assets/create', 'fixed-assets', 'create'],
+      ['reports/consolidation/groups/create', 'consolidation', 'create-group'],
+      ['reports/consolidation/groups/:groupId/edit', 'consolidation', 'edit-group'],
+    ] as const;
+    const availableRoutes = [...BUSINESS_OPERATIONS_ROUTES, ...REPORTS_ROUTES];
+
+    for (const [path, page, view] of expectedRoutes) {
+      expect(availableRoutes.find(route => route.path === path)).toMatchObject({
+        path,
+        data: { page, view },
+      });
+    }
   });
 
   it('keeps auth, dashboard, and profile routes in their feature definitions', () => {

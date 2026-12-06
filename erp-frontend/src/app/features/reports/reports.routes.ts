@@ -17,5 +17,7 @@ export const REPORTS_ROUTES: Routes = [
   { path: 'reports/receivables-aging', loadComponent: () => import('./aging/aging-report-page/aging-report.page').then(module => module.AgingReportPageComponent), data: { page: 'receivables-aging', agingKind: 'receivables' } },
   { path: 'reports/payables-aging', loadComponent: () => import('./aging/aging-report-page/aging-report.page').then(module => module.AgingReportPageComponent), data: { page: 'payables-aging', agingKind: 'payables' } },
   { path: 'reports/installment-aging', loadComponent: () => import('./installments/installment-aging-page/installment-aging.page').then(module => module.InstallmentAgingPageComponent), data: { page: 'installment-aging' } },
+  { path: 'reports/consolidation/groups/create', loadComponent: () => import('./consolidation/consolidation-page/consolidation.page').then(module => module.ConsolidationPageComponent), data: { page: 'consolidation', view: 'create-group' } },
+  { path: 'reports/consolidation/groups/:groupId/edit', loadComponent: () => import('./consolidation/consolidation-page/consolidation.page').then(module => module.ConsolidationPageComponent), data: { page: 'consolidation', view: 'edit-group' } },
   { path: 'reports/consolidation', loadComponent: () => import('./consolidation/consolidation-page/consolidation.page').then(module => module.ConsolidationPageComponent), data: { page: 'consolidation' } },
 ];

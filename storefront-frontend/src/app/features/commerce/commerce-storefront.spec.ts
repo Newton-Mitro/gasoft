@@ -122,6 +122,65 @@ describe('CommerceStorefront checkout', () => {
     expect(page.checkoutMessage).toBe('');
   });
 
+  it('keeps storefront variant choices separate and includes them in checkout quotes', () => {
+    page.storeSlug = 'apple';
+    const product: StoreProduct = {
+      ...createProducts(1)[0],
+      variantOptions: [
+        { name: 'Size', values: ['Small', 'Large'] },
+        { name: 'Color', values: ['Black', 'Blue'] },
+      ],
+    };
+    page.store = {
+      storeSlug: 'apple',
+      storeName: 'Apple Store',
+      currencyCode: 'CAD',
+      cashOnDeliveryEnabled: true,
+      sslCommerzEnabled: false,
+      stripeEnabled: false,
+      products: [product],
+    };
+
+    page.addToCart(product);
+    page.variantSelection = { Size: 'Extra large', Color: 'Black' };
+    page.confirmVariantSelection();
+    expect(page.cart.size).toBe(0);
+    expect(page.variantProduct).toBe(product);
+
+    page.variantSelection = { Size: 'Large', Color: 'Black' };
+    page.confirmVariantSelection();
+    page.addToCart(product);
+    page.variantSelection = { Size: 'Small', Color: 'Blue' };
+    page.confirmVariantSelection();
+
+    expect(page.cart.size).toBe(2);
+    expect(page.cartLines.map(line => line.variantOptions)).toEqual([
+      { Size: 'Large', Color: 'Black' },
+      { Size: 'Small', Color: 'Blue' },
+    ]);
+
+    page.selectedDeliveryMethod = 'Standard delivery';
+    api.getCheckoutQuote.mockReturnValue(of({
+      currencyCode: 'CAD',
+      subtotal: 20,
+      discountTotal: 0,
+      shippingTotal: 0,
+      taxTotal: 0,
+      grandTotal: 20,
+      deliveryMethod: 'Standard delivery',
+      couponCode: null,
+      taxComponents: [],
+    }));
+    page.refreshCheckoutQuote();
+
+    expect(api.getCheckoutQuote).toHaveBeenCalledWith('apple', expect.objectContaining({
+      lines: [
+        { productId: 1, quantity: 1, variantOptions: { Size: 'Large', Color: 'Black' } },
+        { productId: 1, quantity: 1, variantOptions: { Size: 'Small', Color: 'Blue' } },
+      ],
+    }));
+  });
+
   it('saves the customer mobile number and uses it to prefill checkout', () => {
     page.storeSlug = 'apple';
     page.store = {

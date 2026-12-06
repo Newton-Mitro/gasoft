@@ -20,9 +20,18 @@ public sealed class InventoryCatalogAndCountWorkflowTests
 
         var category = await service.CreateCategoryAsync(
             new CreateItemCategoryRequest(" tools ", " Hand tools "), CancellationToken.None);
+        var variantOptions = new[] { new ItemVariantOptionDto("Size", ["S", "M"]) };
         var item = await service.CreateCompanyItemAsync(
             56,
-            new CreateItemRequest(category.Id, " hammer-1 ", " Hammer ", "ea", "fifo", 19.99m, "A steel claw hammer."),
+            new CreateItemRequest(
+                category.Id,
+                " hammer-1 ",
+                " Hammer ",
+                "ea",
+                "fifo",
+                19.99m,
+                "A steel claw hammer.",
+                variantOptions),
             CancellationToken.None);
         var warehouse = await service.CreateWarehouseAsync(
             56, new CreateWarehouseRequest(" main ", " Main "), CancellationToken.None);
@@ -30,6 +39,9 @@ public sealed class InventoryCatalogAndCountWorkflowTests
         Assert.Equal("HAMMER-1", item.Sku);
         Assert.Equal(19.99m, item.UnitSellingPrice);
         Assert.Equal("A steel claw hammer.", item.Description);
+        AssertSizeVariant(item.VariantOptions);
+        var companyItems = await service.GetCompanyItemsAsync(56, CancellationToken.None);
+        AssertSizeVariant(Assert.Single(companyItems).VariantOptions);
         Assert.Equal("A steel claw hammer.", await db.Items.Select(value => value.Description).SingleAsync());
         var imageItem = await service.SetCompanyItemImageUrlAsync(
             56, item.Id, $"/api/v1/items/{item.Id}/image/photo.png", CancellationToken.None);
@@ -44,6 +56,7 @@ public sealed class InventoryCatalogAndCountWorkflowTests
         var filteredItems = await service.GetCompanyItemsPageAsync(
             56, 1, 25, CancellationToken.None, category.Id, "claw");
         Assert.Equal(item.Id, Assert.Single(filteredItems.Items).Id);
+        AssertSizeVariant(filteredItems.Items.Single().VariantOptions);
         Assert.Empty((await service.GetCompanyItemsPageAsync(
             56, 1, 25, CancellationToken.None, category.Id, "paper")).Items);
         var updatedItem = await service.UpdateCompanyItemAsync(
@@ -113,6 +126,13 @@ public sealed class InventoryCatalogAndCountWorkflowTests
             .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
         return new AppDbContext(options, new CurrentTenantStub(12, 34));
+    }
+
+    private static void AssertSizeVariant(IReadOnlyList<ItemVariantOptionDto>? options)
+    {
+        var option = Assert.Single(options!);
+        Assert.Equal("Size", option.Name);
+        Assert.Equal(new[] { "S", "M" }, option.Values);
     }
 
     private static async Task SeedDependenciesAsync(AppDbContext db)

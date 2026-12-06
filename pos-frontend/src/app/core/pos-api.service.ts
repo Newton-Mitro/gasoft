@@ -23,6 +23,7 @@ export interface PosItem {
   unitSellingPrice: number | null;
   sellingPriceCurrencyCode: string | null;
   imageUrl: string | null;
+  variantOptions?: Array<{ name: string; values: string[] }> | null;
 }
 
 export interface PosCategory {
@@ -660,7 +661,14 @@ function isItem(value: unknown): value is PosItem {
     (value['unitSellingPrice'] === null ||
       typeof value['unitSellingPrice'] === 'number' && Number.isFinite(value['unitSellingPrice'])) &&
     (value['sellingPriceCurrencyCode'] === null || typeof value['sellingPriceCurrencyCode'] === 'string') &&
-    (value['imageUrl'] === null || typeof value['imageUrl'] === 'string');
+    (value['imageUrl'] === null || typeof value['imageUrl'] === 'string') &&
+    (value['variantOptions'] === undefined || value['variantOptions'] === null ||
+      Array.isArray(value['variantOptions']) &&
+        value['variantOptions'].every(option =>
+          isRecord(option) &&
+          typeof option['name'] === 'string' &&
+          Array.isArray(option['values']) &&
+          option['values'].every(optionValue => typeof optionValue === 'string')));
 }
 
 function isCategory(value: unknown): value is PosCategory {

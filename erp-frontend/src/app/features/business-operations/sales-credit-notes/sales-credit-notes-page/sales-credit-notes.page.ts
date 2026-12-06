@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, forkJoin, timeout } from 'rxjs';
 import { SalesInvoice } from '../../sales-invoices/sales-invoice.model';
 import { SalesInvoiceService } from '../../sales-invoices/sales-invoice.service';
@@ -76,10 +77,13 @@ export class SalesCreditNotesPageComponent implements OnInit, OnDestroy {
     private readonly invoicesService: SalesInvoiceService,
     private readonly options: OptionDataService,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
   ) {}
 
   ngOnInit(): void {
-    this.loadNotes();
+    const creatingFromRoute = this.route.snapshot.data['view'] === 'create';
+    if (!creatingFromRoute) this.loadNotes();
 
     forkJoin({
       invoices: this.invoicesService.getAll(),
@@ -95,6 +99,10 @@ export class SalesCreditNotesPageComponent implements OnInit, OnDestroy {
         this.accounts = result.accounts;
         this.taxCodes = result.taxCodes;
         this.supportDataLoading = false;
+        if (creatingFromRoute) {
+          this.initializeCreate();
+          this.loading = false;
+        }
         this.changeDetector.markForCheck();
       },
       error: error => {
@@ -102,6 +110,7 @@ export class SalesCreditNotesPageComponent implements OnInit, OnDestroy {
           'Could not load credit note form options.';
         this.notifications.error(this.supportDataError);
         this.supportDataLoading = false;
+        if (creatingFromRoute) this.loading = false;
         this.changeDetector.markForCheck();
       },
     });
@@ -124,6 +133,11 @@ export class SalesCreditNotesPageComponent implements OnInit, OnDestroy {
     return this.invoices.find(invoice => invoice.id === this.selectedInvoiceId);
   }
 
+  get previewLines(): CreditLineInput[] {
+    return this.lines.filter(line =>
+      Number.isFinite(Number(line.quantity)) && Number(line.quantity) > 0);
+  }
+
   canRefund(note: SalesCreditNote): boolean {
     return note.status === 'Posted' && Number(note.refundableAmount) > 0;
   }
@@ -134,6 +148,10 @@ export class SalesCreditNotesPageComponent implements OnInit, OnDestroy {
 
   beginCreate(): void {
     if (this.supportDataLoading || this.supportDataError) return;
+    void this.router.navigateByUrl('/sales-credit-notes/create');
+  }
+
+  private initializeCreate(): void {
     this.invoiceLinesSubscription?.unsubscribe();
     this.invoiceLinesLoading = false;
     this.invoiceLinesError = '';
@@ -215,7 +233,7 @@ export class SalesCreditNotesPageComponent implements OnInit, OnDestroy {
         this.creating = false;
         this.saving = false;
         this.notifications.success('Sales credit note created as a draft.');
-        this.refresh();
+        void this.router.navigateByUrl('/sales-credit-notes');
       },
       error: error => {
         this.error = errorMessage(error, 'Could not create this credit note.') ||
@@ -331,6 +349,11 @@ export class SalesCreditNotesPageComponent implements OnInit, OnDestroy {
   }
 
   cancel(): void {
+    if (this.route.snapshot.data['view'] === 'create') {
+      this.invoiceLinesSubscription?.unsubscribe();
+      void this.router.navigateByUrl('/sales-credit-notes');
+      return;
+    }
     this.invoiceLinesSubscription?.unsubscribe();
     this.invoiceLinesLoading = false;
     this.creating = false;

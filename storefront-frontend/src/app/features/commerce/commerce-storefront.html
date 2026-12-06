@@ -898,7 +898,7 @@
     }
 
     @if (variantProduct) {
-      <div class="checkout-backdrop" (click)="cancelVariantSelection()" (keydown.escape)="cancelVariantSelection()">
+      <div class="checkout-backdrop variant-picker-backdrop" (click)="cancelVariantSelection()" (keydown.escape)="cancelVariantSelection()">
         <section class="variant-picker-panel" role="dialog" aria-modal="true" aria-labelledby="variant-picker-title" (click)="$event.stopPropagation()">
           <div class="checkout-heading">
             <div><span class="store-eyebrow">CHOOSE YOUR OPTIONS</span><h2 id="variant-picker-title">{{ variantProduct.name }}</h2><p>Select one value for each product option.</p></div>

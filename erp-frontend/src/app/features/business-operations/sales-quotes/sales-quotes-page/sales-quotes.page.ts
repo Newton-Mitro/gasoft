@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, timeout } from 'rxjs';
 import { ApiService } from '../../../../core/api.service';
 import { errorMessage } from '../../../../shared/utils/page-utils';
@@ -67,10 +68,21 @@ export class SalesQuotesPageComponent implements OnInit {
     private readonly options: OptionDataService,
     private readonly api: ApiService,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
   ) {}
 
   ngOnInit(): void {
-    this.loadQuotes();
+    const view = this.route.snapshot.data['view'];
+    const recordId = positiveId(this.route.snapshot.paramMap.get('recordId'));
+    this.editing = view === 'create' || view === 'edit';
+    if (!this.editing) this.loadQuotes();
+    if (view === 'edit' && recordId === null) {
+      this.loading = false;
+      this.editing = false;
+      this.notifications.error('A valid sales quote ID is required to edit this record.');
+      void this.router.navigateByUrl('/sales-quotes');
+    }
 
     forkJoin({
       parties: this.api.get<unknown>('/api/v1/parties/', false),
@@ -85,12 +97,22 @@ export class SalesQuotesPageComponent implements OnInit {
         this.taxCodes = result.taxCodes;
         this.currencies = result.currencies;
         this.supportDataLoading = false;
+        if (view === 'create') {
+          this.loading = false;
+          this.initializeCreate();
+        } else if (view === 'edit' && recordId !== null) {
+          this.loadQuoteForEdit(recordId);
+        }
         this.changeDetector.markForCheck();
       },
       error: error => {
         this.supportDataError = errorMessage(error, 'Could not load sales quote form options.');
         this.notifications.error(this.supportDataError);
         this.supportDataLoading = false;
+        if (this.editing) {
+          this.editing = false;
+          this.loading = false;
+        }
         this.changeDetector.markForCheck();
       },
     });
@@ -98,6 +120,10 @@ export class SalesQuotesPageComponent implements OnInit {
 
   beginCreate(): void {
     if (this.supportDataLoading || this.supportDataError) return;
+    void this.router.navigateByUrl('/sales-quotes/create');
+  }
+
+  private initializeCreate(): void {
     this.formValidation.clear();
     this.quoteId = null;
     this.customerId = null;
@@ -114,6 +140,34 @@ export class SalesQuotesPageComponent implements OnInit {
 
   beginEdit(quote: SalesQuote): void {
     if (quote.status !== 'Draft' || this.supportDataLoading || this.supportDataError) return;
+    void this.router.navigateByUrl(`/sales-quotes/${quote.id}/edit`);
+  }
+
+  private loadQuoteForEdit(quoteId: number): void {
+    this.loading = true;
+    this.service.getById(quoteId).subscribe({
+      next: quote => {
+        if (quote.status !== 'Draft') {
+          this.loading = false;
+          this.editing = false;
+          this.notifications.error('Only draft sales quotes can be edited.');
+          void this.router.navigateByUrl('/sales-quotes');
+          return;
+        }
+        this.applyQuoteToForm(quote);
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.loading = false;
+        this.editing = false;
+        this.notifications.error(errorMessage(error, 'Could not load this sales quote.'));
+        void this.router.navigateByUrl('/sales-quotes');
+      },
+    });
+  }
+
+  private applyQuoteToForm(quote: SalesQuote): void {
     this.formValidation.clear();
     this.quoteId = quote.id;
     this.customerId = quote.customerId;
@@ -200,10 +254,9 @@ export class SalesQuotesPageComponent implements OnInit {
     request.subscribe({
       next: () => {
         this.formValidation.clear();
-        this.editing = false;
         this.saving = false;
         this.notifications.success(`Quote ${this.quoteNumber} ${this.quoteId === null ? 'created' : 'updated'} successfully.`);
-        this.refresh();
+        void this.router.navigateByUrl('/sales-quotes');
       },
       error: error => {
         const validationErrors = serverValidationErrors(error);
@@ -310,7 +363,10 @@ export class SalesQuotesPageComponent implements OnInit {
 
   cancelForm(): void {
     this.formValidation.clear();
-    this.editing = false;
+    if (this.editing) {
+      void this.router.navigateByUrl('/sales-quotes');
+      return;
+    }
     this.convertingQuote = null;
     this.error = '';
   }
@@ -422,6 +478,12 @@ function serverValidationErrors(error: unknown): FormValidationErrors {
       return fieldMessages.length ? [[field, fieldMessages]] : [];
     }),
   );
+}
+
+function positiveId(value: string | null): number | null {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
 function isDateOnly(value: string): boolean {

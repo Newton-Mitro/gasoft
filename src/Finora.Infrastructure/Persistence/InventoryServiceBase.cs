@@ -62,7 +62,7 @@ public abstract class InventoryServiceBase
                 functionalCurrencyCode,
                 item.ImageUrl,
                 item.Description,
-                null,
+                DeserializeVariantOptions(item.VariantOptionsJson),
                 item.TaxCategoryId);
     }
 
