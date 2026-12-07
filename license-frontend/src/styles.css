@@ -156,6 +156,7 @@ a { color: inherit; text-decoration: none; }
   width: 38px;
   height: 38px;
   flex: 0 0 38px;
+  object-fit: cover;
   place-items: center;
   border-radius: 11px;
   background: var(--accent-soft);
@@ -300,6 +301,7 @@ td { padding: 13px 15px; border-top: 1px solid var(--border); color: var(--text)
 
 .login-layout { position: relative; display: grid; min-height: 100vh; grid-template-columns: minmax(300px, .82fr) minmax(350px, 1.18fr); }
 .login-layout > license-appearance-control { position: absolute; top: 24px; right: 28px; z-index: 5; }
+.login-layout > license-app-switcher { position: absolute; top: 24px; right: 74px; z-index: 5; }
 .login-aside { display: flex; flex-direction: column; padding: clamp(28px, 5vw, 64px); background: radial-gradient(ellipse at 82% 86%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 40%), linear-gradient(145deg, var(--accent-dark), color-mix(in srgb, var(--accent-dark) 72%, #081b16)); color: #fff; }
 .login-brand { align-self: flex-start; }
 .login-brand small { color: #bfd0c5; }

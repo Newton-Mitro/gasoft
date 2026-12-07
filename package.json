@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "start:local": "bash scripts/start-local.sh"
+  },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1"
   }

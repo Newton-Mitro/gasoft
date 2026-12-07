@@ -2,17 +2,24 @@ import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth.service';
 import { AppearanceControlComponent } from './shared/appearance-control/appearance-control.component';
+import { LicenseApplicationSwitcherComponent } from './shared/application-switcher.component';
 
 @Component({
   selector: 'license-root',
   standalone: true,
-  imports: [AppearanceControlComponent, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [
+    AppearanceControlComponent,
+    LicenseApplicationSwitcherComponent,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+  ],
   template: `
     @if (auth.isAuthenticated()) {
       <div class="app-shell">
         <aside class="sidebar">
           <a class="brand" routerLink="/">
-            <span class="brand-mark" aria-hidden="true">F</span>
+            <img class="brand-mark" src="/logo.png" alt="" />
             <span>Finora <small>LICENSE CONSOLE</small></span>
           </a>
           <div class="sidebar-label">PLATFORM</div>
@@ -40,6 +47,7 @@ import { AppearanceControlComponent } from './shared/appearance-control/appearan
             </div>
             <div class="topbar-actions">
               <license-appearance-control />
+              <license-app-switcher />
               <button type="button" class="button button-quiet" (click)="signOut()">Sign out</button>
             </div>
           </header>

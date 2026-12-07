@@ -49,6 +49,7 @@ services:
       App__MainUrl: ${APP_URL:-http://localhost:4200}
       App__PosUrl: ${POS_URL:-http://pos.localhost:4300}
       App__CommerceUrl: ${STOREFRONT_URL:-http://localhost:4301}
+      App__LicenseUrl: ${LICENSE_URL:-http://localhost:4400}
       Email__FrontendBaseUrl: ${APP_URL:-http://localhost:4200}
       Email__CommerceFrontendBaseUrl: ${STOREFRONT_URL:-http://localhost:4301}
       Email__Mailer: ${EMAIL_MAILER:-log}

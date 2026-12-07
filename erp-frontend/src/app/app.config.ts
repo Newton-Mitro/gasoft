@@ -27,13 +27,22 @@ export const appConfig: ApplicationConfig = {
       inject(ThemeService);
       return http.get<{
         appName: string;
+        mainAppUrl?: string;
+        posAppUrl?: string;
         commerceAppUrl?: string;
+        licenseAppUrl?: string;
       }>('/api/v1/public/app-config').pipe(
         tap((config) => {
           const appName = config.appName?.trim() || 'Finora';
           appBrandingConfig.appName = appName;
+          appBrandingConfig.mainAppUrl =
+            config.mainAppUrl?.trim() || appBrandingConfig.mainAppUrl;
+          appBrandingConfig.posAppUrl =
+            config.posAppUrl?.trim() || appBrandingConfig.posAppUrl;
           appBrandingConfig.commerceAppUrl =
             config.commerceAppUrl?.trim() || appBrandingConfig.commerceAppUrl;
+          appBrandingConfig.licenseAppUrl =
+            config.licenseAppUrl?.trim() || appBrandingConfig.licenseAppUrl;
           document.title = `${appName} — Finance workspace`;
         }),
         catchError(() => of(null)),

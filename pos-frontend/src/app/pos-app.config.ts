@@ -26,10 +26,15 @@ export const posAppConfig: ApplicationConfig = {
         appName?: string;
         mainAppUrl?: string;
         posAppUrl?: string;
+        licenseAppUrl?: string;
+        commerceAppUrl?: string;
       }>('/api/v1/public/app-config').pipe(
         tap(config => {
           posBranding.businessName = config.appName?.trim() || 'Finora';
           posBranding.mainAppUrl = safeOrigin(config.mainAppUrl, 'http://localhost:14200');
+          posBranding.posAppUrl = safeOrigin(config.posAppUrl, 'http://localhost:14300');
+          posBranding.licenseAppUrl = safeOrigin(config.licenseAppUrl, 'http://localhost:14210');
+          posBranding.commerceAppUrl = safeOrigin(config.commerceAppUrl, 'http://localhost:14301');
           document.title = `${posBranding.businessName} Counter`;
         }),
         catchError(() => of(null)),

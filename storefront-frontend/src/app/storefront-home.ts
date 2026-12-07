@@ -4,7 +4,7 @@ import { Component } from '@angular/core';
   selector: 'storefront-home',
   template: `
     <main>
-      <span class="brand-mark" aria-hidden="true">f.</span>
+      <img class="brand-logo" src="/logo.png" alt="Finora" />
       <p class="eyebrow">FINORA STOREFRONT</p>
       <h1>Your next favorite is just a store link away.</h1>
       <p>Open a store link to explore its collection.</p>
@@ -26,15 +26,11 @@ import { Component } from '@angular/core';
       gap: 14px;
     }
 
-    .brand-mark {
-      display: grid;
+    .brand-logo {
+      display: block;
       width: 52px;
       height: 52px;
-      place-items: center;
-      border-radius: 17px;
-      background: var(--accent);
-      color: white;
-      font: 30px Georgia, serif;
+      object-fit: contain;
     }
 
     .eyebrow {

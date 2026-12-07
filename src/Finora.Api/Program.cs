@@ -182,7 +182,8 @@ app.MapGet("/api/v1/public/app-config", (IConfiguration configuration) =>
         appName = string.IsNullOrWhiteSpace(appName) ? "Finora" : appName,
         mainAppUrl = PublicBaseUrl(configuration["App:MainUrl"], "http://localhost:14200"),
         posAppUrl = PublicBaseUrl(configuration["App:PosUrl"], "http://localhost:14300"),
-        commerceAppUrl = PublicBaseUrl(configuration["App:CommerceUrl"], "http://localhost:14301")
+        commerceAppUrl = PublicBaseUrl(configuration["App:CommerceUrl"], "http://localhost:14301"),
+        licenseAppUrl = PublicBaseUrl(configuration["App:LicenseUrl"], "http://localhost:14210")
     });
 }).AllowAnonymous();
 app.MapAuthEndpoints();

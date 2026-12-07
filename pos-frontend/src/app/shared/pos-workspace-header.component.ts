@@ -3,14 +3,15 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { PosAuthService } from '../core/pos-auth.service';
 import { PosThemeService } from '../core/pos-theme.service';
+import { PosApplicationSwitcherComponent } from './pos-application-switcher.component';
 
 @Component({
   selector: 'pos-workspace-header',
-  imports: [FormsModule, RouterLink, RouterLinkActive],
+  imports: [FormsModule, RouterLink, RouterLinkActive, PosApplicationSwitcherComponent],
   template: `
     <header class="topbar">
       <a class="brand" routerLink="/" aria-label="Finora Counter home">
-        <img class="brand-logo" src="finora-logo.svg" alt="" />
+        <img class="brand-logo" src="/logo.png" alt="" />
         <span class="brand-copy"><small>FINORA</small><strong>counter</strong></span>
       </a>
       <nav class="workspace-nav" aria-label="POS pages">
@@ -22,6 +23,7 @@ import { PosThemeService } from '../core/pos-theme.service';
         }
       </nav>
       <div class="topbar-actions">
+        <pos-app-switcher />
         <details class="theme-menu">
           <summary class="icon-button theme-menu-button" aria-label="Appearance settings" title="Appearance settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">

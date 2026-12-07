@@ -21,7 +21,7 @@
 .story-top, .story-bottom, .form-meta, .signin-foot, .wordmark, .live { display: flex; align-items: center; }
 .story-top, .story-bottom, .form-meta, .signin-foot { justify-content: space-between; }
 .wordmark { gap: 9px; font-family: Manrope, sans-serif; font-size: 15px; font-weight: 800; letter-spacing: -.5px; text-decoration: none; }
-.brand-mark { display: block; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px 9px 9px 2px; }
+.brand-mark { display: block; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; object-fit: cover; }
 .wordmark-product { color: var(--accent-soft); }
 :host-context(html[data-theme='dark']) .signin-story .wordmark-product { color: var(--accent-text); }
 .live { gap: 8px; color: color-mix(in srgb, #f7f5e9 68%, var(--accent) 32%); font-size: 9px; font-weight: 700; letter-spacing: .14em; }
@@ -42,6 +42,7 @@
 .story-bottom { color: color-mix(in srgb, #f7f5e9 52%, var(--accent) 48%); font-size: 8px; font-weight: 700; letter-spacing: .15em; }
 .signin-side { position: relative; display: flex; min-height: 100vh; flex-direction: column; justify-content: center; padding: 30px clamp(32px, 7vw, 104px); }
 .signin-theme-menu { position: absolute; top: 24px; right: 28px; z-index: 12; }
+pos-app-switcher { position: absolute; top: 24px; right: 74px; z-index: 12; }
 .signin-card { width: min(100%, 405px); margin: auto; }
 .mobile-mark { display: none; }
 .step-tag { margin-bottom: 32px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .1em; }

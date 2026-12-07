@@ -322,6 +322,8 @@ html[data-theme='dark'] .store-toast .hot-toast-close-btn { filter: invert(1); }
 .store-footer .store-brand-logo { width: 44px; height: 30px; }
 .store-footer-credit { display: grid; justify-items: end; gap: 3px; color: var(--text-muted); font-size: 8px; letter-spacing: 1.1px; line-height: 1.4; }
 .store-footer-credit strong { color: var(--text-strong); font-size: 11px; letter-spacing: 0; }
+.store-footer-product { display: flex; align-items: center; gap: 6px; }
+.store-footer-product img { width: 20px; height: 20px; object-fit: contain; }
 .store-loading, .store-error { display: flex; min-height: 70vh; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); text-align: center; }
 .store-loading strong { color: var(--text-strong); font-family: Georgia, serif; font-size: 18px; font-weight: 400; }
 .store-loading small { margin-top: 5px; font-size: 9px; }

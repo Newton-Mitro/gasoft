@@ -160,6 +160,115 @@ import { appBrandingConfig } from '../../../../app-branding.config';
       z-index: 5;
     }
 
+    .login-app-switcher {
+      position: absolute;
+      top: 24px;
+      right: 82px;
+      z-index: 5;
+    }
+
+    .login-app-switcher > summary {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--surface);
+      color: var(--text-strong);
+      box-shadow: var(--surface-shadow);
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .login-app-switcher > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .login-app-switcher > summary:hover,
+    .login-app-switcher[open] > summary {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .login-app-switcher > summary:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--focus-color) 35%, transparent);
+      outline-offset: 2px;
+    }
+
+    .login-app-switcher svg {
+      width: 19px;
+      height: 19px;
+      fill: currentColor;
+    }
+
+    .login-app-menu {
+      position: absolute;
+      top: calc(100% + 10px);
+      right: 0;
+      z-index: 50;
+      width: 300px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--surface-shadow), 0 12px 30px rgb(15 23 42 / 12%);
+    }
+
+    .login-app-menu > p {
+      margin: 0 0 10px;
+      color: var(--text-strong);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .login-app-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .login-app-grid a {
+      position: relative;
+      min-height: 92px;
+      display: grid;
+      place-items: center;
+      align-content: center;
+      gap: 7px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 650;
+      text-decoration: none;
+    }
+
+    .login-app-grid a:hover,
+    .login-app-grid a:focus-visible {
+      border-color: var(--border);
+      background: var(--surface-muted);
+      color: var(--accent-text);
+      outline: none;
+    }
+
+    .login-app-icon {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      border-radius: 13px;
+      background: color-mix(in srgb, var(--app-accent) 15%, var(--surface));
+      color: var(--app-accent);
+      font-size: 18px;
+    }
+
+    .login-app-current {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      color: var(--accent-text);
+    }
+
     .appearance-menu > summary {
       display: grid;
       width: 42px;
@@ -530,6 +639,29 @@ import { appBrandingConfig } from '../../../../app-branding.config';
             </label>
           </div>
         </details>
+        <details class="login-app-switcher">
+          <summary aria-label="Switch application" title="Switch application">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="5" cy="5" r="1.5" /><circle cx="12" cy="5" r="1.5" /><circle cx="19" cy="5" r="1.5" />
+              <circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" />
+              <circle cx="5" cy="19" r="1.5" /><circle cx="12" cy="19" r="1.5" /><circle cx="19" cy="19" r="1.5" />
+            </svg>
+          </summary>
+          <div class="login-app-menu" role="menu" aria-label="Applications">
+            <p>Applications</p>
+            <div class="login-app-grid">
+              @for (app of applications; track app.label) {
+                <a [href]="app.url" target="_blank" rel="noopener noreferrer" role="menuitem" [attr.aria-current]="app.current ? 'page' : null">
+                  <span class="login-app-icon" [style.--app-accent]="app.color">
+                    <i class="fa-solid {{ app.icon }}" aria-hidden="true"></i>
+                  </span>
+                  <span>{{ app.label }}</span>
+                  @if (app.current) { <i class="login-app-current fa-solid fa-check" aria-hidden="true"></i> }
+                </a>
+              }
+            </div>
+          </div>
+        </details>
         <form class="auth-card" (ngSubmit)="submit()">
           <div class="auth-step"><span>{{ availableWorkspaces ? '02' : '01' }}</span> / 02</div>
           <p class="eyebrow">{{ availableWorkspaces ? 'CHOOSE YOUR WORKSPACE' : 'WORKSPACE SIGN IN' }}</p>
@@ -592,6 +724,12 @@ export class LoginPage {
   readonly theme = inject(ThemeService);
   private readonly changeDetector = inject(ChangeDetectorRef);
   readonly appName = appBrandingConfig.appName;
+  readonly applications = [
+    { label: 'ERP', url: appBrandingConfig.mainAppUrl, icon: 'fa-chart-line', color: '#287a60', current: true },
+    { label: 'License', url: appBrandingConfig.licenseAppUrl, icon: 'fa-id-card', color: '#6f54bd', current: false },
+    { label: 'POS', url: appBrandingConfig.posAppUrl, icon: 'fa-cash-register', color: '#c17a32', current: false },
+    { label: 'Storefront', url: appBrandingConfig.commerceAppUrl, icon: 'fa-store', color: '#2e77a8', current: false },
+  ];
   email = '';
   password = '';
   availableWorkspaces: WorkspaceOption[] | null = null;

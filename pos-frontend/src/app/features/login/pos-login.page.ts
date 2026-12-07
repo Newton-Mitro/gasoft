@@ -4,16 +4,17 @@ import { ActivatedRoute } from '@angular/router';
 import { PosAuthService, PosWorkspace } from '../../core/pos-auth.service';
 import { PosThemeService } from '../../core/pos-theme.service';
 import { posBranding } from '../../core/pos-branding';
+import { PosApplicationSwitcherComponent } from '../../shared/pos-application-switcher.component';
 
 @Component({
   selector: 'pos-login-page',
-  imports: [FormsModule],
+  imports: [FormsModule, PosApplicationSwitcherComponent],
   template: `
     <main class="signin">
       <section class="signin-story">
         <div class="story-top">
           <a class="wordmark" href="/" aria-label="Finora Counter home">
-            <img class="brand-mark" src="finora-logo.svg" alt="" />
+            <img class="brand-mark" src="/logo.png" alt="" />
             <span>{{ businessName }}</span><span class="wordmark-product">Counter</span>
           </a>
           <span class="live"><i></i> REGISTER ACCESS</span>
@@ -60,8 +61,9 @@ import { posBranding } from '../../core/pos-branding';
             </label>
           </div>
         </details>
+        <pos-app-switcher class="signin-app-switcher" />
         <a class="wordmark mobile-mark" href="/" aria-label="Finora Counter home">
-          <img class="brand-mark" src="finora-logo.svg" alt="" />
+          <img class="brand-mark" src="/logo.png" alt="" />
           <span>{{ businessName }}</span><span class="wordmark-product">Counter</span>
         </a>
         <div class="signin-card">

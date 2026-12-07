@@ -1,4 +1,4 @@
-import { CommonModule, DOCUMENT } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectorRef,
@@ -64,7 +64,6 @@ type StorefrontPage = 'home' | 'collection' | 'about' | 'cart' | 'checkout' | 'p
 export class CommerceStorefront implements OnInit, OnDestroy {
   readonly theme = inject(ThemeService);
   private readonly notifications = inject(StoreNotificationService);
-  private readonly document = inject(DOCUMENT);
   private readonly zone = inject(NgZone);
   @Input() storeSlug = '';
   @Input() orderNumber: string | null = null;
@@ -1131,7 +1130,6 @@ export class CommerceStorefront implements OnInit, OnDestroy {
           this.selectedDeliveryMethod = this.availableDeliveryMethods[0]?.name ?? '';
         }
         if (this.page === 'checkout') this.initializeCheckout();
-        this.setStoreFavicon(store.logoUrl);
         this.loading = false;
         this.changeDetector.markForCheck();
       },
@@ -1141,11 +1139,6 @@ export class CommerceStorefront implements OnInit, OnDestroy {
         this.changeDetector.markForCheck();
       },
     });
-  }
-
-  private setStoreFavicon(logoUrl: string | null | undefined): void {
-    const favicon = this.document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (favicon) favicon.href = logoUrl || '/favicon.svg';
   }
 
   private loadOrder(pollStripe = false, attempt = 0): void {

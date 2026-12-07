@@ -82,6 +82,14 @@ Upload an item's JPEG, PNG, or WebP image from ERP > Inventory > Items (up to 5 
 
 The native setup runs the API and ERP frontend in separate terminals. The commands below assume a Linux development environment; use your PostgreSQL service's equivalent commands on other operating systems.
 
+After completing the PostgreSQL and API configuration below, start the API, ERP, license console, storefront, and POS together with one command:
+
+```sh
+npm run start:local
+```
+
+The process runs in the foreground and stops all native app processes when you press `Ctrl+C`.
+
 ### 1. Create a fresh PostgreSQL database
 
 Create a dedicated database role and an empty database. If you already have a suitable role or database, you can skip the corresponding command.
@@ -269,3 +277,27 @@ The ERP frontend includes Commerce administration. ERP, storefront, and POS are 
 npx playwright install chromium
 npm run test:e2e
 ```
+
+The complete stack is running in docker:
+
+ERP: http://localhost:4200
+License console: http://localhost:4400
+Storefront: http://localhost:4301
+POS: http://localhost:4300
+API: http://localhost:5036
+
+Added a native, non-Docker runner:
+
+```sh
+npm run start:local
+```
+
+It starts the API and all four Angular apps. Press Ctrl+C to stop them.
+
+Native URLs:
+
+API: http://localhost:15035
+ERP: http://localhost:14200
+License: http://localhost:14210
+Storefront: http://localhost:14301
+POS: http://localhost:14300

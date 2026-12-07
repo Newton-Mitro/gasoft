@@ -4,16 +4,23 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService, WorkspaceOption } from '../../core/auth.service';
 import { AppearanceControlComponent } from '../../shared/appearance-control/appearance-control.component';
+import { LicenseApplicationSwitcherComponent } from '../../shared/application-switcher.component';
 
 @Component({
   standalone: true,
-  imports: [AppearanceControlComponent, FormsModule, RouterLink],
+  imports: [
+    AppearanceControlComponent,
+    LicenseApplicationSwitcherComponent,
+    FormsModule,
+    RouterLink,
+  ],
   template: `
     <main class="login-layout">
       <license-appearance-control />
+      <license-app-switcher />
       <section class="login-aside">
         <a class="brand login-brand" routerLink="/" aria-label="Finora License Console home">
-          <span class="brand-mark" aria-hidden="true">F</span>
+          <img class="brand-mark" src="/logo.png" alt="" />
           <span>Finora <small>LICENSE CONSOLE</small></span>
         </a>
         <div class="login-message">
