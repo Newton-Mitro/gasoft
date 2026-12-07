@@ -51,47 +51,17 @@ public sealed class BankReconciliationService(
         var tenantId = currentTenant.TenantId;
         if (!tenantId.HasValue || !await CompanyExistsAsync(companyId, cancellationToken)) return null;
 
-        var name = request.Name?.Trim() ?? string.Empty;
-        var bankName = request.BankName?.Trim() ?? string.Empty;
-        var lastFour = request.AccountNumberLastFour?.Trim() ?? string.Empty;
-        var errors = new Dictionary<string, string[]>();
-        if (name.Length is 0 or > 120)
-            errors["name"] = ["Account name is required and must be at most 120 characters."];
-        if (bankName.Length is 0 or > 120)
-            errors["bankName"] = ["Bank name is required and must be at most 120 characters."];
-        if (lastFour.Length != 4 || !lastFour.All(char.IsAsciiLetterOrDigit))
-            errors["accountNumberLastFour"] = ["Enter the last four letters or digits of the account number."];
-
-        var companyCurrency = await db.Companies
-            .Where(company => company.Id == companyId)
-            .Select(company => company.FunctionalCurrencyCode)
-            .SingleAsync(cancellationToken);
-        if (request.CurrencyCode?.Trim().ToUpperInvariant() != companyCurrency)
-            errors["currencyCode"] = ["The bank account currency must match the company's functional currency for reconciliation."];
-
-        var account = await (
-            from chart in db.ChartOfAccounts
-            join accountGroup in db.AccountGroups on chart.AccountGroupId equals accountGroup.Id
-            where chart.Id == request.ChartOfAccountId &&
-                  chart.CompanyId == companyId &&
-                  chart.IsActive &&
-                  chart.AllowPosting &&
-                  accountGroup.AccountType == "Asset"
-            select chart)
-            .SingleOrDefaultAsync(cancellationToken);
-        if (account is null)
-            errors["chartOfAccountId"] = ["Choose an active, postable asset account in this company."];
-        if (errors.Count != 0) throw new BankReconciliationValidationException(errors);
+        var validated = await ValidateBankAccountAsync(companyId, request, cancellationToken);
 
         var bankAccount = new BankAccount
         {
             TenantId = tenantId.Value,
             CompanyId = companyId,
-            ChartOfAccountId = account!.Id,
-            Name = name,
-            BankName = bankName,
-            AccountNumberLastFour = lastFour.ToUpperInvariant(),
-            CurrencyCode = companyCurrency,
+            ChartOfAccountId = validated.ChartAccount.Id,
+            Name = validated.Name,
+            BankName = validated.BankName,
+            AccountNumberLastFour = validated.AccountNumberLastFour,
+            CurrencyCode = validated.CurrencyCode,
             IsActive = true
         };
         db.BankAccounts.Add(bankAccount);
@@ -104,7 +74,52 @@ public sealed class BankReconciliationService(
             throw new BankReconciliationConflictException(
                 "This chart-of-accounts entry is already linked to a bank account.");
         }
-        return ToBankAccountDto(bankAccount, account.Code, account.Name);
+        return ToBankAccountDto(bankAccount, validated.ChartAccount.Code, validated.ChartAccount.Name);
+    }
+
+    public async Task<BankAccountDto?> UpdateBankAccountAsync(
+        long companyId,
+        long bankAccountId,
+        BankAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!currentTenant.TenantId.HasValue) return null;
+
+        var bankAccount = await GetBankAccount(companyId, bankAccountId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (bankAccount is null) return null;
+
+        var validated = await ValidateBankAccountAsync(companyId, request, cancellationToken);
+        if (await db.BankAccounts.AnyAsync(
+                item => item.CompanyId == companyId &&
+                        item.Id != bankAccountId &&
+                        item.ChartOfAccountId == validated.ChartAccount.Id,
+                cancellationToken))
+        {
+            throw new BankReconciliationConflictException(
+                "This chart-of-accounts entry is already linked to a bank account.");
+        }
+
+        bankAccount.ChartOfAccountId = validated.ChartAccount.Id;
+        bankAccount.Name = validated.Name;
+        bankAccount.BankName = validated.BankName;
+        bankAccount.AccountNumberLastFour = validated.AccountNumberLastFour;
+        bankAccount.CurrencyCode = validated.CurrencyCode;
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
+        {
+            throw new BankReconciliationConflictException(
+                "This chart-of-accounts entry is already linked to a bank account.");
+        }
+
+        return ToBankAccountDto(
+            bankAccount,
+            validated.ChartAccount.Code,
+            validated.ChartAccount.Name);
     }
 
     public async Task<IReadOnlyList<BankTransactionDto>?> GetTransactionsAsync(
@@ -609,6 +624,58 @@ public sealed class BankReconciliationService(
 
     private Task<bool> CompanyExistsAsync(long companyId, CancellationToken cancellationToken) =>
         db.Companies.AnyAsync(item => item.Id == companyId, cancellationToken);
+
+    private async Task<ValidatedBankAccount> ValidateBankAccountAsync(
+        long companyId,
+        BankAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        var name = request.Name?.Trim() ?? string.Empty;
+        var bankName = request.BankName?.Trim() ?? string.Empty;
+        var lastFour = request.AccountNumberLastFour?.Trim() ?? string.Empty;
+        var errors = new Dictionary<string, string[]>();
+        if (name.Length is 0 or > 120)
+            errors["name"] = ["Account name is required and must be at most 120 characters."];
+        if (bankName.Length is 0 or > 120)
+            errors["bankName"] = ["Bank name is required and must be at most 120 characters."];
+        if (lastFour.Length != 4 || !lastFour.All(char.IsAsciiLetterOrDigit))
+            errors["accountNumberLastFour"] = ["Enter the last four letters or digits of the account number."];
+
+        var companyCurrency = await db.Companies
+            .Where(company => company.Id == companyId)
+            .Select(company => company.FunctionalCurrencyCode)
+            .SingleAsync(cancellationToken);
+        if (request.CurrencyCode?.Trim().ToUpperInvariant() != companyCurrency)
+            errors["currencyCode"] = ["The bank account currency must match the company's functional currency for reconciliation."];
+
+        var account = await (
+            from chart in db.ChartOfAccounts
+            join accountGroup in db.AccountGroups on chart.AccountGroupId equals accountGroup.Id
+            where chart.Id == request.ChartOfAccountId &&
+                  chart.CompanyId == companyId &&
+                  chart.IsActive &&
+                  chart.AllowPosting &&
+                  accountGroup.AccountType == "Asset"
+            select chart)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (account is null)
+            errors["chartOfAccountId"] = ["Choose an active, postable asset account in this company."];
+        if (errors.Count != 0) throw new BankReconciliationValidationException(errors);
+
+        return new ValidatedBankAccount(
+            name,
+            bankName,
+            lastFour.ToUpperInvariant(),
+            companyCurrency,
+            account!);
+    }
+
+    private sealed record ValidatedBankAccount(
+        string Name,
+        string BankName,
+        string AccountNumberLastFour,
+        string CurrencyCode,
+        ChartOfAccount ChartAccount);
 
     private static BankAccountDto ToBankAccountDto(BankAccount bank, string code, string accountName) =>
         new(

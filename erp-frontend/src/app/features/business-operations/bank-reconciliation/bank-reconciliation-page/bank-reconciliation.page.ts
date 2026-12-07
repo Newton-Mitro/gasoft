@@ -52,6 +52,7 @@ export class BankReconciliationPageComponent implements OnInit {
   statementFileError = '';
   activeSection: 'account' | 'import' | 'transactions' = 'transactions';
   showAccountForm = false;
+  editingAccountId: number | null = null;
   matchTransactionId: number | null = null;
   adjustmentTransactionId: number | null = null;
   adjustmentAccountId: number | null = null;
@@ -109,7 +110,8 @@ export class BankReconciliationPageComponent implements OnInit {
   }
 
   get showBankAccountPreview(): boolean {
-    return shouldShowRecordPreview('bank-accounts', 'create', this.bankAccountPreviewFields);
+    return this.editingAccountId === null &&
+      shouldShowRecordPreview('bank-accounts', 'create', this.bankAccountPreviewFields);
   }
 
   get bankAccountPreviewForm(): Record<string, unknown> {
@@ -162,7 +164,7 @@ export class BankReconciliationPageComponent implements OnInit {
     tabs?.item(nextIndex)?.focus();
   }
 
-  createAccount(): void {
+  saveAccount(): void {
     this.formValidation.clear();
     const validationErrors = validateBankAccount(
       this.name,
@@ -182,18 +184,26 @@ export class BankReconciliationPageComponent implements OnInit {
     if (chartOfAccountId === null) return;
     this.error = '';
     this.saving = true;
-    this.bankService.createAccount({
+    const payload = {
       name: this.name.trim(),
       bankName: this.bankName.trim(),
       accountNumberLastFour: this.accountNumberLastFour.trim().toUpperCase(),
       currencyCode: this.company.functionalCurrencyCode,
       chartOfAccountId,
-    }).subscribe({
+    };
+    const editingAccountId = this.editingAccountId;
+    const request = editingAccountId === null
+      ? this.bankService.createAccount(payload)
+      : this.bankService.updateAccount(editingAccountId, payload);
+    request.subscribe({
       next: account => {
-        this.accounts = [...this.accounts, account];
+        this.accounts = editingAccountId === null
+          ? [...this.accounts, account]
+          : this.accounts.map(existing => existing.id === account.id ? account : existing);
         this.selectedAccountId = account.id;
         this.page = 1;
         this.showAccountForm = false;
+        this.editingAccountId = null;
         this.activeSection = 'account';
         this.name = '';
         this.bankName = '';
@@ -201,13 +211,22 @@ export class BankReconciliationPageComponent implements OnInit {
         this.chartOfAccountId = null;
         this.saving = false;
         this.formValidation.clear();
-        this.notifications.success('Bank account created successfully.');
-        this.loadTransactions();
+        this.notifications.success(
+          editingAccountId === null
+            ? 'Bank account created successfully.'
+            : 'Bank account updated successfully.',
+        );
+        if (editingAccountId === null) this.loadTransactions();
         this.changeDetector.markForCheck();
       },
       error: error => {
         this.error = '';
-        this.showServerValidationErrors(error, 'Could not create this bank account.');
+        this.showServerValidationErrors(
+          error,
+          editingAccountId === null
+            ? 'Could not create this bank account.'
+            : 'Could not update this bank account.',
+        );
         this.saving = false;
         this.changeDetector.markForCheck();
       },
@@ -229,12 +248,32 @@ export class BankReconciliationPageComponent implements OnInit {
     this.formValidation.clear();
     this.activeSection = 'account';
     this.showAccountForm = true;
+    this.editingAccountId = null;
+    this.name = '';
+    this.bankName = '';
+    this.accountNumberLastFour = '';
+    this.chartOfAccountId = null;
+    this.error = '';
+  }
+
+  openEditAccountForm(): void {
+    const account = this.selectedAccount;
+    if (!account) return;
+    this.formValidation.clear();
+    this.activeSection = 'account';
+    this.showAccountForm = true;
+    this.editingAccountId = account.id;
+    this.name = account.name;
+    this.bankName = account.bankName;
+    this.accountNumberLastFour = account.accountNumberLastFour;
+    this.chartOfAccountId = account.chartOfAccountId;
     this.error = '';
   }
 
   closeAccountForm(): void {
     this.formValidation.clear();
     this.showAccountForm = false;
+    this.editingAccountId = null;
   }
 
   onStatementSelected(event: Event): void {

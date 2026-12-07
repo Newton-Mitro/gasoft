@@ -1,23 +1,37 @@
 <div class="page-heading">
   <div>
     <p class="eyebrow">PURCHASING</p>
-    <h1><i class="page-heading-icon fa-solid fa-cart-shopping" aria-hidden="true"></i>Purchase orders</h1>
-    <p class="page-description">Create supplier orders, record partial receipts, and update inventory from each receipt.</p>
+    <h1>
+      <i class="page-heading-icon fa-solid fa-cart-shopping" aria-hidden="true"></i>Purchase orders
+    </h1>
+    <p class="page-description">
+      Create supplier orders, record partial receipts, and update inventory from each receipt.
+    </p>
   </div>
   @if (!editing) {
-    <button class="button primary" type="button" (click)="beginCreate()"><i class="fa-solid fa-plus" aria-hidden="true"></i> New purchase order</button>
+    <button class="button primary" type="button" (click)="beginCreate()">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> New purchase order
+    </button>
   }
 </div>
-@if (error) { <div class="alert error" role="alert">{{ error }}</div> }
-@if (success) { <div class="alert success" role="status">{{ success }}</div> }
-@if (loading) { <div class="loading-card"><span class="spinner"></span> Loading purchase orders…</div> }
+@if (error) {
+  <div class="alert error" role="alert">{{ error }}</div>
+}
+@if (success) {
+  <div class="alert success" role="status">{{ success }}</div>
+}
+@if (loading) {
+  <div class="loading-card"><span class="spinner"></span> Loading purchase orders…</div>
+}
 
 @if (!loading && editing) {
   <section class="order-form panel">
     <div class="section-heading">
       <div>
         <h2>{{ selectedOrderId ? 'Edit draft purchase order' : 'Create purchase order' }}</h2>
-        <p>Purchase order lines are inventory items. All prices are entered in the order currency.</p>
+        <p>
+          Purchase order lines are inventory items. All prices are entered in the order currency.
+        </p>
       </div>
     </div>
     <div class="header-fields">
@@ -27,7 +41,9 @@
           <select appSearchableSelect name="supplier" required [(ngModel)]="supplierId">
             <option [ngValue]="null" disabled>Select supplier</option>
             @for (supplier of suppliers; track supplier.id) {
-              <option [ngValue]="supplier.id">{{ supplier.partyNo }} · {{ supplier.displayName }}</option>
+              <option [ngValue]="supplier.id">
+                {{ supplier.partyNo }} · {{ supplier.displayName }}
+              </option>
             }
           </select>
         </label>
@@ -37,7 +53,14 @@
         </label>
         <label>
           <span>Exchange rate</span>
-          <app-input name="exchangeRate" type="number" min="0.0000000001" step="0.0000000001" required [(ngModel)]="exchangeRate" />
+          <app-input
+            name="exchangeRate"
+            type="number"
+            min="0.0000000001"
+            step="0.0000000001"
+            required
+            [(ngModel)]="exchangeRate"
+          />
         </label>
       </div>
       <div class="header-fields-column">
@@ -58,8 +81,12 @@
       <div class="header-fields-column">
         <label>
           <span>Order number</span>
-          <app-input name="orderNumber" maxlength="40" [(ngModel)]="orderNumber" placeholder="Leave blank to generate" />
-          <small>Leave blank to generate an order number automatically.</small>
+          <app-input
+            name="orderNumber"
+            maxlength="40"
+            [(ngModel)]="orderNumber"
+            placeholder="Leave blank to generate"
+          />
         </label>
         <label>
           <span>Currency</span>
@@ -74,42 +101,86 @@
     </div>
 
     <div class="lines-heading">
-      <div><h3>Order items</h3><span>{{ lines.length }} {{ lines.length === 1 ? 'line' : 'lines' }}</span></div>
-      <button class="button secondary" type="button" (click)="addLine()"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add item</button>
+      <div>
+        <h3>Order items</h3>
+        <span>{{ lines.length }} {{ lines.length === 1 ? 'line' : 'lines' }}</span>
+      </div>
+      <button class="button secondary" type="button" (click)="addLine()">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i> Add item
+      </button>
     </div>
     <div class="editable-lines">
       @for (line of lines; track $index; let index = $index) {
         <div class="editable-line">
           <label>
             <span>Inventory item</span>
-            <select appSearchableSelect required [ngModel]="line.itemId" [name]="'item-' + index" (ngModelChange)="selectItem(index, $event)">
+            <select
+              appSearchableSelect
+              required
+              [ngModel]="line.itemId"
+              [name]="'item-' + index"
+              (ngModelChange)="selectItem(index, $event)"
+            >
               <option [ngValue]="null" disabled>Select item</option>
               @for (item of items; track item.id) {
-                <option [ngValue]="item.id">{{ item.sku }} · {{ item.name }} ({{ item.baseUnitCode }})</option>
+                <option [ngValue]="item.id">
+                  {{ item.sku }} · {{ item.name }} ({{ item.baseUnitCode }})
+                </option>
               }
             </select>
           </label>
           <label class="line-description">
             <span>Description</span>
-            <app-input required [(ngModel)]="line.description" [name]="'description-' + index" maxlength="500" />
+            <app-input
+              required
+              [(ngModel)]="line.description"
+              [name]="'description-' + index"
+              maxlength="500"
+            />
           </label>
           <label>
             <span>Quantity</span>
-            <app-input type="number" min="0.000001" step="0.000001" required [(ngModel)]="line.quantity" [name]="'quantity-' + index" />
+            <app-input
+              type="number"
+              min="0.000001"
+              step="0.000001"
+              required
+              [(ngModel)]="line.quantity"
+              [name]="'quantity-' + index"
+            />
           </label>
           <label>
             <span>Unit cost</span>
-            <app-input type="number" min="0.000001" step="0.000001" required [(ngModel)]="line.unitCost" [name]="'unit-cost-' + index" />
+            <app-input
+              type="number"
+              min="0.000001"
+              step="0.000001"
+              required
+              [(ngModel)]="line.unitCost"
+              [name]="'unit-cost-' + index"
+            />
           </label>
-          <button class="remove-line" type="button" aria-label="Remove item" [disabled]="lines.length < 2" (click)="removeLine(index)"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+          <button
+            class="remove-line"
+            type="button"
+            aria-label="Remove item"
+            [disabled]="lines.length < 2"
+            (click)="removeLine(index)"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
       }
     </div>
     <div class="form-footer">
-      <span>Order subtotal <strong>{{ formatAmount(remainingTotal, currencyCode) }}</strong></span>
+      <span
+        >Order subtotal <strong>{{ formatAmount(remainingTotal, currencyCode) }}</strong></span
+      >
       <div>
         <button class="button secondary" type="button" (click)="cancelEdit()">Cancel</button>
-        <button class="button primary" type="button" [disabled]="saving" (click)="saveOrder()">{{ saving ? 'Saving…' : 'Save draft' }}</button>
+        <button class="button primary" type="button" [disabled]="saving" (click)="saveOrder()">
+          {{ saving ? 'Saving…' : 'Save draft' }}
+        </button>
       </div>
     </div>
   </section>
@@ -121,17 +192,38 @@
       <span class="empty-icon"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i></span>
       <h3>No purchase orders yet</h3>
       <p>Create a draft, place it with your supplier, then record receipts as stock arrives.</p>
-      <button class="button primary" type="button" (click)="beginCreate()">Create first purchase order</button>
+      <button class="button primary" type="button" (click)="beginCreate()">
+        Create first purchase order
+      </button>
     </section>
   } @else {
     <div class="order-layout">
       <section class="order-list panel">
-        <div class="list-heading"><h2>Orders</h2><span>{{ totalCount }}</span></div>
+        <div class="list-heading">
+          <h2>Orders</h2>
+          <span>{{ totalCount }}</span>
+        </div>
         <div class="order-items">
           @for (order of orders; track order.id) {
-            <button class="order-list-item" type="button" [class.selected]="selectedOrderId === order.id" (click)="selectedOrderId = order.id; receiveLineId = null; error = ''; success = ''">
-              <span class="order-list-main"><strong>{{ order.orderNumber }}</strong><small>{{ order.supplierName }}</small></span>
-              <span class="order-list-meta"><span class="order-status" [class.status-open]="order.status === 'Ordered' || order.status === 'PartiallyReceived'">{{ order.status }}</span><small>{{ order.orderDate }}</small></span>
+            <button
+              class="order-list-item"
+              type="button"
+              [class.selected]="selectedOrderId === order.id"
+              (click)="selectedOrderId = order.id; receiveLineId = null; error = ''; success = ''"
+            >
+              <span class="order-list-main"
+                ><strong>{{ order.orderNumber }}</strong
+                ><small>{{ order.supplierName }}</small></span
+              >
+              <span class="order-list-meta"
+                ><span
+                  class="order-status"
+                  [class.status-open]="
+                    order.status === 'Ordered' || order.status === 'PartiallyReceived'
+                  "
+                  >{{ order.status }}</span
+                ><small>{{ order.orderDate }}</small></span
+              >
             </button>
           }
         </div>
@@ -151,68 +243,232 @@
             <div>
               <p class="eyebrow">PURCHASE ORDER</p>
               <h2>{{ order.orderNumber }}</h2>
-              <p>{{ order.supplierName }} · {{ order.orderDate }} @if (order.expectedDate) { · Expected {{ order.expectedDate }} }</p>
+              <p>
+                {{ order.supplierName }} · {{ order.orderDate }}
+                @if (order.expectedDate) {
+                  · Expected {{ order.expectedDate }}
+                }
+              </p>
             </div>
-            <span class="order-status large" [class.status-open]="order.status === 'Ordered' || order.status === 'PartiallyReceived'">{{ order.status }}</span>
+            <span
+              class="order-status large"
+              [class.status-open]="
+                order.status === 'Ordered' || order.status === 'PartiallyReceived'
+              "
+              >{{ order.status }}</span
+            >
           </div>
           <div class="detail-meta">
-            <span>Warehouse <strong>{{ warehouseLabel(order.warehouseId) }}</strong></span>
-            <span>Order currency <strong>{{ order.currencyCode }}</strong></span>
-            @if (order.exchangeRate !== 1) { <span>Exchange rate <strong>{{ order.exchangeRate }}</strong></span> }
+            <span
+              >Warehouse <strong>{{ warehouseLabel(order.warehouseId) }}</strong></span
+            >
+            <span
+              >Order currency <strong>{{ order.currencyCode }}</strong></span
+            >
+            @if (order.exchangeRate !== 1) {
+              <span
+                >Exchange rate <strong>{{ order.exchangeRate }}</strong></span
+              >
+            }
           </div>
           <div class="detail-actions">
             @if (order.status === 'Draft') {
-              <button class="button secondary" type="button" [disabled]="saving" (click)="editOrder(order)">Edit draft</button>
-              <button class="button primary" type="button" [disabled]="saving" (click)="placeOrder(order)">Place order</button>
+              <button
+                class="button secondary"
+                type="button"
+                [disabled]="saving"
+                (click)="editOrder(order)"
+              >
+                Edit draft
+              </button>
+              <button
+                class="button primary"
+                type="button"
+                [disabled]="saving"
+                (click)="placeOrder(order)"
+              >
+                Place order
+              </button>
             }
             @if (order.status === 'Draft' || order.status === 'Ordered') {
-              <button class="button secondary danger-button" type="button" [disabled]="saving" (click)="cancelOrder(order)">Cancel order</button>
+              <button
+                class="button secondary danger-button"
+                type="button"
+                [disabled]="saving"
+                (click)="cancelOrder(order)"
+              >
+                Cancel order
+              </button>
             }
           </div>
           @if (receiveLineId !== null) {
             <div class="receipt-form">
               <div class="receipt-heading">
-                <div><h3>Receive item</h3><p>Receiving posts stock and a journal entry to the selected accounting period.</p></div>
-                <button class="remove-line icon-button" type="button" aria-label="Close receipt form" (click)="cancelReceive()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                <div>
+                  <h3>Receive item</h3>
+                  <p>
+                    Receiving posts stock and a journal entry to the selected accounting period.
+                  </p>
+                </div>
+                <button
+                  class="remove-line icon-button"
+                  type="button"
+                  aria-label="Close receipt form"
+                  (click)="cancelReceive()"
+                >
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
               </div>
               <div class="receive-fields">
-                <label><span>Movement number</span><app-input name="receiveMovementNumber" maxlength="40" required [(ngModel)]="receiveMovementNumber" /></label>
-                <label><span>Receipt date</span><app-input name="receiveDate" type="date" required [(ngModel)]="receiveDate" /></label>
-                <label><span>Receive quantity</span><app-input name="receiveQuantity" type="number" min="0.000001" step="0.000001" required [(ngModel)]="receiveQuantity" /></label>
-                <label><span>Journal</span><select appSearchableSelect name="receiveJournal" required [(ngModel)]="receiveJournalId"><option [ngValue]="null" disabled>Select</option>@for (option of journals; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }</select></label>
-                <label><span>Accounting period</span><select appSearchableSelect name="receivePeriod" required [(ngModel)]="receivePeriodId"><option [ngValue]="null" disabled>Select</option>@for (option of periods; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }</select></label>
-                <label><span>Inventory asset account</span><select appSearchableSelect name="inventoryAccount" required [(ngModel)]="receiveInventoryAccountId"><option [ngValue]="null" disabled>Select</option>@for (option of accounts; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }</select></label>
-                <label><span>Offset / clearing account</span><select appSearchableSelect name="offsetAccount" required [(ngModel)]="receiveOffsetAccountId"><option [ngValue]="null" disabled>Select</option>@for (option of accounts; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }</select></label>
+                <label
+                  ><span>Movement number</span
+                  ><app-input
+                    name="receiveMovementNumber"
+                    maxlength="40"
+                    required
+                    [(ngModel)]="receiveMovementNumber"
+                /></label>
+                <label
+                  ><span>Receipt date</span
+                  ><app-input name="receiveDate" type="date" required [(ngModel)]="receiveDate"
+                /></label>
+                <label
+                  ><span>Receive quantity</span
+                  ><app-input
+                    name="receiveQuantity"
+                    type="number"
+                    min="0.000001"
+                    step="0.000001"
+                    required
+                    [(ngModel)]="receiveQuantity"
+                /></label>
+                <label
+                  ><span>Journal</span
+                  ><select
+                    appSearchableSelect
+                    name="receiveJournal"
+                    required
+                    [(ngModel)]="receiveJournalId"
+                  >
+                    <option [ngValue]="null" disabled>Select</option>
+                    @for (option of journals; track option.value) {
+                      <option [ngValue]="option.value">{{ option.label }}</option>
+                    }
+                  </select></label
+                >
+                <label
+                  ><span>Accounting period</span
+                  ><select
+                    appSearchableSelect
+                    name="receivePeriod"
+                    required
+                    [(ngModel)]="receivePeriodId"
+                  >
+                    <option [ngValue]="null" disabled>Select</option>
+                    @for (option of periods; track option.value) {
+                      <option [ngValue]="option.value">{{ option.label }}</option>
+                    }
+                  </select></label
+                >
+                <label
+                  ><span>Inventory asset account</span
+                  ><select
+                    appSearchableSelect
+                    name="inventoryAccount"
+                    required
+                    [(ngModel)]="receiveInventoryAccountId"
+                  >
+                    <option [ngValue]="null" disabled>Select</option>
+                    @for (option of accounts; track option.value) {
+                      <option [ngValue]="option.value">{{ option.label }}</option>
+                    }
+                  </select></label
+                >
+                <label
+                  ><span>Offset / clearing account</span
+                  ><select
+                    appSearchableSelect
+                    name="offsetAccount"
+                    required
+                    [(ngModel)]="receiveOffsetAccountId"
+                  >
+                    <option [ngValue]="null" disabled>Select</option>
+                    @for (option of accounts; track option.value) {
+                      <option [ngValue]="option.value">{{ option.label }}</option>
+                    }
+                  </select></label
+                >
               </div>
               <div class="receipt-actions">
-                <button class="button secondary" type="button" (click)="cancelReceive()">Close</button>
-                <button class="button primary" type="button" [disabled]="saving" (click)="receiveLine(order)">{{ saving ? 'Posting receipt…' : 'Post receipt' }}</button>
+                <button class="button secondary" type="button" (click)="cancelReceive()">
+                  Close
+                </button>
+                <button
+                  class="button primary"
+                  type="button"
+                  [disabled]="saving"
+                  (click)="receiveLine(order)"
+                >
+                  {{ saving ? 'Posting receipt…' : 'Post receipt' }}
+                </button>
               </div>
             </div>
           }
           <div class="detail-table">
             <table>
-              <thead><tr><th>Item</th><th>Description</th><th>Ordered</th><th>Received</th><th>Unit cost</th><th>Line total</th><th>Action</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Description</th>
+                  <th>Ordered</th>
+                  <th>Received</th>
+                  <th>Unit cost</th>
+                  <th>Line total</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
               <tbody>
                 @for (line of order.lines; track line.id) {
                   <tr>
-                    <td><strong>{{ line.sku }}</strong><small>{{ line.itemName }} · {{ line.unitCode }}</small></td>
+                    <td>
+                      <strong>{{ line.sku }}</strong
+                      ><small>{{ line.itemName }} · {{ line.unitCode }}</small>
+                    </td>
                     <td>{{ line.description }}</td>
                     <td>{{ line.quantity }}</td>
                     <td>{{ line.receivedQuantity }}</td>
                     <td class="amount">{{ formatAmount(line.unitCost, order.currencyCode) }}</td>
-                    <td class="amount">{{ formatAmount(line.quantity * line.unitCost, order.currencyCode) }}</td>
+                    <td class="amount">
+                      {{ formatAmount(line.quantity * line.unitCost, order.currencyCode) }}
+                    </td>
                     <td>
                       @if (order.status === 'Ordered' || order.status === 'PartiallyReceived') {
                         @if (line.receivedQuantity < line.quantity) {
-                          <button class="button secondary table-action" type="button" [disabled]="saving" (click)="beginReceive(order, line.id)">Receive</button>
-                        } @else { <span class="order-status">Complete</span> }
-                      } @else { <span>—</span> }
+                          <button
+                            class="button secondary table-action"
+                            type="button"
+                            [disabled]="saving"
+                            (click)="beginReceive(order, line.id)"
+                          >
+                            Receive
+                          </button>
+                        } @else {
+                          <span class="order-status">Complete</span>
+                        }
+                      } @else {
+                        <span>—</span>
+                      }
                     </td>
                   </tr>
                 }
               </tbody>
-              <tfoot><tr><th colspan="5">Order total</th><th class="amount">{{ formatAmount(orderTotal(order), order.currencyCode) }}</th><td></td></tr></tfoot>
+              <tfoot>
+                <tr>
+                  <th colspan="5">Order total</th>
+                  <th class="amount">{{ formatAmount(orderTotal(order), order.currencyCode) }}</th>
+                  <td></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </section>

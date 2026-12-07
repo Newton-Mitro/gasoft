@@ -47,6 +47,27 @@ public static class BankReconciliationEndpoints
         .RequireAuthorization(policy => policy.RequireRole("Owner", "Admin"))
         .WithName("CreateBankAccount");
 
+        accounts.MapPut("/{bankAccountId:long}", async (
+            long companyId,
+            long bankAccountId,
+            BankAccountRequest request,
+            IBankReconciliationService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var bankAccount = await service.UpdateBankAccountAsync(
+                    companyId, bankAccountId, request, cancellationToken);
+                return bankAccount is null
+                    ? Results.NotFound(new { error = "Bank account was not found in this company." })
+                    : Results.Ok(bankAccount);
+            }
+            catch (BankReconciliationValidationException exception) { return ValidationProblem(exception); }
+            catch (BankReconciliationConflictException exception) { return Results.Conflict(new { error = exception.Message }); }
+        })
+        .RequireAuthorization(policy => policy.RequireRole("Owner", "Admin"))
+        .WithName("UpdateBankAccount");
+
         accounts.MapGet("/{bankAccountId:long}/transactions", async (
             long companyId,
             long bankAccountId,

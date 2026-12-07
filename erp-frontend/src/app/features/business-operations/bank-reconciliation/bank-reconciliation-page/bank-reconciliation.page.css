@@ -239,6 +239,12 @@
   gap: 16px;
 }
 
+.account-overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .account-overview-heading .eyebrow {
   margin-bottom: 6px;
 }

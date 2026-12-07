@@ -19,6 +19,7 @@ describe('BankReconciliationPageComponent validation', () => {
     });
     const service = {
       createAccount: vi.fn(() => of({})),
+      updateAccount: vi.fn(() => of({})),
       allocate: vi.fn(() => of(undefined)),
       createAdjustment: vi.fn(() => of(undefined)),
       ...serviceOverrides,
@@ -41,13 +42,59 @@ describe('BankReconciliationPageComponent validation', () => {
     const { page, service, validation } = createPage();
     page.company = { functionalCurrencyCode: 'USD' } as Company;
 
-    page.createAccount();
+    page.saveAccount();
 
     expect(service.createAccount).not.toHaveBeenCalled();
     expect(validation.messagesFor('name')).toEqual(['Enter an account name.']);
     expect(validation.messagesFor('bankName')).toEqual(['Enter a bank name.']);
     expect(validation.messagesFor('lastFour')).toEqual(['Enter exactly four letters or digits.']);
     expect(validation.messagesFor('chartAccount')).toEqual(['Select a ledger asset account.']);
+  });
+
+  it('prefills and saves edits to the selected bank account', () => {
+    const updatedAccount = {
+      id: 7,
+      name: 'Payroll',
+      bankName: 'Second Bank',
+      accountNumberLastFour: 'XY34',
+      currencyCode: 'USD',
+      chartOfAccountId: 92,
+      chartOfAccountCode: '1010',
+      chartOfAccountName: 'Operating cash',
+      isActive: true,
+    };
+    const { page, service } = createPage({
+      updateAccount: vi.fn(() => of(updatedAccount)),
+    });
+    page.company = { functionalCurrencyCode: 'USD' } as Company;
+    page.accounts = [{
+      ...updatedAccount,
+      name: 'Operating',
+      bankName: 'First Bank',
+      accountNumberLastFour: 'AB12',
+    }];
+    page.selectedAccountId = 7;
+
+    page.openEditAccountForm();
+
+    expect(page.name).toBe('Operating');
+    expect(page.bankName).toBe('First Bank');
+    expect(page.accountNumberLastFour).toBe('AB12');
+    expect(page.chartOfAccountId).toBe(92);
+    page.name = 'Payroll';
+    page.bankName = 'Second Bank';
+    page.accountNumberLastFour = 'XY34';
+    page.saveAccount();
+
+    expect(service.updateAccount).toHaveBeenCalledWith(7, {
+      name: 'Payroll',
+      bankName: 'Second Bank',
+      accountNumberLastFour: 'XY34',
+      currencyCode: 'USD',
+      chartOfAccountId: 92,
+    });
+    expect(page.accounts[0]).toEqual(updatedAccount);
+    expect(page.showAccountForm).toBe(false);
   });
 
   it('moves between reconciliation tabs with arrow keys and focuses the selected tab', () => {

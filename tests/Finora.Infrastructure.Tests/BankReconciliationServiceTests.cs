@@ -70,6 +70,83 @@ public sealed class BankReconciliationServiceTests
     }
 
     [Fact]
+    public async Task UpdateBankAccountChangesDetailsAndKeepsItsLedgerAccountLink()
+    {
+        await using var db = CreateContext();
+        await SeedBankAccountAsync(db);
+        var service = CreateService(db, new CurrentTenantStub(12, 34));
+
+        var account = await service.UpdateBankAccountAsync(
+            56,
+            95,
+            new BankAccountRequest("  Payroll  ", "  Second Bank ", " xy34 ", " usd ", 92),
+            CancellationToken.None);
+
+        Assert.NotNull(account);
+        Assert.Equal("Payroll", account.Name);
+        Assert.Equal("Second Bank", account.BankName);
+        Assert.Equal("XY34", account.AccountNumberLastFour);
+        Assert.Equal(92, account.ChartOfAccountId);
+        var saved = await db.BankAccounts.SingleAsync(item => item.Id == 95);
+        Assert.Equal("Payroll", saved.Name);
+        Assert.Equal(92, saved.ChartOfAccountId);
+    }
+
+    [Fact]
+    public async Task UpdateBankAccountRejectsLedgerAccountAlreadyLinkedElsewhere()
+    {
+        await using var db = CreateContext();
+        await SeedBankAccountAsync(db);
+        db.ChartOfAccounts.Add(new ChartOfAccount
+        {
+            Id = 93,
+            TenantId = 12,
+            CompanyId = 56,
+            AccountGroupId = 91,
+            Code = "1020",
+            Name = "Savings cash"
+        });
+        db.BankAccounts.Add(new BankAccount
+        {
+            Id = 96,
+            TenantId = 12,
+            CompanyId = 56,
+            ChartOfAccountId = 93,
+            Name = "Savings",
+            BankName = "Third Bank",
+            AccountNumberLastFour = "CD34",
+            CurrencyCode = "USD"
+        });
+        await db.SaveChangesAsync();
+        var service = CreateService(db, new CurrentTenantStub(12, 34));
+
+        await Assert.ThrowsAsync<BankReconciliationConflictException>(() =>
+            service.UpdateBankAccountAsync(
+                56,
+                95,
+                new BankAccountRequest("Operating", "First Bank", "AB12", "USD", 93),
+                CancellationToken.None));
+
+        Assert.Equal(92, (await db.BankAccounts.SingleAsync(item => item.Id == 95)).ChartOfAccountId);
+    }
+
+    [Fact]
+    public async Task UpdateBankAccountReturnsNullWhenAccountIsNotInCompany()
+    {
+        await using var db = CreateContext();
+        await SeedBankAccountAsync(db);
+        var service = CreateService(db, new CurrentTenantStub(12, 34));
+
+        var result = await service.UpdateBankAccountAsync(
+            56,
+            999,
+            new BankAccountRequest("Operating", "First Bank", "AB12", "USD", 92),
+            CancellationToken.None);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
     public async Task ImportStatementParsesQuotedRowsAndSkipsPreviouslyImportedTransactions()
     {
         await using var db = CreateContext();

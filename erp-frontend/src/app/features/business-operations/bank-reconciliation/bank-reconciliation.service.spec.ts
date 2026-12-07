@@ -62,4 +62,46 @@ describe('BankReconciliationService', () => {
       ['bank-accounts/4/transactions/8/matches/12'],
     ]);
   });
+
+  it('updates bank account details through the account endpoint', () => {
+    const calls: unknown[][] = [];
+    const account = {
+      id: 4,
+      name: 'Payroll',
+      bankName: 'Second Bank',
+      accountNumberLastFour: 'XY34',
+      currencyCode: 'USD',
+      chartOfAccountId: 42,
+      chartOfAccountCode: '1010',
+      chartOfAccountName: 'Operating cash',
+      isActive: true,
+    };
+    const api = {
+      put: (endpoint: string, body: unknown) => {
+        calls.push([endpoint, body]);
+        return of(account);
+      },
+    } as unknown as ApiService;
+    let response: unknown;
+
+    new BankReconciliationService(api).updateAccount(4, {
+      name: 'Payroll',
+      bankName: 'Second Bank',
+      accountNumberLastFour: 'XY34',
+      currencyCode: 'USD',
+      chartOfAccountId: 42,
+    }).subscribe(value => response = value);
+
+    expect(calls).toEqual([[
+      'bank-accounts/4',
+      {
+        name: 'Payroll',
+        bankName: 'Second Bank',
+        accountNumberLastFour: 'XY34',
+        currencyCode: 'USD',
+        chartOfAccountId: 42,
+      },
+    ]]);
+    expect(response).toEqual(account);
+  });
 });

@@ -10,6 +10,11 @@ public interface IBankReconciliationService
         long companyId,
         BankAccountRequest request,
         CancellationToken cancellationToken);
+    Task<BankAccountDto?> UpdateBankAccountAsync(
+        long companyId,
+        long bankAccountId,
+        BankAccountRequest request,
+        CancellationToken cancellationToken);
     Task<IReadOnlyList<BankTransactionDto>?> GetTransactionsAsync(
         long companyId,
         long bankAccountId,

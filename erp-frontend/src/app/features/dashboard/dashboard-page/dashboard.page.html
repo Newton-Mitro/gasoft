@@ -1,10 +1,16 @@
 <div class="page-heading dashboard-heading">
   <div>
     <p class="eyebrow">WORKSPACE OVERVIEW</p>
-    <h1><i class="page-heading-icon fa-solid fa-gauge-high" aria-hidden="true"></i>{{ greeting }}</h1>
-    <p class="page-description">Your company’s financial position and recent activity at a glance.</p>
+    <h1>
+      <i class="page-heading-icon fa-solid fa-gauge-high" aria-hidden="true"></i>{{ greeting }}
+    </h1>
+    <p class="page-description">
+      Your company’s financial position and recent activity at a glance.
+    </p>
   </div>
-  <span class="date-chip"><i class="fa-regular fa-calendar" aria-hidden="true"></i> {{ today }}</span>
+  <span class="date-chip"
+    ><i class="fa-regular fa-calendar" aria-hidden="true"></i> {{ today }}</span
+  >
 </div>
 
 @if (error()) {
@@ -19,25 +25,35 @@
 } @else if (summary(); as snapshot) {
   <section class="dashboard-metrics" aria-label="Financial snapshot">
     <article class="dashboard-metric">
-      <span class="dashboard-metric-icon asset-icon"><i class="fa-solid fa-building-columns" aria-hidden="true"></i></span>
+      <span class="dashboard-metric-icon asset-icon"
+        ><i class="fa-solid fa-building-columns" aria-hidden="true"></i
+      ></span>
       <span class="dashboard-metric-label">Total assets</span>
       <strong>{{ currency(snapshot.totalAssets) }}</strong>
       <small>Current balance sheet</small>
     </article>
     <article class="dashboard-metric">
-      <span class="dashboard-metric-icon income-icon"><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i></span>
+      <span class="dashboard-metric-icon income-icon"
+        ><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i
+      ></span>
       <span class="dashboard-metric-label">Net income</span>
-      <strong [class.negative-value]="snapshot.netIncome < 0">{{ currency(snapshot.netIncome) }}</strong>
+      <strong [class.negative-value]="snapshot.netIncome < 0">{{
+        currency(snapshot.netIncome)
+      }}</strong>
       <small>Year to date</small>
     </article>
     <article class="dashboard-metric">
-      <span class="dashboard-metric-icon revenue-icon"><i class="fa-solid fa-coins" aria-hidden="true"></i></span>
+      <span class="dashboard-metric-icon revenue-icon"
+        ><i class="fa-solid fa-coins" aria-hidden="true"></i
+      ></span>
       <span class="dashboard-metric-label">Revenue</span>
       <strong>{{ currency(snapshot.totalRevenue) }}</strong>
       <small>Year to date</small>
     </article>
     <article class="dashboard-metric">
-      <span class="dashboard-metric-icon activity-icon"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span>
+      <span class="dashboard-metric-icon activity-icon"
+        ><i class="fa-solid fa-book-open" aria-hidden="true"></i
+      ></span>
       <span class="dashboard-metric-label">Journal entries</span>
       <strong>{{ snapshot.totalEntries | number }}</strong>
       <small>{{ snapshot.totalAccounts | number }} ledger accounts</small>
@@ -50,9 +66,13 @@
         <div>
           <p class="eyebrow">FINANCIAL PERFORMANCE</p>
           <h2>Revenue &amp; expenses</h2>
-          <p class="dashboard-panel-description">Monthly totals for {{ currentYear }} · {{ snapshot.currencyCode }}</p>
+          <p class="dashboard-panel-description">
+            Monthly totals for {{ currentYear }} · {{ snapshot.currencyCode }}
+          </p>
         </div>
-        <a class="dashboard-link" routerLink="/reports/income-statement">Income statement <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        <a class="dashboard-link" routerLink="/reports/income-statement"
+          >Income statement <i class="fa-solid fa-arrow-right" aria-hidden="true"></i
+        ></a>
       </div>
       <div class="chart-legend">
         <span><i class="legend-dot revenue-dot"></i> Revenue</span>
@@ -61,10 +81,27 @@
       @if (trend().length) {
         <div class="monthly-chart" role="img" aria-label="Monthly revenue and expenses chart">
           @for (month of trend(); track month.label) {
-            <div class="chart-month" [attr.aria-label]="month.label + ': revenue ' + currency(month.revenue) + ', expenses ' + currency(month.expenses)">
+            <div
+              class="chart-month"
+              [attr.aria-label]="
+                month.label +
+                ': revenue ' +
+                currency(month.revenue) +
+                ', expenses ' +
+                currency(month.expenses)
+              "
+            >
               <div class="chart-bars">
-                <span class="chart-bar revenue-bar" [style.height.%]="month.revenueHeight" [title]="'Revenue: ' + currency(month.revenue)"></span>
-                <span class="chart-bar expense-bar" [style.height.%]="month.expensesHeight" [title]="'Expenses: ' + currency(month.expenses)"></span>
+                <span
+                  class="chart-bar revenue-bar"
+                  [style.height.%]="month.revenueHeight"
+                  [title]="'Revenue: ' + currency(month.revenue)"
+                ></span>
+                <span
+                  class="chart-bar expense-bar"
+                  [style.height.%]="month.expensesHeight"
+                  [title]="'Expenses: ' + currency(month.expenses)"
+                ></span>
               </div>
               <span class="chart-month-label">{{ month.label }}</span>
             </div>
@@ -74,8 +111,16 @@
         <div class="chart-empty">No financial activity recorded for this year yet.</div>
       }
       <div class="chart-footer">
-        <span><small>Year-to-date expenses</small><strong>{{ currency(snapshot.totalExpenses) }}</strong></span>
-        <span><small>Net result</small><strong [class.negative-value]="snapshot.netIncome < 0">{{ currency(snapshot.netIncome) }}</strong></span>
+        <span
+          ><small>Year-to-date expenses</small
+          ><strong>{{ currency(snapshot.totalExpenses) }}</strong></span
+        >
+        <span
+          ><small>Net result</small
+          ><strong [class.negative-value]="snapshot.netIncome < 0">{{
+            currency(snapshot.netIncome)
+          }}</strong></span
+        >
       </div>
     </section>
 
@@ -84,9 +129,15 @@
         <div>
           <p class="eyebrow">LATEST ACTIVITY</p>
           <h2>Journal entries</h2>
-          <p class="dashboard-panel-description">{{ snapshot.totalEntries | number }} total entries</p>
+          <p class="dashboard-panel-description">
+            {{ snapshot.totalEntries | number }} total entries
+          </p>
         </div>
-        <a class="activity-view-all" routerLink="/general-ledger/journal-entries" aria-label="View all journal entries">
+        <a
+          class="activity-view-all"
+          routerLink="/general-ledger/journal-entries"
+          aria-label="View all journal entries"
+        >
           <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
         </a>
       </div>
@@ -94,12 +145,17 @@
         <div class="activity-list">
           @for (entry of activity(); track entry.id) {
             <article class="activity-item">
-              <span class="activity-icon"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i></span>
+              <span class="activity-icon"
+                ><i class="fa-solid fa-file-invoice" aria-hidden="true"></i
+              ></span>
               <div class="activity-copy">
                 <strong>{{ entry.description || 'Journal entry' }}</strong>
                 <small>{{ formatDate(entry.entryDate) }} · {{ currency(entry.totalDebit) }}</small>
               </div>
-              <span class="activity-status" [class.posted]="activityStatus(entry.status) === 'posted'">
+              <span
+                class="activity-status"
+                [class.posted]="activityStatus(entry.status) === 'posted'"
+              >
                 {{ entry.status }}
               </span>
             </article>
@@ -121,9 +177,13 @@
         <div>
           <p class="eyebrow">BALANCE SHEET</p>
           <h2 id="position-chart-title">Financial position</h2>
-          <p class="dashboard-panel-description">Assets, liabilities, and equity as of {{ today }}</p>
+          <p class="dashboard-panel-description">
+            Assets, liabilities, and equity as of {{ today }}
+          </p>
         </div>
-        <a class="dashboard-link" routerLink="/reports/balance-sheet">View report <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        <a class="dashboard-link" routerLink="/reports/balance-sheet"
+          >View report <i class="fa-solid fa-arrow-right" aria-hidden="true"></i
+        ></a>
       </div>
       <div class="dashboard-graph-list" role="list" aria-label="Balance-sheet totals">
         @for (item of position(); track item.kind) {
@@ -165,7 +225,9 @@
           <h2 id="cash-flow-chart-title">Movement by activity</h2>
           <p class="dashboard-panel-description">Year to date · {{ snapshot.currencyCode }}</p>
         </div>
-        <a class="dashboard-link" routerLink="/reports/cash-flow">View report <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        <a class="dashboard-link" routerLink="/reports/cash-flow"
+          >View report <i class="fa-solid fa-arrow-right" aria-hidden="true"></i
+        ></a>
       </div>
       <div class="dashboard-graph-list" role="list" aria-label="Year-to-date cash flow by activity">
         @for (item of cashFlow(); track item.kind) {
@@ -197,7 +259,9 @@
       </div>
       <div class="dashboard-insight-total">
         <span>Actual cash movement</span>
-        <strong [class.negative-value]="snapshot.cashMovement < 0">{{ currency(snapshot.cashMovement) }}</strong>
+        <strong [class.negative-value]="snapshot.cashMovement < 0">{{
+          currency(snapshot.cashMovement)
+        }}</strong>
       </div>
     </section>
   </div>
@@ -205,16 +269,25 @@
   <section class="dashboard-bottom-grid">
     <a class="dashboard-action-card" routerLink="/general-ledger/accounts">
       <span class="action-card-icon"><i class="fa-solid fa-sitemap" aria-hidden="true"></i></span>
-      <span><strong>Chart of accounts</strong><small>Browse {{ snapshot.totalAccounts | number }} accounts</small></span>
+      <span
+        ><strong>Chart of accounts</strong
+        ><small>Browse {{ snapshot.totalAccounts | number }} accounts</small></span
+      >
       <i class="fa-solid fa-arrow-right action-arrow" aria-hidden="true"></i>
     </a>
     <a class="dashboard-action-card" routerLink="/reports/balance-sheet">
-      <span class="action-card-icon"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i></span>
-      <span><strong>Balance sheet</strong><small>Review assets, liabilities &amp; equity</small></span>
+      <span class="action-card-icon"
+        ><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i
+      ></span>
+      <span
+        ><strong>Balance sheet</strong><small>Review assets, liabilities &amp; equity</small></span
+      >
       <i class="fa-solid fa-arrow-right action-arrow" aria-hidden="true"></i>
     </a>
     <a class="dashboard-action-card" routerLink="/reports/trial-balance">
-      <span class="action-card-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span>
+      <span class="action-card-icon"
+        ><i class="fa-solid fa-list-check" aria-hidden="true"></i
+      ></span>
       <span><strong>Trial balance</strong><small>Check balances across your ledger</small></span>
       <i class="fa-solid fa-arrow-right action-arrow" aria-hidden="true"></i>
     </a>

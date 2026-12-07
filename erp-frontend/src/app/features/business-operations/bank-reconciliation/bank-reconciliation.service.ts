@@ -27,6 +27,10 @@ export class BankReconciliationService {
     return this.api.post<unknown>(ENDPOINT, payload).pipe(map(toBankAccount));
   }
 
+  updateAccount(bankAccountId: number, payload: BankAccountPayload): Observable<BankAccount> {
+    return this.api.put<unknown>(`${ENDPOINT}/${bankAccountId}`, payload).pipe(map(toBankAccount));
+  }
+
   getTransactions(bankAccountId: number): Observable<BankTransaction[]> {
     return this.api.get<unknown>(`${ENDPOINT}/${bankAccountId}/transactions`).pipe(map(toBankTransactions));
   }

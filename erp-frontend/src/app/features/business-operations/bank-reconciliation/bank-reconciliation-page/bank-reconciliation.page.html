@@ -19,12 +19,14 @@
       <div class="section-heading">
         <span class="section-icon" aria-hidden="true"><i class="fa-solid fa-building-columns"></i></span>
         <div>
-          <h2>{{ accounts.length ? 'Add a bank account' : 'Connect a bank account' }}</h2>
+          <h2>
+            {{ editingAccountId !== null ? 'Edit bank account' : accounts.length ? 'Add a bank account' : 'Connect a bank account' }}
+          </h2>
           <p>Link a postable asset account from your chart of accounts. Only the last four account digits are stored.</p>
         </div>
       </div>
       @if (company) {
-        <form class="account-form" novalidate (ngSubmit)="createAccount()">
+        <form class="account-form" novalidate (ngSubmit)="saveAccount()">
           <div class="account-form-column">
             <label>
               <span>Account name</span>
@@ -57,7 +59,7 @@
                 <button class="button secondary" type="button" (click)="closeAccountForm()">Cancel</button>
               }
               <button class="button primary" type="submit" [disabled]="saving || !chartAccounts.length">
-                {{ saving ? 'Saving…' : 'Add bank account' }}
+                {{ saving ? 'Saving…' : editingAccountId !== null ? 'Save changes' : 'Add bank account' }}
               </button>
             </div>
           </div>
@@ -118,9 +120,14 @@
             <h2>{{ selectedAccount?.name }}</h2>
             <p>{{ selectedAccount?.bankName }} ·••{{ selectedAccount?.accountNumberLastFour }}</p>
           </div>
-          <button class="button primary" type="button" (click)="openAccountForm()">
-            <i class="fa-solid fa-plus" aria-hidden="true"></i> Add bank account
-          </button>
+          <div class="account-overview-actions">
+            <button class="button secondary" type="button" (click)="openEditAccountForm()">
+              <i class="fa-solid fa-pen" aria-hidden="true"></i> Edit bank account
+            </button>
+            <button class="button primary" type="button" (click)="openAccountForm()">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i> Add bank account
+            </button>
+          </div>
         </div>
         @if (selectedAccount; as account) {
           <div class="account-overview-details">
