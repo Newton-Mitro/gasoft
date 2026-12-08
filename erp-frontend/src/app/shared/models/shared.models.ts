@@ -16,7 +16,7 @@ export interface Field {
   step?: number | 'any';
   options?: Choice[];
   emptyOptionLabel?: string;
-  optionSource?: 'groups' | 'years' | 'parties' | 'accounts' | 'categories' | 'taxCategories' | 'currencies' | 'journals' | 'periods' | 'warehouses' | 'items' | 'units' | 'jurisdictions' | 'taxCodes';
+  optionSource?: 'groups' | 'years' | 'parties' | 'suppliers' | 'accounts' | 'categories' | 'taxCategories' | 'currencies' | 'journals' | 'periods' | 'warehouses' | 'items' | 'units' | 'jurisdictions' | 'taxCodes';
 }
 
 export type DataRow = Record<string, unknown>;

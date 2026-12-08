@@ -1,6 +1,5 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Directive, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../../../../core/api.service';
@@ -18,9 +17,6 @@ import {
 } from '../purchase-orders.model';
 import { PurchaseOrdersService } from '../purchase-orders.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
-import { FieldValidationDirective } from '../../../../shared/directives/field-validation.directive';
-import { SearchableSelectDirective } from '../../../../shared/directives/searchable-select.directive';
-import { InputComponent } from '../../../../shared/components/input/input.component';
 import {
   FormValidationErrors,
   FormValidationService,
@@ -47,13 +43,8 @@ interface EditableLine {
   unitCost: number | null;
 }
 
-@Component({
-  selector: 'app-purchase-orders-page',
-  imports: [FormsModule, PaginationComponent, FieldValidationDirective, SearchableSelectDirective, InputComponent],
-  templateUrl: './purchase-orders.page.html',
-  styleUrls: ['../../../../shared/styles/feature-page.css', './purchase-orders.page.css'],
-})
-export class PurchaseOrdersPageComponent implements OnInit {
+@Directive()
+export abstract class PurchaseOrdersPageBase implements OnInit {
   readonly notifications = inject(NotificationService);
   private readonly formValidation = inject(FormValidationService);
   orders: PurchaseOrder[] = [];
@@ -70,6 +61,7 @@ export class PurchaseOrdersPageComponent implements OnInit {
   currencies: Choice[] = [];
   functionalCurrency = '';
   selectedOrderId: number | null = null;
+  pageMode: 'index' | 'create' | 'edit' = 'index';
   editing = false;
   saving = false;
   loading = true;
@@ -107,6 +99,7 @@ export class PurchaseOrdersPageComponent implements OnInit {
 
   ngOnInit(): void {
     const view = this.route.snapshot.data['view'];
+    this.pageMode = view === 'create' || view === 'edit' ? view : 'index';
     const recordId = positiveId(this.route.snapshot.paramMap.get('recordId'));
     this.editing = view === 'edit';
     const companyId = this.auth.companyId();
@@ -562,7 +555,7 @@ function isItem(value: unknown): value is ItemOption {
     typeof row['baseUnitCode'] === 'string';
 }
 
-function validateOrder(page: PurchaseOrdersPageComponent): FormValidationErrors {
+function validateOrder(page: PurchaseOrdersPageBase): FormValidationErrors {
   const errors: FormValidationErrors = {};
   if (!isPositiveId(page.supplierId)) errors['supplier'] = ['Select a supplier.'];
   if (!isPositiveId(page.warehouseId)) errors['warehouse'] = ['Select a warehouse.'];
@@ -599,7 +592,7 @@ function validateOrder(page: PurchaseOrdersPageComponent): FormValidationErrors 
 }
 
 function validateReceipt(
-  page: PurchaseOrdersPageComponent,
+  page: PurchaseOrdersPageBase,
   order: PurchaseOrder,
 ): FormValidationErrors {
   const errors: FormValidationErrors = {};

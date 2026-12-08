@@ -72,12 +72,16 @@
     <div class="loading-card"><span class="spinner"></span> Loading purchase bills…</div>
   }
   @if (!loading) {
-    <section class="table-panel panel">
-      <div class="table-header">
+    <section class="table-panel panel purchase-bills-register">
+      <div class="table-header purchase-bills-register-header">
         <div>
-          <h2>{{ title }}</h2>
-          <span>{{ totalCount }} {{ totalCount === 1 ? 'record' : 'records' }}</span>
+          <p class="eyebrow">SUPPLIER PAYABLES</p>
+          <h2>Bill register</h2>
+          <p>Review supplier bills, due dates, allocations, and posting status.</p>
         </div>
+        <span class="purchase-bills-count">
+          {{ totalCount }} {{ totalCount === 1 ? 'bill' : 'bills' }}
+        </span>
       </div>
       @if (!rows.length) {
         <div class="empty-state">
@@ -88,15 +92,13 @@
         </div>
       } @else {
         <div class="table-scroll">
-          <table>
+          <table class="purchase-bill-list-table" aria-label="Purchase bills">
             <thead>
               <tr>
-                <th>Bill number</th>
-                <th>Bill date</th>
+                <th>Bill</th>
+                <th>Supplier</th>
                 <th>Due date</th>
-                <th>Currency</th>
-                <th>Total</th>
-                <th>Allocated</th>
+                <th>Amounts</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -104,18 +106,30 @@
             <tbody>
               @for (bill of rows; track bill.id) {
                 <tr>
-                  <td>{{ bill.billNumber }}</td>
-                  <td>{{ bill.billDate }}</td>
+                  <td>
+                    <strong class="purchase-bill-primary">{{ bill.billNumber }}</strong>
+                    <small class="purchase-bill-meta">Issued {{ bill.billDate }}</small>
+                  </td>
+                  <td>
+                    <strong class="purchase-bill-primary">{{ supplierLabel(bill.partyId) }}</strong>
+                    <small class="purchase-bill-meta">Supplier account</small>
+                  </td>
                   <td>{{ bill.dueDate }}</td>
-                  <td>{{ bill.currencyCode }}</td>
-                  <td>{{ bill.grandTotal }}</td>
-                  <td>{{ bill.allocatedTotal }}</td>
+                  <td>
+                    <strong class="purchase-bill-total">
+                      {{ formatAmount(bill.grandTotal, bill.currencyCode) }}
+                    </strong>
+                    <small class="purchase-bill-meta">
+                      Allocated {{ formatAmount(bill.allocatedTotal, bill.currencyCode) }}
+                    </small>
+                  </td>
                   <td>
                     <span class="status-tag" [class.posted]="bill.status === 'Posted'">{{
                       bill.status
                     }}</span>
                   </td>
-                  <td class="action-cell">
+                  <td class="action-cell purchase-bill-action-cell">
+                    <div class="purchase-bill-actions">
                     @if (bill.status === 'Draft') {
                       <a
                         class="button secondary table-action"
@@ -130,6 +144,7 @@
                     >
                       {{ bill.status === 'Posted' ? 'Posted' : 'Post' }}
                     </button>
+                    </div>
                   </td>
                 </tr>
               }

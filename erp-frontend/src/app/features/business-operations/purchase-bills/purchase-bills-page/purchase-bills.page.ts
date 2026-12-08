@@ -12,14 +12,14 @@ import { PurchaseBill, PurchaseBillPayload } from '../purchase-bill.model';
 import { PurchaseBillService } from '../purchase-bill.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
 
-const DOCUMENT_OPTIONS = ['parties', 'currencies', 'accounts', 'taxCodes'];
+const DOCUMENT_OPTIONS = ['suppliers', 'currencies', 'accounts', 'taxCodes'];
 const POSTING_OPTIONS = ['journals', 'periods', 'accounts'];
 
 @Component({
   selector: 'app-purchase-bills-page',
   imports: [RouterLink, RecordFormComponent, PaginationComponent],
   templateUrl: './purchase-bills.page.html',
-  styleUrl: '../../../../shared/styles/feature-page.css',
+  styleUrls: ['../../../../shared/styles/feature-page.css', './purchase-bills.page.css'],
 })
 export class PurchaseBillsPageComponent implements OnInit, OnDestroy {
   readonly notifications = inject(NotificationService);
@@ -27,7 +27,7 @@ export class PurchaseBillsPageComponent implements OnInit, OnDestroy {
   readonly title = 'Purchase bills';
   readonly description = 'Record supplier bills and the expense or asset account for each item.';
   readonly fields: Field[] = [
-    { key: 'partyId', label: 'Supplier', type: 'select', required: true, optionSource: 'parties' },
+    { key: 'partyId', label: 'Supplier', type: 'select', required: true, optionSource: 'suppliers' },
     { key: 'billNumber', label: 'Bill number (leave blank to generate)', maxLength: 40 },
     { key: 'billDate', label: 'Bill date', type: 'date', required: true },
     { key: 'dueDate', label: 'Due date', type: 'date', required: true },
@@ -79,6 +79,7 @@ export class PurchaseBillsPageComponent implements OnInit, OnDestroy {
         this.loadOptions(DOCUMENT_OPTIONS);
         this.loadRecord();
       } else {
+        this.loadOptions(['suppliers']);
         this.loadRows();
       }
     });
@@ -90,6 +91,21 @@ export class PurchaseBillsPageComponent implements OnInit, OnDestroy {
 
   get formMode(): RecordFormMode {
     return this.view === 'edit' ? 'edit' : 'create';
+  }
+
+  supplierLabel(partyId: number): string {
+    return this.options['suppliers']?.find(option => option.value === partyId)?.label ??
+      `Supplier #${partyId}`;
+  }
+
+  formatAmount(value: number | string, currencyCode: string): string {
+    const amount = Number(value);
+    if (!Number.isFinite(amount) || !/^[A-Z]{3}$/.test(currencyCode)) return '—';
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: currencyCode,
+      maximumFractionDigits: 2,
+    }).format(amount);
   }
 
   setFormValue(key: string, value: unknown): void {

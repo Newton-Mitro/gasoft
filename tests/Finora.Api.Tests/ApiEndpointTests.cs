@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using Microsoft.IdentityModel.Tokens;
 using Finora.Domain.Entities;
 using Finora.Domain.Notifications;
@@ -115,6 +116,44 @@ public sealed class ApiEndpointTests : IClassFixture<ApiTestFactory>
         Assert.Contains("\"tenantId\":10", json);
         Assert.Contains("\"companyId\":1", json);
         Assert.Contains("\"workspaceSlug\":\"acme\"", json);
+    }
+
+    [Fact]
+    public async Task CreatePurchaseBill_AllowsBlankBillNumber()
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new("Bearer", CreateToken(10, 100, "Owner"));
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/companies/1/purchase-bills",
+            new
+            {
+                partyId = 0,
+                billNumber = "",
+                billDate = new DateOnly(2026, 6, 15),
+                dueDate = new DateOnly(2026, 7, 15),
+                currencyCode = "USD",
+                exchangeRate = 1m,
+                lines = new[]
+                {
+                    new
+                    {
+                        accountId = 1,
+                        taxCodeId = (long?)null,
+                        description = "Office supplies",
+                        quantity = 1m,
+                        unitPrice = 15m,
+                        taxCodeIds = Array.Empty<long>()
+                    }
+                }
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var errors = document.RootElement.GetProperty("errors");
+        Assert.True(errors.TryGetProperty("partyId", out _));
+        Assert.False(errors.TryGetProperty("billNumber", out _));
     }
 
     [Fact]

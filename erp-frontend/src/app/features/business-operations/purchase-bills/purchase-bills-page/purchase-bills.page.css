@@ -1,0 +1,183 @@
+.purchase-bills-register {
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.purchase-bills-register-header {
+  min-height: 88px;
+  padding: 17px 20px;
+  border-bottom-color: var(--border);
+  background: linear-gradient(115deg, var(--surface-raised), var(--surface));
+}
+
+.purchase-bills-register-header .eyebrow {
+  margin: 0 0 5px;
+  color: var(--accent-text);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+
+.purchase-bills-register-header h2 {
+  display: block;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.purchase-bills-register-header p:not(.eyebrow) {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.purchase-bills-count {
+  flex: 0 0 auto;
+  padding: 7px 11px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.purchase-bill-list-table {
+  min-width: 990px;
+  table-layout: fixed;
+}
+
+.purchase-bill-list-table th {
+  height: 42px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.purchase-bill-list-table td {
+  height: 61px;
+  color: var(--text);
+  font-size: 10px;
+}
+
+.purchase-bill-list-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--surface-muted) 46%, transparent);
+}
+
+.purchase-bill-list-table tbody tr:hover {
+  background: var(--surface-muted);
+}
+
+.purchase-bill-primary,
+.purchase-bill-total {
+  display: block;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 10px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.purchase-bill-total {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.purchase-bill-meta {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.purchase-bill-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.purchase-bill-actions .table-action {
+  min-height: 30px;
+  margin: 0;
+  padding: 0 9px;
+  white-space: nowrap;
+}
+
+@media (min-width: 701px) {
+  :host .table-scroll:has(> .purchase-bill-list-table) {
+    overflow-x: auto;
+  }
+
+  :host .table-scroll > .purchase-bill-list-table {
+    min-width: 990px;
+  }
+
+  :host .purchase-bill-list-table th:nth-child(1),
+  :host .purchase-bill-list-table td:nth-child(1) {
+    width: 185px;
+  }
+
+  :host .purchase-bill-list-table th:nth-child(2),
+  :host .purchase-bill-list-table td:nth-child(2) {
+    width: 220px;
+  }
+
+  :host .purchase-bill-list-table th:nth-child(3),
+  :host .purchase-bill-list-table td:nth-child(3) {
+    width: 120px;
+  }
+
+  :host .purchase-bill-list-table th:nth-child(4),
+  :host .purchase-bill-list-table td:nth-child(4) {
+    width: 210px;
+  }
+
+  :host .purchase-bill-list-table th:nth-child(5),
+  :host .purchase-bill-list-table td:nth-child(5) {
+    width: 100px;
+  }
+
+  :host .purchase-bill-list-table th:nth-child(6),
+  :host .purchase-bill-list-table td:nth-child(6) {
+    width: 155px;
+  }
+
+}
+
+@media (min-width: 1360px) {
+  :host .purchase-bill-list-table :is(th, td):last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+
+  :host .purchase-bill-list-table thead th:last-child {
+    z-index: 2;
+    background: var(--surface-muted);
+  }
+
+  :host .purchase-bill-list-table tbody tr:hover td:last-child {
+    background: var(--surface-muted);
+  }
+}
+
+@media (max-width: 700px) {
+  .purchase-bills-register-header {
+    align-items: flex-start;
+    gap: 12px;
+    padding: 15px;
+  }
+
+  .purchase-bills-count {
+    padding: 6px 8px;
+    font-size: 9px;
+  }
+}

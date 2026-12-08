@@ -57,7 +57,7 @@ public sealed record ConvertSalesQuoteRequest(
 
 public sealed record CreateBillRequest(
     long PartyId,
-    string BillNumber,
+    string? BillNumber,
     DateOnly BillDate,
     DateOnly DueDate,
     string CurrencyCode,
@@ -65,7 +65,7 @@ public sealed record CreateBillRequest(
     IReadOnlyList<CreateDocumentLineRequest> Lines);
 public sealed record UpdateBillRequest(
     long PartyId,
-    string BillNumber,
+    string? BillNumber,
     DateOnly BillDate,
     DateOnly DueDate,
     string CurrencyCode,

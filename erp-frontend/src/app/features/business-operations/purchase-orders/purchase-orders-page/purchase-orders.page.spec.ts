@@ -10,9 +10,11 @@ import { FormValidationService } from '../../../../shared/services/form-validati
 import { NotificationService } from '../../../../shared/services/notification.service';
 import { PurchaseOrder } from '../purchase-orders.model';
 import { PurchaseOrdersService } from '../purchase-orders.service';
-import { PurchaseOrdersPageComponent } from './purchase-orders.page';
+import { PurchaseOrdersPageBase } from './purchase-orders-page.base';
 
-describe('PurchaseOrdersPageComponent validation', () => {
+class TestPurchaseOrdersPage extends PurchaseOrdersPageBase {}
+
+describe('PurchaseOrdersPageBase validation', () => {
   function createPage(serviceOverrides: Partial<PurchaseOrdersService> = {}) {
     TestBed.configureTestingModule({
       providers: [
@@ -29,7 +31,7 @@ describe('PurchaseOrdersPageComponent validation', () => {
     const router = { navigateByUrl: vi.fn(() => Promise.resolve(true)) };
     const page = TestBed.runInInjectionContext(
       () =>
-        new PurchaseOrdersPageComponent(
+        new TestPurchaseOrdersPage(
           service,
           {} as never,
           {} as ApiService,

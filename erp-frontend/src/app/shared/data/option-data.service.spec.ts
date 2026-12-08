@@ -30,6 +30,22 @@ describe('OptionDataService', () => {
     expect(options[0].value).toBe(8);
   });
 
+  it('limits supplier options to parties that are suppliers', () => {
+    const service = createService([
+      { id: 1, partyNo: 'CUS-001', displayName: 'Customer', isCustomer: true, isSupplier: false },
+      { id: 2, partyNo: 'SUP-001', displayName: 'Supplier', isCustomer: false, isSupplier: true },
+      { id: 3, partyNo: 'BOTH-001', displayName: 'Customer and supplier', isCustomer: true, isSupplier: true },
+    ]);
+    let options: { label: string; value: string | number }[] = [];
+
+    service.getOptions('suppliers').subscribe(result => options = result);
+
+    expect(options).toEqual([
+      { label: 'SUP-001 · Supplier', value: 2 },
+      { label: 'BOTH-001 · Customer and supplier', value: 3 },
+    ]);
+  });
+
   it('includes accounting period dates and status in period options', () => {
     const service = createService([{
       id: 8,

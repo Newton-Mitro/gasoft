@@ -1,0 +1,183 @@
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{{ pageMode === 'edit' ? 'EDIT PURCHASE ORDER' : 'NEW PURCHASE ORDER' }}</p>
+    <h1>
+      <i class="page-heading-icon fa-solid fa-cart-shopping" aria-hidden="true"></i>
+      {{ pageMode === 'edit' ? 'Edit purchase order' : 'Create purchase order' }}
+    </h1>
+    <p class="page-description">
+      Add supplier, delivery, and inventory item details for this purchase order.
+    </p>
+  </div>
+</div>
+@if (error) {
+  <div class="alert error" role="alert">{{ error }}</div>
+}
+@if (success) {
+  <div class="alert success" role="status">{{ success }}</div>
+}
+@if (loading) {
+  <div class="loading-card"><span class="spinner"></span> Loading purchase order…</div>
+}
+
+@if (!loading && editing) {
+  <section class="order-form panel">
+    <div class="section-heading">
+      <div>
+        <h2>{{ selectedOrderId ? 'Edit draft purchase order' : 'Create purchase order' }}</h2>
+        <p>
+          Purchase order lines are inventory items. All prices are entered in the order currency.
+        </p>
+      </div>
+    </div>
+    <div class="header-fields">
+      <div class="header-fields-column">
+        <label>
+          <span>Supplier</span>
+          <select appSearchableSelect name="supplier" required [(ngModel)]="supplierId">
+            <option [ngValue]="null" disabled>Select supplier</option>
+            @for (supplier of suppliers; track supplier.id) {
+              <option [ngValue]="supplier.id">
+                {{ supplier.partyNo }} · {{ supplier.displayName }}
+              </option>
+            }
+          </select>
+        </label>
+        <label>
+          <span>Order date</span>
+          <app-input name="orderDate" type="date" required [(ngModel)]="orderDate" />
+        </label>
+        <label>
+          <span>Exchange rate</span>
+          <app-input
+            name="exchangeRate"
+            type="number"
+            min="0.0000000001"
+            step="0.0000000001"
+            required
+            [(ngModel)]="exchangeRate"
+          />
+        </label>
+      </div>
+      <div class="header-fields-column">
+        <label>
+          <span>Warehouse</span>
+          <select appSearchableSelect name="warehouse" required [(ngModel)]="warehouseId">
+            <option [ngValue]="null" disabled>Select warehouse</option>
+            @for (warehouse of warehouses; track warehouse.value) {
+              <option [ngValue]="warehouse.value">{{ warehouse.label }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          <span>Expected date <small>(optional)</small></span>
+          <app-input name="expectedDate" type="date" [(ngModel)]="expectedDate" />
+        </label>
+      </div>
+      <div class="header-fields-column">
+        <label>
+          <span>Order number</span>
+          <app-input
+            name="orderNumber"
+            maxlength="40"
+            [(ngModel)]="orderNumber"
+            placeholder="Leave blank to generate"
+          />
+        </label>
+        <label>
+          <span>Currency</span>
+          <select appSearchableSelect name="currency" required [(ngModel)]="currencyCode">
+            <option value="" disabled>Select currency</option>
+            @for (currency of currencies; track currency.value) {
+              <option [value]="currency.value">{{ currency.label }}</option>
+            }
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="lines-heading">
+      <div>
+        <h3>Order items</h3>
+        <span>{{ lines.length }} {{ lines.length === 1 ? 'line' : 'lines' }}</span>
+      </div>
+      <button class="button secondary" type="button" (click)="addLine()">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i> Add item
+      </button>
+    </div>
+    <div class="editable-lines">
+      @for (line of lines; track $index; let index = $index) {
+        <div class="editable-line">
+          <label>
+            <span>Inventory item</span>
+            <select
+              appSearchableSelect
+              required
+              [ngModel]="line.itemId"
+              [name]="'item-' + index"
+              (ngModelChange)="selectItem(index, $event)"
+            >
+              <option [ngValue]="null" disabled>Select item</option>
+              @for (item of items; track item.id) {
+                <option [ngValue]="item.id">
+                  {{ item.sku }} · {{ item.name }} ({{ item.baseUnitCode }})
+                </option>
+              }
+            </select>
+          </label>
+          <label class="line-description">
+            <span>Description</span>
+            <app-input
+              required
+              [(ngModel)]="line.description"
+              [name]="'description-' + index"
+              maxlength="500"
+            />
+          </label>
+          <label>
+            <span>Quantity</span>
+            <app-input
+              type="number"
+              min="0.000001"
+              step="0.000001"
+              required
+              [(ngModel)]="line.quantity"
+              [name]="'quantity-' + index"
+            />
+          </label>
+          <label>
+            <span>Unit cost</span>
+            <app-input
+              type="number"
+              min="0.000001"
+              step="0.000001"
+              required
+              [(ngModel)]="line.unitCost"
+              [name]="'unit-cost-' + index"
+            />
+          </label>
+          <button
+            class="remove-line"
+            type="button"
+            aria-label="Remove item"
+            [disabled]="lines.length < 2"
+            (click)="removeLine(index)"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+      }
+    </div>
+    <div class="form-footer">
+      <span
+        >Order subtotal <strong>{{ formatAmount(remainingTotal, currencyCode) }}</strong></span
+      >
+      <div>
+        <button class="button secondary" type="button" (click)="cancelEdit()">Cancel</button>
+        <button class="button primary" type="button" [disabled]="saving" (click)="saveOrder()">
+          {{ saving ? 'Saving…' : 'Save draft' }}
+        </button>
+      </div>
+    </div>
+  </section>
+}

@@ -19,6 +19,7 @@ const OPTION_REQUESTS: Record<string, OptionRequest> = {
   groups: { endpoint: 'account-groups', global: false },
   years: { endpoint: 'fiscal-years', global: false },
   parties: { endpoint: '/api/v1/parties/', global: true },
+  suppliers: { endpoint: '/api/v1/parties/', global: true },
   accounts: { endpoint: 'accounts', global: false },
   journals: { endpoint: 'journals', global: false },
   periods: { endpoint: 'accounting-periods', global: false },
@@ -278,9 +279,17 @@ export class OptionDataService {
         .filter(option => Number.isSafeInteger(option.value) && option.value > 0);
     }
 
+    if (source === 'parties' || source === 'suppliers') {
+      return rows
+        .filter(row => source !== 'suppliers' || row['isSupplier'] === true)
+        .map(row => ({
+          label: `${row['partyNo']} · ${row['displayName']}`,
+          value: Number(row['id']),
+        }));
+    }
+
     return rows.map(row => {
       if (source === 'currencies') return { label: `${row['code']} · ${row['name']}`, value: String(row['code']) };
-      if (source === 'parties') return { label: `${row['partyNo']} · ${row['displayName']}`, value: Number(row['id']) };
       if (source === 'groups') return { label: `${row['code']} · ${row['name']}`, value: Number(row['id']) };
       if (source === 'years') return { label: `${row['startsOn']} – ${row['endsOn']}`, value: Number(row['id']) };
       if (source === 'periods') {
