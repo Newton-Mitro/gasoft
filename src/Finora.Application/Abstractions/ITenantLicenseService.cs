@@ -16,6 +16,12 @@ public interface ITenantLicenseService
         int pageSize,
         string? search,
         CancellationToken cancellationToken);
+    Task<PagedResultDto<PlatformLicensePaymentDto>> GetPlatformLicensePaymentsPageAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? status,
+        CancellationToken cancellationToken);
     Task<PlatformTenantLicenseDto> AssignAsync(
         long tenantId,
         long actorUserId,

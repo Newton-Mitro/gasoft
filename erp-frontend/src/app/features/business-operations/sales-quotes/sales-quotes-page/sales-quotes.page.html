@@ -5,7 +5,7 @@
     <p class="page-description">Prepare customer estimates, track acceptance, and convert approved quotes to invoices.</p>
   </div>
   @if (!editing) {
-    <button class="button primary" type="button" [disabled]="supportDataLoading || !!supportDataError" (click)="beginCreate()">
+    <button class="button primary quote-create-button" type="button" [disabled]="supportDataLoading || !!supportDataError" (click)="beginCreate()">
       @if (supportDataLoading) { Preparing… } @else { <i class="fa-solid fa-plus" aria-hidden="true"></i> New quote }
     </button>
   }
@@ -129,20 +129,30 @@
         </button>
       </div>
     } @else {
-      <div class="table-scroll"><table>
-        <thead><tr><th>Quote</th><th>Quote date</th><th>Valid until</th><th>Currency</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
+        <div class="table-scroll"><table class="sales-quote-list-table">
+          <thead><tr><th>Quote</th><th>Customer</th><th>Quote date</th><th>Valid until</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>@for (quote of quotes; track quote.id) {
           <tr>
-            <td>{{ quote.quoteNumber }}</td><td>{{ quote.quoteDate }}</td><td>{{ quote.validUntil }}</td>
-            <td>{{ quote.currencyCode }}</td><td>{{ quote.grandTotal }}</td>
-            <td><span class="status-tag" [class.posted]="quote.status === 'Converted'">{{ quote.status }}</span>
+              <td>
+                <strong class="quote-number">{{ quote.quoteNumber }}</strong>
+                <small class="quote-meta">{{ quote.lines.length }} {{ quote.lines.length === 1 ? 'line' : 'lines' }}</small>
+              </td>
+              <td>
+                <strong class="quote-customer">{{ getCustomerName(quote.customerId) }}</strong>
+                <small class="quote-meta">{{ getCustomerNumber(quote.customerId) || 'Customer account' }}</small>
+              </td>
+              <td>{{ quote.quoteDate }}</td>
+              <td>{{ quote.validUntil }}</td>
+              <td class="quote-total">{{ quote.currencyCode }} {{ formatQuoteTotal(quote.grandTotal) }}</td>
+              <td><span class="status-tag" [class.posted]="quote.status === 'Accepted' || quote.status === 'Converted'">{{ quote.status }}</span>
               @if (quote.sentAt) { <small class="sent-details">Emailed {{ quote.sentAt }} to {{ quote.sentTo }}</small> }
             </td>
             <td class="action-cell">
+                <div class="quote-actions">
               @if (quote.status === 'Draft') {
                 <button class="button secondary table-action" type="button" [disabled]="supportDataLoading || !!supportDataError" (click)="beginEdit(quote)">Edit</button>
-                <button class="button secondary table-action" type="button" [title]="getCustomerEmail(quote.customerId) ? '' : 'Add a valid email address to the customer first.'" [disabled]="supportDataLoading || !!supportDataError || saving || sendingQuoteId === quote.id || !getCustomerEmail(quote.customerId)" (click)="sendQuote(quote)">
-                  {{ sendingQuoteId === quote.id ? 'Sending…' : 'Email quote' }}
+                  <button class="button secondary table-action" type="button" [attr.aria-label]="'Email quote ' + quote.quoteNumber" [title]="getCustomerEmail(quote.customerId) ? '' : 'Add a valid email address to the customer first.'" [disabled]="supportDataLoading || !!supportDataError || saving || sendingQuoteId === quote.id || !getCustomerEmail(quote.customerId)" (click)="sendQuote(quote)">
+                    <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>{{ sendingQuoteId === quote.id ? 'Sending…' : 'Email' }}
                 </button>
                 <button class="button secondary table-action danger-action" type="button" (click)="act(quote, 'cancel')">Cancel</button>
               } @else if (quote.status === 'Sent') {
@@ -152,6 +162,7 @@
                 <button class="button secondary table-action" type="button" (click)="beginConvert(quote)">Convert</button>
                 <button class="button secondary table-action danger-action" type="button" (click)="act(quote, 'cancel')">Cancel</button>
               }
+              </div>
             </td>
           </tr>
         }</tbody>

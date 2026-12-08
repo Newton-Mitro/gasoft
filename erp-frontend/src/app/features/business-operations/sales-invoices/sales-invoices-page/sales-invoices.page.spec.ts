@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { ApiService } from '../../../../core/api.service';
 import { BusinessService } from '../../data-access/business.service';
 import { OptionDataService } from '../../../../shared/data/option-data.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
@@ -26,6 +27,7 @@ describe('SalesInvoicesPageComponent validation', () => {
       getPage: vi.fn(() => of({ items: [], page: 1, pageSize: 25, totalCount: 0, totalPages: 0 })),
       ...serviceOverrides,
     } as unknown as SalesInvoiceService;
+    const api = { get: vi.fn(() => of([])) };
     const optionData = { getOptions: vi.fn(() => of([])) };
     const page = TestBed.runInInjectionContext(() => new SalesInvoicesPageComponent(
       {
@@ -34,6 +36,7 @@ describe('SalesInvoicesPageComponent validation', () => {
       } as unknown as ActivatedRoute,
       { navigateByUrl: vi.fn() } as unknown as Router,
       invoices,
+      api as unknown as ApiService,
       {} as BusinessService,
       optionData as unknown as OptionDataService,
       { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
@@ -54,7 +57,7 @@ describe('SalesInvoicesPageComponent validation', () => {
       quantity: 1,
       unitPrice: 25,
     }];
-    return { page, invoices, optionData };
+    return { page, invoices, optionData, api };
   }
 
   it('rejects a due date before the invoice date', () => {
@@ -92,6 +95,17 @@ describe('SalesInvoicesPageComponent validation', () => {
     expect(page.error).toBe('Invoice listing failed.');
     expect(page.rows).toEqual([]);
     expect(page.loading).toBe(false);
+  });
+
+  it('formats customer identity for the invoice list and falls back when unavailable', () => {
+    const { page } = createPage();
+    page.customers = [{ id: 7, partyNo: 'C-007', displayName: 'Northwind Ltd.', isCustomer: true }];
+
+    expect(page.getCustomerName(7)).toBe('Northwind Ltd.');
+    expect(page.getCustomerNumber(7)).toBe('C-007');
+    expect(page.getCustomerName(8)).toBe('Customer #8');
+    expect(page.getCustomerNumber(8)).toBeNull();
+    expect(page.formatNumber('1250')).toBe('1,250.00');
   });
 
   it('loads the invoice and supporting labels for the read-only view', () => {

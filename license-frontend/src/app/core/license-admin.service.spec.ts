@@ -39,6 +39,22 @@ describe('LicenseAdminService', () => {
     request.flush({ items: [], page: 2, pageSize: 10, totalCount: 1, totalPages: 1 });
   });
 
+  it('requests a filtered platform license payment page', () => {
+    service.getPaymentsPage(3, 10, 'northwind', 'Failed').subscribe(result => {
+      expect(result.totalCount).toBe(1);
+      expect(result.items).toEqual([]);
+    });
+
+    const request = http.expectOne(request =>
+      request.url === '/api/v1/platform/licenses/payments/page' &&
+      request.params.get('page') === '3' &&
+      request.params.get('pageSize') === '10' &&
+      request.params.get('search') === 'northwind' &&
+      request.params.get('status') === 'Failed');
+    expect(request.request.method).toBe('GET');
+    request.flush({ items: [], page: 3, pageSize: 10, totalCount: 1, totalPages: 1 });
+  });
+
   it('sends assignment limits and term to the selected workspace endpoint', () => {
     const request: AssignLicenseRequest = {
       planCode: 'STARTER',

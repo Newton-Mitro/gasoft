@@ -59,41 +59,61 @@
         </div>
       } @else {
         <div class="table-scroll">
-          <table>
+          <table class="party-table">
             <thead>
               <tr>
-                <th>Party number</th>
-                <th>Display name</th>
-                <th>Customer</th>
-                <th>Supplier</th>
-                <th>Email</th>
-                <th>Phone</th>
-                <th>Default currency</th>
-                <th>Loyalty points</th>
-                <th>Actions</th>
+                <th scope="col">Party number</th>
+                <th scope="col">{{ partyKind === 'customer' ? 'Customer' : partyKind === 'supplier' ? 'Supplier' : 'Party' }}</th>
+                @if (!partyKind) { <th scope="col">Type</th> }
+                <th scope="col">Contact details</th>
+                <th scope="col">Default currency</th>
+                @if (partyKind !== 'supplier') { <th scope="col">Loyalty points</th> }
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
               @for (party of rows; track party.id) {
                 <tr>
-                  <td>{{ party.partyNo }}</td>
-                  <td>{{ party.displayName }}</td>
-                  <td>{{ party.isCustomer ? 'Yes' : 'No' }}</td>
-                  <td>{{ party.isSupplier ? 'Yes' : 'No' }}</td>
-                  <td>{{ party.email || '—' }}</td>
-                  <td>{{ party.phone || '—' }}</td>
-                  <td>{{ party.defaultCurrencyCode || '—' }}</td>
-                  <td>{{ party.isCustomer ? (party.loyaltyPoints ?? 0) : '—' }}</td>
+                  <td><code class="party-number">{{ party.partyNo }}</code></td>
+                  <td>
+                    <div class="party-name-cell">
+                      <span class="party-avatar" aria-hidden="true">{{ partyInitial(party.displayName) }}</span>
+                      <strong>{{ party.displayName }}</strong>
+                    </div>
+                  </td>
+                  @if (!partyKind) {
+                    <td><span class="party-type-badge" [class]="partyTypeClass(party)">{{ partyTypeLabel(party) }}</span></td>
+                  }
+                  <td>
+                    <div class="party-contact">
+                      @if (party.email) {
+                        <a [href]="'mailto:' + party.email">{{ party.email }}</a>
+                      } @else {
+                        <span class="contact-missing">No email</span>
+                      }
+                      @if (party.phone) {
+                        <a [href]="'tel:' + party.phone">{{ party.phone }}</a>
+                      } @else {
+                        <span class="contact-missing">No phone</span>
+                      }
+                    </div>
+                  </td>
+                  <td><span class="currency-badge">{{ party.defaultCurrencyCode || 'Not set' }}</span></td>
+                  @if (partyKind !== 'supplier') {
+                    <td class="loyalty-cell">{{ party.isCustomer ? loyaltyPointsLabel(party.loyaltyPoints ?? 0) : '—' }}</td>
+                  }
                   <td class="action-cell">
                     <a
                       class="button secondary table-action"
                       [routerLink]="[indexPath, party.id, 'edit']"
-                      >Edit</a
+                      [attr.aria-label]="'Edit ' + singularTitle + ': ' + party.displayName"
+                      ><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit</a
                     >
                     <a
                       class="button secondary table-action"
                       [routerLink]="['/parties', party.id, 'addresses']"
-                      >Addresses</a
+                      [attr.aria-label]="'View addresses for ' + party.displayName"
+                      ><i class="fa-solid fa-location-dot" aria-hidden="true"></i>Addresses</a
                     >
                   </td>
                 </tr>

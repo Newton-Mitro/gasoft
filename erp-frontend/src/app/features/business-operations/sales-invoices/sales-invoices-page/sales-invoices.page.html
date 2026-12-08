@@ -133,11 +133,11 @@
 } @else {
   <div class="page-heading">
     <div>
-      <p class="eyebrow">COMPANY WORKSPACE</p>
+      <p class="eyebrow">SALES &amp; RECEIVABLES</p>
       <h1><i class="page-heading-icon fa-solid fa-file-invoice-dollar" aria-hidden="true"></i>{{ title }}</h1>
       <p class="page-description">{{ description }}</p>
     </div>
-    <a class="button primary" [routerLink]="[indexPath, 'create']"><i class="fa-solid fa-plus" aria-hidden="true"></i> New invoice</a>
+    <a class="button primary invoice-create-button" [routerLink]="[indexPath, 'create']"><i class="fa-solid fa-plus" aria-hidden="true"></i> New invoice</a>
   </div>
   @if (error) {
     <div class="alert error">{{ error }}</div>
@@ -194,14 +194,10 @@
           <table class="sales-invoice-list-table">
             <thead>
               <tr>
-                <th>Invoice number</th>
-                <th>Invoice date</th>
+                <th>Invoice</th>
+                <th>Customer</th>
                 <th>Due date</th>
-                <th>Currency</th>
-                <th>Total</th>
-                <th>Allocated</th>
-                <th>Credited</th>
-                <th>Refunded</th>
+                <th>Amounts</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -209,14 +205,21 @@
             <tbody>
               @for (invoice of rows; track invoice.id) {
                 <tr>
-                  <td>{{ invoice.invoiceNumber }}</td>
-                  <td>{{ invoice.invoiceDate }}</td>
+                  <td>
+                    <strong class="invoice-list-primary">{{ invoice.invoiceNumber }}</strong>
+                    <small class="invoice-list-meta">Issued {{ invoice.invoiceDate }}</small>
+                  </td>
+                  <td>
+                    <strong class="invoice-list-primary">{{ getCustomerName(invoice.partyId) }}</strong>
+                    <small class="invoice-list-meta">{{ getCustomerNumber(invoice.partyId) || 'Customer account' }}</small>
+                  </td>
                   <td>{{ invoice.dueDate }}</td>
-                  <td>{{ invoice.currencyCode }}</td>
-                  <td>{{ invoice.grandTotal }}</td>
-                  <td>{{ invoice.allocatedTotal }}</td>
-                  <td>{{ invoice.creditedTotal }}</td>
-                  <td>{{ invoice.refundedTotal }}</td>
+                  <td>
+                    <strong class="invoice-list-total">{{ invoice.currencyCode }} {{ formatNumber(invoice.grandTotal) }}</strong>
+                    <small class="invoice-list-meta">
+                      Allocated {{ formatNumber(invoice.allocatedTotal) }} · Credited {{ formatNumber(invoice.creditedTotal) }} · Refunded {{ formatNumber(invoice.refundedTotal) }}
+                    </small>
+                  </td>
                   <td>
                     <span class="status-tag" [class.posted]="invoice.status === 'Posted'">{{
                       invoice.status

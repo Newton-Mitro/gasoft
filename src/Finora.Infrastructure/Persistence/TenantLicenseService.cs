@@ -174,6 +174,66 @@ public sealed class TenantLicenseService(
             pageResult.TotalPages);
     }
 
+    public async Task<PagedResultDto<PlatformLicensePaymentDto>> GetPlatformLicensePaymentsPageAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? status,
+        CancellationToken cancellationToken)
+    {
+        var payments =
+            from payment in db.TenantLicensePayments.IgnoreQueryFilters().AsNoTracking()
+            join tenant in db.Tenants.IgnoreQueryFilters().AsNoTracking()
+                on payment.TenantId equals tenant.Id
+            join plan in db.LicensePlans.IgnoreQueryFilters().AsNoTracking()
+                on payment.PlanCode equals plan.Code
+            select new { Payment = payment, Tenant = tenant, Plan = plan };
+
+        var term = search?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(term))
+        {
+            var matchesId = long.TryParse(term, out var id);
+            payments = payments.Where(item =>
+                item.Tenant.Name.ToLower().Contains(term) ||
+                item.Tenant.Slug.ToLower().Contains(term) ||
+                item.Payment.TransactionId.ToLower().Contains(term) ||
+                (item.Payment.GatewayTransactionId != null &&
+                 item.Payment.GatewayTransactionId.ToLower().Contains(term)) ||
+                item.Payment.PlanCode.ToLower().Contains(term) ||
+                item.Plan.Name.ToLower().Contains(term) ||
+                item.Payment.Status.ToLower().Contains(term) ||
+                (matchesId && (item.Payment.Id == id || item.Payment.TenantId == id)));
+        }
+
+        var normalizedStatus = status?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(normalizedStatus))
+            payments = payments.Where(item => item.Payment.Status.ToLower() == normalizedStatus);
+
+        return await PagedQuery.ToPageAsync(
+            payments.OrderByDescending(item => item.Payment.CreatedAt)
+                .ThenByDescending(item => item.Payment.Id),
+            page,
+            pageSize,
+            item => new PlatformLicensePaymentDto(
+                item.Payment.Id,
+                item.Payment.TenantId,
+                item.Tenant.Name,
+                item.Tenant.Slug,
+                item.Payment.UserId,
+                item.Payment.TransactionId,
+                item.Payment.PlanCode,
+                item.Plan.Name,
+                item.Payment.BillingTerm,
+                item.Payment.Amount,
+                item.Payment.CurrencyCode,
+                item.Payment.Status,
+                item.Payment.GatewayTransactionId,
+                item.Payment.ValidationId,
+                item.Payment.CreatedAt,
+                item.Payment.UpdatedAt),
+            cancellationToken);
+    }
+
     public async Task<PlatformTenantLicenseDto> AssignAsync(
         long tenantId,
         long actorUserId,

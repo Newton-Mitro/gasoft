@@ -27,6 +27,25 @@ export interface PlatformTenantLicense {
   license: LicenseSummary;
 }
 
+export interface PlatformLicensePayment {
+  id: number;
+  tenantId: number;
+  tenantName: string;
+  tenantSlug: string;
+  userId: number;
+  transactionId: string;
+  planCode: string;
+  planName: string;
+  billingTerm: string;
+  amount: number;
+  currencyCode: string;
+  status: string;
+  gatewayTransactionId: string | null;
+  validationId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PagedResult<T> {
   items: T[];
   page: number;
@@ -89,6 +108,18 @@ export class LicenseAdminService {
     let params = new HttpParams().set('page', page).set('pageSize', pageSize);
     if (search.trim()) params = params.set('search', search.trim());
     return this.http.get<PagedResult<PlatformTenantLicense>>(`${this.baseUrl}/tenants/page`, { params });
+  }
+
+  getPaymentsPage(
+    page: number,
+    pageSize: number,
+    search: string,
+    status: string,
+  ): Observable<PagedResult<PlatformLicensePayment>> {
+    let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    if (search.trim()) params = params.set('search', search.trim());
+    if (status) params = params.set('status', status);
+    return this.http.get<PagedResult<PlatformLicensePayment>>(`${this.baseUrl}/payments/page`, { params });
   }
 
   assignLicense(tenantId: number, request: AssignLicenseRequest): Observable<PlatformTenantLicense> {

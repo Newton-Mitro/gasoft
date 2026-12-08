@@ -48,6 +48,37 @@ public sealed class TenantLicenseServiceTests
     }
 
     [Fact]
+    public async Task PlatformLicensePaymentsSearchesByWorkspaceAndStatusAndPagesNewestFirst()
+    {
+        await using var db = CreateContext();
+        await TenantLicenseTestData.SeedCatalogAsync(db);
+        db.Tenants.AddRange(
+            new Tenant { Id = 12, Name = "Northwind", Slug = "northwind" },
+            new Tenant { Id = 13, Name = "Contoso", Slug = "contoso" });
+        db.TenantLicensePayments.AddRange(
+            NewLicensePayment(12, "LIC-NORTHWIND-OLD", "Completed", Utc(2026, 1, 3)),
+            NewLicensePayment(12, "LIC-NORTHWIND-FAILED", "Failed", Utc(2026, 1, 6)),
+            NewLicensePayment(13, "LIC-CONTOSO", "Completed", Utc(2026, 1, 5)));
+        await db.SaveChangesAsync();
+
+        var service = CreateService(db, Utc(2026, 1, 7));
+        var firstPage = await service.GetPlatformLicensePaymentsPageAsync(
+            1, 2, null, null, CancellationToken.None);
+        var searchResults = await service.GetPlatformLicensePaymentsPageAsync(
+            1, 25, "NORTHWIND", " completed ", CancellationToken.None);
+        var secondPage = await service.GetPlatformLicensePaymentsPageAsync(
+            2, 2, null, null, CancellationToken.None);
+
+        Assert.Equal(3, firstPage.TotalCount);
+        Assert.Equal(2, firstPage.TotalPages);
+        Assert.Equal(["LIC-NORTHWIND-FAILED", "LIC-CONTOSO"],
+            firstPage.Items.Select(item => item.TransactionId));
+        Assert.Equal(1, searchResults.TotalCount);
+        Assert.Equal("Northwind", Assert.Single(searchResults.Items).TenantName);
+        Assert.Equal("LIC-NORTHWIND-OLD", Assert.Single(secondPage.Items).TransactionId);
+    }
+
+    [Fact]
     public async Task ExpiredTrialFallsBackToFreeWithoutRemovingExistingUsage()
     {
         await using var db = CreateContext();
@@ -234,6 +265,25 @@ public sealed class TenantLicenseServiceTests
         Code = code,
         LegalName = $"Company {code}",
         FunctionalCurrencyCode = "USD"
+    };
+
+    private static TenantLicensePayment NewLicensePayment(
+        long tenantId,
+        string transactionId,
+        string status,
+        DateTimeOffset createdAt) => new()
+    {
+        TenantId = tenantId,
+        UserId = 34,
+        TransactionId = transactionId,
+        PlanCode = "STARTER",
+        BillingTerm = "Monthly",
+        Amount = 250,
+        CurrencyCode = "BDT",
+        Status = status,
+        GatewayTransactionId = status == "Completed" ? $"GW-{transactionId}" : null,
+        CreatedAt = createdAt,
+        UpdatedAt = createdAt
     };
 
     private static DateTimeOffset Utc(int year, int month, int day) =>

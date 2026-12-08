@@ -1,0 +1,20 @@
+.party-table { min-width: 800px; }
+.party-table th { height: 45px; }
+.party-table td { height: 66px; }
+.party-number { display: inline-block; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-muted); color: var(--accent-text); font-size: 10px; font-weight: 700; }
+.party-name-cell { display: flex; min-width: 150px; align-items: center; gap: 10px; }
+.party-name-cell strong { color: var(--text-strong); font-size: 11px; font-weight: 650; }
+.party-avatar { display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--border)); border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); font-size: 12px; font-weight: 750; }
+.party-contact { display: grid; min-width: 150px; max-width: 225px; gap: 5px; white-space: normal; }
+.party-contact a { overflow-wrap: anywhere; color: var(--text); font-size: 10px; }
+.party-contact a:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+.contact-missing { color: var(--text-muted); font-size: 10px; }
+.currency-badge { display: inline-block; padding: 5px 8px; border-radius: 6px; background: var(--surface-muted); color: var(--text); font-size: 10px; font-weight: 650; }
+.party-type-badge { display: inline-block; padding: 5px 8px; border-radius: 999px; background: var(--surface-muted); color: var(--text-muted); font-size: 9px; font-weight: 700; }
+.party-kind-customer { background: var(--accent-soft); color: var(--accent-text); }
+.party-kind-supplier { background: color-mix(in srgb, #4f76ae 11%, var(--surface)); color: #426996; }
+.party-kind-combined { background: color-mix(in srgb, #8768ad 12%, var(--surface)); color: #745292; }
+.loyalty-cell { color: var(--text-strong); font-variant-numeric: tabular-nums; font-weight: 700; }
+.party-table .action-cell { min-width: 180px; }
+.party-table .table-action { gap: 6px; margin-left: 5px; }
+.party-table .table-action i { font-size: 10px; }

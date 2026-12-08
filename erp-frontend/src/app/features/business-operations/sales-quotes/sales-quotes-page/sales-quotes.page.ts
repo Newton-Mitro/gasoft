@@ -317,6 +317,22 @@ export class SalesQuotesPageComponent implements OnInit {
     return this.customers.find(customer => customer.id === customerId)?.email ?? null;
   }
 
+  getCustomerName(customerId: number): string {
+    return this.customers.find(customer => customer.id === customerId)?.displayName ??
+      `Customer #${customerId}`;
+  }
+
+  getCustomerNumber(customerId: number): string | null {
+    return this.customers.find(customer => customer.id === customerId)?.partyNo ?? null;
+  }
+
+  formatQuoteTotal(value: number | string): string {
+    const amount = Number(value);
+    return Number.isFinite(amount)
+      ? amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : String(value);
+  }
+
   beginConvert(quote: SalesQuote): void {
     this.formValidation.clear();
     this.convertingQuote = quote;

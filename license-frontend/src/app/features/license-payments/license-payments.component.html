@@ -1,0 +1,131 @@
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">BILLING OPERATIONS</p>
+    <h1>License payments</h1>
+    <p class="page-description">Review workspace checkout attempts, payment outcomes, and gateway references.</p>
+  </div>
+  <button type="button" class="button button-outline" (click)="refresh()" [disabled]="loading()">
+    <span aria-hidden="true">↻</span> Refresh
+  </button>
+</section>
+
+@if (loadError()) {
+  <div class="alert error page-alert" role="alert">
+    <span>{{ loadError() }}</span>
+    <button type="button" class="button button-quiet" (click)="refresh()">Try again</button>
+  </div>
+}
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Payment records</h2>
+      <p>Records are ordered by checkout start time, newest first.</p>
+    </div>
+  </div>
+  <div class="table-toolbar payment-toolbar">
+    <label class="search-field">
+      <span aria-hidden="true">⌕</span>
+      <input
+        type="search"
+        aria-label="Search license payments"
+        placeholder="Search workspace, transaction, or plan"
+        maxlength="120"
+        [(ngModel)]="searchTerm"
+        (ngModelChange)="onSearchChanged($event)"
+      />
+    </label>
+    <label class="payment-status-filter">
+      <span>Status</span>
+      <select aria-label="Filter by payment status" [ngModel]="selectedStatus" (ngModelChange)="onStatusChanged($event)">
+        <option value="">All statuses</option>
+        @for (status of statuses; track status) {
+          <option [value]="status">{{ status }}</option>
+        }
+      </select>
+    </label>
+    <span class="result-count">{{ loading() ? 'Loading…' : totalCount() + ' records' }}</span>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Workspace</th>
+          <th scope="col">Transaction</th>
+          <th scope="col">Plan</th>
+          <th scope="col">Amount</th>
+          <th scope="col">Status</th>
+          <th scope="col">Created</th>
+          <th scope="col">Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td class="empty-state" colspan="7">Loading license payment records…</td></tr>
+        } @else if (payments().length === 0) {
+          <tr>
+            <td class="empty-state" colspan="7">
+              {{ searchTerm || selectedStatus ? 'No payment records match these filters.' : 'No license payments have been started yet.' }}
+            </td>
+          </tr>
+        } @else {
+          @for (payment of payments(); track payment.id) {
+            <tr>
+              <td>
+                <div class="tenant-name">{{ payment.tenantName }}</div>
+                <div class="tenant-meta">{{ payment.tenantSlug }} · ID {{ payment.tenantId }} · User {{ payment.userId }}</div>
+              </td>
+              <td>
+                <div class="transaction-id">{{ payment.transactionId }}</div>
+                <div class="tenant-meta">Record {{ payment.id }}</div>
+                @if (payment.gatewayTransactionId) {
+                  <div class="tenant-meta">Gateway {{ payment.gatewayTransactionId }}</div>
+                }
+                @if (payment.validationId) {
+                  <div class="tenant-meta">Validation {{ payment.validationId }}</div>
+                }
+              </td>
+              <td>
+                <strong class="plan-name">{{ payment.planName }}</strong>
+                <div class="tenant-meta">{{ payment.planCode }} · {{ payment.billingTerm }}</div>
+              </td>
+              <td class="payment-amount">{{ amountLabel(payment) }}</td>
+              <td><span class="status-pill" [class]="statusClass(payment.status)">{{ payment.status }}</span></td>
+              <td>{{ dateTimeLabel(payment.createdAt) }}</td>
+              <td>{{ dateTimeLabel(payment.updatedAt) }}</td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination-bar">
+    <span class="pagination-range">Showing {{ rangeStart }}–{{ rangeEnd }} of {{ totalCount() }}</span>
+    <div class="pagination-actions">
+      <label class="page-size-select">
+        <span>Rows per page</span>
+        <select aria-label="Rows per page" [ngModel]="pageSize()" (ngModelChange)="onPageSizeChanged($event)">
+          <option value="10">10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+      </label>
+      <nav class="page-navigation" aria-label="Payment record pages">
+        <button
+          type="button"
+          class="button button-small button-outline"
+          (click)="goToPage(page() - 1)"
+          [disabled]="loading() || page() <= 1"
+        >Previous</button>
+        <span>Page {{ page() }} of {{ totalPages() || 1 }}</span>
+        <button
+          type="button"
+          class="button button-small button-outline"
+          (click)="goToPage(page() + 1)"
+          [disabled]="loading() || page() >= totalPages()"
+        >Next</button>
+      </nav>
+    </div>
+  </div>
+</section>

@@ -14,7 +14,7 @@ import { NotificationService } from '../../../../shared/services/notification.se
   selector: 'app-parties-page',
   imports: [RouterLink, RecordFormComponent, PaginationComponent],
   templateUrl: './parties.page.html',
-  styleUrl: '../../../../shared/styles/feature-page.css',
+  styleUrls: ['../../../../shared/styles/feature-page.css', './parties.page.css'],
 })
 export class PartiesPageComponent implements OnInit, OnDestroy {
   readonly notifications = inject(NotificationService);
@@ -164,6 +164,27 @@ export class PartiesPageComponent implements OnInit, OnDestroy {
     this.page = change.page;
     this.pageSize = change.pageSize;
     this.loadRows();
+  }
+
+  partyInitial(displayName: string): string {
+    return displayName.trim().charAt(0).toLocaleUpperCase() || '?';
+  }
+
+  partyTypeLabel(party: Party): string {
+    if (party.isCustomer && party.isSupplier) return 'Customer & supplier';
+    return party.isCustomer ? 'Customer' : 'Supplier';
+  }
+
+  partyTypeClass(party: Party): string {
+    return party.isCustomer && party.isSupplier
+      ? 'party-kind-combined'
+      : party.isCustomer
+        ? 'party-kind-customer'
+        : 'party-kind-supplier';
+  }
+
+  loyaltyPointsLabel(value: number): string {
+    return value.toLocaleString();
   }
 
   private loadCurrencyOptions(): void {

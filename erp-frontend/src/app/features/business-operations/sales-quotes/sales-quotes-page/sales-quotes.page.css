@@ -118,6 +118,61 @@
   font-size: 10px;
 }
 
+.quote-create-button {
+  min-width: 122px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.sales-quote-list-table {
+  min-width: 1000px;
+  table-layout: auto;
+}
+
+.quote-number,
+.quote-customer {
+  display: block;
+  color: var(--text-strong);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.quote-meta {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.quote-total {
+  color: var(--text-strong) !important;
+  font-size: 11px !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.quote-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.quote-actions .table-action {
+  min-height: 30px;
+  margin: 0;
+  padding: 0 9px;
+  white-space: nowrap;
+}
+
+.quote-actions .table-action i {
+  margin-right: 5px;
+}
+
 .table-panel {
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--border));
@@ -279,6 +334,33 @@
   border: 1px solid color-mix(in srgb, #ba8a3c 24%, transparent);
   border-radius: 999px;
   font-weight: 700;
+}
+
+@media (min-width: 701px) {
+  :host .table-scroll:has(> .sales-quote-list-table) {
+    overflow-x: auto;
+  }
+
+  :host .table-scroll > table.sales-quote-list-table {
+    min-width: 1000px;
+    table-layout: auto;
+  }
+
+  :host .sales-quote-list-table :is(th, td):last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+
+  :host .sales-quote-list-table thead th:last-child {
+    z-index: 2;
+    background: var(--surface-muted);
+  }
+
+  :host .sales-quote-list-table tbody tr:hover td:last-child {
+    background: color-mix(in srgb, var(--accent-soft) 38%, var(--surface));
+  }
 }
 
 @media (max-width: 600px) {

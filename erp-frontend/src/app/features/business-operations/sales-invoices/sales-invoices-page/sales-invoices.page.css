@@ -277,8 +277,40 @@
   text-align: right;
 }
 
-:host .sales-invoice-list-table .action-cell > .sales-invoice-actions {
+.invoice-create-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.invoice-list-primary,
+.invoice-list-total {
+  display: block;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.invoice-list-meta {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+
+.sales-invoice-actions {
   flex-wrap: nowrap;
+  gap: 5px;
+}
+
+.sales-invoice-actions .table-action {
+  min-height: 30px;
+  margin: 0;
+  padding: 0 9px;
+  white-space: nowrap;
 }
 
 @media (min-width: 701px) {
@@ -287,8 +319,38 @@
   }
 
   :host .table-scroll > table.sales-invoice-list-table {
-    min-width: 1160px;
-    table-layout: auto;
+    min-width: 940px;
+    table-layout: fixed;
+  }
+
+  :host .sales-invoice-list-table th:nth-child(1),
+  :host .sales-invoice-list-table td:nth-child(1) {
+    width: 125px;
+  }
+
+  :host .sales-invoice-list-table th:nth-child(2),
+  :host .sales-invoice-list-table td:nth-child(2) {
+    width: 180px;
+  }
+
+  :host .sales-invoice-list-table th:nth-child(3),
+  :host .sales-invoice-list-table td:nth-child(3) {
+    width: 115px;
+  }
+
+  :host .sales-invoice-list-table th:nth-child(4),
+  :host .sales-invoice-list-table td:nth-child(4) {
+    width: 230px;
+  }
+
+  :host .sales-invoice-list-table th:nth-child(5),
+  :host .sales-invoice-list-table td:nth-child(5) {
+    width: 100px;
+  }
+
+  :host .sales-invoice-list-table th:nth-child(6),
+  :host .sales-invoice-list-table td:nth-child(6) {
+    width: 190px;
   }
 
   :host .sales-invoice-list-table :is(th, td):last-child {
@@ -300,6 +362,10 @@
 
   :host .sales-invoice-list-table thead th:last-child {
     z-index: 2;
+    background: var(--surface-muted);
+  }
+
+  :host .sales-invoice-list-table tbody tr:hover td:last-child {
     background: var(--surface-muted);
   }
 }

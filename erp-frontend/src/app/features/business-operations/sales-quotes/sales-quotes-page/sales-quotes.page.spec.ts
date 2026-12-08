@@ -49,6 +49,21 @@ describe('SalesQuotesPageComponent validation', () => {
     expect(router.navigateByUrl).toHaveBeenNthCalledWith(2, '/sales-quotes/12/edit');
   });
 
+  it('resolves customer identity and formats quote totals for the index', () => {
+    const { page } = createPage();
+    page.customers = [{
+      id: 7,
+      partyNo: 'C-007',
+      displayName: 'Northwind Traders',
+      isCustomer: true,
+    }];
+
+    expect(page.getCustomerName(7)).toBe('Northwind Traders');
+    expect(page.getCustomerNumber(7)).toBe('C-007');
+    expect(page.getCustomerName(99)).toBe('Customer #99');
+    expect(page.formatQuoteTotal('157.5')).toBe('157.50');
+  });
+
   it('shows field-level errors and does not save invalid quote details', () => {
     const { page, service, validation } = createPage();
     page.lines = [{

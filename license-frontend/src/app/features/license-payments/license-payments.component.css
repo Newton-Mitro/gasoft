@@ -1,0 +1,14 @@
+.payment-toolbar { flex-wrap: wrap; }
+.payment-status-filter { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 9px; }
+.payment-status-filter select { min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text-strong); font-size: 10px; }
+.transaction-id { color: var(--text-strong); font-size: 10px; font-weight: 700; white-space: nowrap; }
+.payment-amount { color: var(--text-strong); font-weight: 700; white-space: nowrap; }
+.status-completed { background: var(--success-soft); color: var(--success-text); }
+.status-initiated { background: var(--warning-soft); color: var(--warning-text); }
+.status-failed, .status-cancelled, .status-requiresreview { background: var(--error-soft); color: var(--error-text); }
+
+@media (max-width: 720px) {
+  .payment-toolbar { align-items: stretch; }
+  .payment-toolbar .search-field { width: 100%; }
+  .payment-toolbar .result-count { width: 100%; }
+}

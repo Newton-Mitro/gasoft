@@ -1,4 +1,5 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ApiService } from '../../../../core/api.service';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { combineLatest, Subscription } from 'rxjs';
 import { BusinessService } from '../../data-access/business.service';
@@ -14,6 +15,13 @@ import { NotificationService } from '../../../../shared/services/notification.se
 
 const DOCUMENT_OPTIONS = ['parties', 'currencies', 'accounts', 'taxCodes'];
 const POSTING_OPTIONS = ['journals', 'periods', 'accounts'];
+
+interface CustomerOption {
+  id: number;
+  partyNo: string;
+  displayName: string;
+  isCustomer: boolean;
+}
 
 @Component({
   selector: 'app-sales-invoices-page',
@@ -40,6 +48,7 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
   page = 1;
   pageSize = 25;
   totalPages = 0;
+  customers: CustomerOption[] = [];
   form: Record<string, unknown> = {};
   options: Record<string, Choice[]> = {};
   documentLines: DocumentLineForm[] = [];
@@ -59,6 +68,7 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
     private readonly route: ActivatedRoute,
     private readonly router: Router,
     private readonly invoices: SalesInvoiceService,
+    private readonly api: ApiService,
     private readonly business: BusinessService,
     private readonly optionData: OptionDataService,
     private readonly changeDetector: ChangeDetectorRef,
@@ -84,6 +94,7 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
         this.loadOptions(DOCUMENT_OPTIONS);
         this.loadRecord();
       } else {
+        this.loadCustomers();
         this.loadRows();
       }
     });
@@ -197,6 +208,15 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
     return this.formatNumber(Number(line.quantity) * Number(line.unitPrice));
   }
 
+  getCustomerName(customerId: number): string {
+    return this.customers.find(customer => customer.id === customerId)?.displayName ??
+      `Customer #${customerId}`;
+  }
+
+  getCustomerNumber(customerId: number): string | null {
+    return this.customers.find(customer => customer.id === customerId)?.partyNo ?? null;
+  }
+
   taxCodeLabel(line: SalesInvoiceLine): string {
     const components = line.taxComponents?.map(component => component.code);
     if (components?.length) return components.join(' + ');
@@ -299,6 +319,19 @@ export class SalesInvoicesPageComponent implements OnInit, OnDestroy {
         },
       });
     }
+  }
+
+  private loadCustomers(): void {
+    this.api.get<unknown>('/api/v1/parties/', false).subscribe({
+      next: result => {
+        this.customers = Array.isArray(result) ? result.filter(isCustomerOption) : [];
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.notifications.error(errorMessage(error, 'Could not load invoice customer details.'));
+        this.changeDetector.markForCheck();
+      },
+    });
   }
 
   private loadRows(): void {
@@ -413,4 +446,11 @@ function isDateOnly(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+}
+
+function isCustomerOption(value: unknown): value is CustomerOption {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return Number.isSafeInteger(row['id']) && typeof row['partyNo'] === 'string' &&
+    typeof row['displayName'] === 'string' && row['isCustomer'] === true;
 }

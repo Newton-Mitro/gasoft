@@ -35,6 +35,24 @@ public sealed record PlatformTenantLicenseDto(
     string TenantSlug,
     TenantLicenseSummaryDto License);
 
+public sealed record PlatformLicensePaymentDto(
+    long Id,
+    long TenantId,
+    string TenantName,
+    string TenantSlug,
+    long UserId,
+    string TransactionId,
+    string PlanCode,
+    string PlanName,
+    string BillingTerm,
+    decimal Amount,
+    string CurrencyCode,
+    string Status,
+    string? GatewayTransactionId,
+    string? ValidationId,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
 public sealed record AssignTenantLicenseRequest(
     string PlanCode,
     string? Term,

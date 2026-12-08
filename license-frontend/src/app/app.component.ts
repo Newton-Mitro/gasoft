@@ -30,6 +30,9 @@ import { LicenseApplicationSwitcherComponent } from './shared/application-switch
             <a routerLink="/workspaces" routerLinkActive="active">
               <span class="nav-icon" aria-hidden="true">▣</span> Workspaces
             </a>
+            <a routerLink="/payments" routerLinkActive="active">
+              <span class="nav-icon" aria-hidden="true">▤</span> Payments
+            </a>
             <a routerLink="/plans" routerLinkActive="active">
               <span class="nav-icon" aria-hidden="true">◇</span> Plans &amp; pricing
             </a>

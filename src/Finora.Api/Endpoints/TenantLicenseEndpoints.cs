@@ -130,6 +130,25 @@ public static class TenantLicenseEndpoints
         })
         .WithName("GetPlatformTenantLicensesPage");
 
+        platformLicenses.MapGet("/payments/page", async (
+            ITenantLicenseService licenses,
+            CancellationToken cancellationToken,
+            int page = 1,
+            int pageSize = 25,
+            string? search = null,
+            string? status = null) =>
+        {
+            if (page < 1 || pageSize is < 1 or > 100)
+                return Results.BadRequest(new { error = "Page must be positive and page size must be between 1 and 100." });
+            if (search?.Length > 120)
+                return Results.BadRequest(new { error = "Search must be no more than 120 characters." });
+            if (status?.Length > 20)
+                return Results.BadRequest(new { error = "Status must be no more than 20 characters." });
+            return Results.Ok(await licenses.GetPlatformLicensePaymentsPageAsync(
+                page, pageSize, search, status, cancellationToken));
+        })
+        .WithName("GetPlatformLicensePaymentsPage");
+
         platformLicenses.MapPut("/tenants/{tenantId:long}", async (
             long tenantId,
             AssignTenantLicenseRequest request,
