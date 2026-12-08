@@ -137,6 +137,46 @@ public sealed class TenantLicenseServiceTests
     }
 
     [Fact]
+    public async Task PlanUpdateChangesCatalogValuesAndWritesAuditRecord()
+    {
+        await using var db = CreateContext();
+        await TenantLicenseTestData.SeedCatalogAsync(db);
+        var service = CreateService(db, Utc(2026, 1, 1));
+
+        var updated = await service.UpdatePlanAsync(
+            "STARTER",
+            34,
+            new UpdateLicensePlanRequest("Starter Plus", 5, 10, null, false),
+            CancellationToken.None);
+
+        Assert.Equal("Starter Plus", updated.Name);
+        Assert.Equal(5, updated.MaxCompanies);
+        Assert.Equal(10, updated.MaxActiveMembers);
+        Assert.False(updated.IsAvailable);
+        var audit = await db.AuditLogs.IgnoreQueryFilters()
+            .SingleAsync(item => item.Action == "LicensePlanUpdated");
+        Assert.Equal("STARTER", audit.EntityId);
+        Assert.Contains("\"maxCompanies\":5", audit.DetailsJson);
+    }
+
+    [Fact]
+    public async Task PlanUpdateCannotDisableTrialOrSetInvalidTrialDuration()
+    {
+        await using var db = CreateContext();
+        await TenantLicenseTestData.SeedCatalogAsync(db);
+        var service = CreateService(db, Utc(2026, 1, 1));
+
+        var exception = await Assert.ThrowsAsync<LicenseAssignmentValidationException>(
+            () => service.UpdatePlanAsync(
+                "TRIAL",
+                34,
+                new UpdateLicensePlanRequest("Trial", 2, 2, 14, false),
+                CancellationToken.None));
+
+        Assert.Contains("isAvailable", exception.Errors.Keys);
+    }
+
+    [Fact]
     public async Task MonthlyRenewalExtendsFromFutureExpiryAndClampsMonthEnd()
     {
         await using var db = CreateContext();

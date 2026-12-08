@@ -26,4 +26,9 @@ public interface ITenantLicenseService
         long actorUserId,
         UpdateLicensePlanPricingRequest request,
         CancellationToken cancellationToken);
+    Task<LicensePlanDto> UpdatePlanAsync(
+        string planCode,
+        long actorUserId,
+        UpdateLicensePlanRequest request,
+        CancellationToken cancellationToken);
 }

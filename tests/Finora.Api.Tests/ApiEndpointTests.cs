@@ -210,6 +210,61 @@ public sealed class ApiEndpointTests : IClassFixture<ApiTestFactory>
     }
 
     [Fact]
+    public async Task TenantLicensePlans_ReturnsEveryAvailablePlanToWorkspaceAdmins()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            foreach (var (code, name, billingTerm) in new[]
+            {
+                ("BUSINESS", "Business", "MonthlyOrAnnual"),
+                ("ENTERPRISE", "Enterprise", "Contract"),
+                ("FREE", "Free", "Perpetual"),
+                ("LEGACY", "Legacy", "Perpetual"),
+                ("STARTER", "Starter", "MonthlyOrAnnual"),
+                ("TRIAL", "Trial", "Trial")
+            })
+            {
+                if (!db.LicensePlans.Any(plan => plan.Code == code))
+                {
+                    db.LicensePlans.Add(new LicensePlan
+                    {
+                        Code = code,
+                        Name = name,
+                        BillingTerm = billingTerm,
+                        IsAvailable = true
+                    });
+                }
+            }
+
+            if (!db.LicensePlans.Any(plan => plan.Code == "HIDDEN"))
+            {
+                db.LicensePlans.Add(new LicensePlan
+                {
+                    Code = "HIDDEN",
+                    Name = "Hidden",
+                    BillingTerm = "Perpetual",
+                    IsAvailable = false
+                });
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new("Bearer", CreateToken(10, 100, "Owner"));
+
+        var response = await client.GetAsync("/api/v1/tenant/license/plans");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadAsStringAsync();
+        foreach (var code in new[] { "BUSINESS", "ENTERPRISE", "FREE", "LEGACY", "STARTER", "TRIAL" })
+            Assert.Contains($"\"code\":\"{code}\"", json);
+        Assert.DoesNotContain("\"code\":\"HIDDEN\"", json);
+    }
+
+    [Fact]
     public async Task TenantLicenseSummary_RequiresActiveWorkspaceMembership()
     {
         var client = _factory.CreateClient();

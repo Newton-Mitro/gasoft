@@ -1856,7 +1856,6 @@ img.account-auth-mark { display: block; width: 70px; height: 48px; margin: 0 aut
     display: flex;
     justify-content: flex-end;
     background: color-mix(in srgb, var(--accent-dark) 62%, transparent);
-    backdrop-filter: blur(5px);
   }
   .cart-drawer {
     display: flex;
@@ -1872,10 +1871,10 @@ img.account-auth-mark { display: block; width: 70px; height: 48px; margin: 0 aut
     box-shadow: -22px 0 60px color-mix(in srgb, var(--text-strong) 20%, transparent);
     color: var(--text);
   }
-  .cart-drawer-backdrop-enter { animation: cart-drawer-backdrop-in .22s ease-out both; }
-  .cart-drawer-backdrop-leave { animation: cart-drawer-backdrop-out .3s ease-in both; }
-  .cart-drawer-enter { animation: cart-drawer-in .28s cubic-bezier(.2, .75, .25, 1) both; }
-  .cart-drawer-leave { animation: cart-drawer-out .28s cubic-bezier(.55, 0, .8, .45) both; }
+  .cart-drawer-backdrop-enter { animation: cart-drawer-backdrop-in .22s ease-out both; will-change: opacity; }
+  .cart-drawer-backdrop-leave { animation: cart-drawer-backdrop-out .24s cubic-bezier(.4, 0, .2, 1) both; will-change: opacity; }
+  .cart-drawer-enter { animation: cart-drawer-in .28s cubic-bezier(.2, .75, .25, 1) both; will-change: transform; }
+  .cart-drawer-leave { animation: cart-drawer-out .24s cubic-bezier(.4, 0, .2, 1) both; will-change: transform; }
   .cart-drawer-header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 15px; overflow: hidden; padding: 18px 16px; border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--border)); border-radius: 18px; background: radial-gradient(ellipse at 8% 100%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%), linear-gradient(120deg, var(--surface-muted), color-mix(in srgb, var(--surface) 72%, var(--accent-soft))); box-shadow: 0 8px 24px color-mix(in srgb, var(--text-strong) 5%, transparent); }
   .cart-drawer-title-group { position: relative; z-index: 1; display: flex; min-width: 0; align-items: center; gap: 12px; }
   .cart-drawer-mark { display: grid; width: 46px; height: 46px; flex: 0 0 auto; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border)); border-radius: 15px; background: color-mix(in srgb, var(--surface) 82%, var(--accent-soft)); color: var(--accent-text); box-shadow: 0 7px 16px color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -2049,6 +2048,6 @@ img.account-auth-mark { display: block; width: 70px; height: 48px; margin: 0 aut
   }
   @keyframes cart-drawer-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
   @keyframes cart-drawer-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
-  @keyframes cart-drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
-  @keyframes cart-drawer-out { from { transform: translateX(0); } to { transform: translateX(100%); } }
+  @keyframes cart-drawer-in { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+  @keyframes cart-drawer-out { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
 }

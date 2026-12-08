@@ -10,6 +10,7 @@ import {
   LicensePlan,
   PagedResult,
   PlatformTenantLicense,
+  UpdatePlanRequest,
   UpdatePricingRequest,
 } from '../../core/license-admin.service';
 
@@ -46,10 +47,13 @@ export class AdminDashboardComponent implements OnInit, OnChanges {
   searchTerm = '';
   selectedTenant = signal<PlatformTenantLicense | null>(null);
   pricingPlan = signal<LicensePlan | null>(null);
+  editingPlan = signal<LicensePlan | null>(null);
   savingAssignment = signal(false);
   savingPricing = signal(false);
+  savingPlan = signal(false);
   assignment = this.emptyAssignment();
   pricing = this.emptyPricing();
+  planForm = this.emptyPlanForm();
 
   constructor() {
     this.workspaceSearchChanges.pipe(
@@ -275,6 +279,50 @@ export class AdminDashboardComponent implements OnInit, OnChanges {
     });
   }
 
+  openPlanEditor(plan: LicensePlan): void {
+    this.editingPlan.set(plan);
+    this.planForm = {
+      name: plan.name,
+      maxCompanies: plan.maxCompanies,
+      maxActiveMembers: plan.maxActiveMembers,
+      trialDays: plan.trialDays,
+      isAvailable: plan.isAvailable,
+    };
+    this.actionError.set('');
+    this.notice.set('');
+  }
+
+  closePlanEditor(): void {
+    if (!this.savingPlan()) this.editingPlan.set(null);
+  }
+
+  savePlan(): void {
+    const plan = this.editingPlan();
+    if (!plan) return;
+    const request: UpdatePlanRequest = {
+      name: this.planForm.name.trim(),
+      maxCompanies: this.planForm.maxCompanies,
+      maxActiveMembers: this.planForm.maxActiveMembers,
+      trialDays: plan.code === 'TRIAL' ? this.planForm.trialDays : null,
+      isAvailable: this.planForm.isAvailable,
+    };
+
+    this.savingPlan.set(true);
+    this.actionError.set('');
+    this.licensing.updatePlan(plan.code, request).subscribe({
+      next: updated => {
+        this.plans.update(items => items.map(item => item.code === updated.code ? updated : item));
+        this.editingPlan.set(null);
+        this.savingPlan.set(false);
+        this.notice.set(`${updated.name} plan updated.`);
+      },
+      error: error => {
+        this.actionError.set(this.errorMessage(error, 'Could not update this plan.'));
+        this.savingPlan.set(false);
+      },
+    });
+  }
+
   usage(value: number, limit: number | null): string {
     return `${value} / ${limit === null ? 'Unlimited' : limit}`;
   }
@@ -364,6 +412,22 @@ export class AdminDashboardComponent implements OnInit, OnChanges {
       monthlyPriceMinorUnits: null,
       annualPriceMinorUnits: null,
       priceCurrencyCode: '',
+    };
+  }
+
+  private emptyPlanForm(): {
+    name: string;
+    maxCompanies: number | null;
+    maxActiveMembers: number | null;
+    trialDays: number | null;
+    isAvailable: boolean;
+  } {
+    return {
+      name: '',
+      maxCompanies: null,
+      maxActiveMembers: null,
+      trialDays: null,
+      isAvailable: false,
     };
   }
 }

@@ -1,0 +1,231 @@
+<main class="billing-page">
+  <header class="page-heading">
+    <div class="page-heading-copy">
+      <p class="eyebrow">WORKSPACE <span aria-hidden="true">/</span> BILLING</p>
+      <h1><i class="page-heading-icon fa-solid fa-credit-card" aria-hidden="true"></i>Plan &amp; billing</h1>
+      <p class="page-description">Choose the right plan for your team and manage your workspace subscription.</p>
+    </div>
+    <div class="secure-note">
+      <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+      <span>Secure checkout<br /><strong>Powered by SSLCOMMERZ</strong></span>
+    </div>
+  </header>
+
+  @if (error) {
+    <div class="alert error" role="alert">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span>{{ error }}</span>
+    </div>
+  }
+
+  @if (summary; as currentLicense) {
+    <section class="current-license panel" aria-label="Current license">
+      <div class="current-plan">
+        <span class="current-plan-icon"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span>
+        <div class="current-plan-copy">
+          <p class="eyebrow">CURRENT PLAN</p>
+          <strong>{{ currentLicense.planName }}</strong>
+          <span class="license-status">{{ currentLicense.status }}</span>
+        </div>
+      </div>
+      <div class="license-metric">
+        <span>Companies</span>
+        <strong>{{ currentLicense.companyUsage }} <small>/ {{ limitsLabel(currentLicense.companyLimit) }}</small></strong>
+      </div>
+      <div class="license-metric">
+        <span>Active members</span>
+        <strong>{{ currentLicense.activeMemberUsage }} <small>/ {{ limitsLabel(currentLicense.activeMemberLimit) }}</small></strong>
+      </div>
+      <div class="license-metric">
+        <span>License renewal</span>
+        <strong>{{ currentLicense.expiresAt ? (currentLicense.expiresAt | date: 'mediumDate') : 'No expiry' }}</strong>
+      </div>
+    </section>
+  }
+
+  @if (payment; as latestPayment) {
+    <section class="payment-result panel" aria-live="polite">
+      <span class="payment-icon"><i class="fa-solid fa-receipt" aria-hidden="true"></i></span>
+      <div class="payment-copy">
+        <p class="eyebrow">PAYMENT STATUS</p>
+        <strong>{{ latestPayment.status }}</strong>
+        <span>{{ latestPayment.planCode }} · {{ latestPayment.billingTerm }} · {{ amountLabel(latestPayment.amount, latestPayment.currencyCode) }}</span>
+      </div>
+      @if (latestPayment.status === 'Initiated' || statusLoading) {
+        <button class="button secondary" type="button" (click)="refreshPaymentStatus()" [disabled]="statusLoading">
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          {{ statusLoading ? 'Checking…' : 'Refresh status' }}
+        </button>
+      }
+    </section>
+  }
+
+  <section class="plans-section" aria-labelledby="plans-heading">
+    <div class="plans-heading">
+      <div>
+        <p class="eyebrow">PLANS FOR YOUR WORKSPACE</p>
+        <h2 id="plans-heading">Choose a plan</h2>
+        <p>Compare all available plans. Starter and Business support secure online payment.</p>
+      </div>
+      @if (!loading && !plansError && plans.length) {
+        <span class="plan-count">{{ plans.length }} {{ plans.length === 1 ? 'plan' : 'plans' }} available</span>
+      }
+    </div>
+
+    @if (loading) {
+      <div class="loading-card"><span class="spinner" aria-hidden="true"></span>Loading available plans…</div>
+    } @else if (plansError) {
+      <section class="panel plan-message" role="alert">
+        <span class="message-icon error-icon"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span>
+        <div>
+          <h3>Plans couldn’t be loaded</h3>
+          <p>{{ plansError }}</p>
+        </div>
+        <button class="button secondary" type="button" (click)="retryLoadPlans()" [disabled]="loading">
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>Try again
+        </button>
+      </section>
+    } @else if (plans.length === 0) {
+      <section class="panel plan-message">
+        <span class="message-icon"><i class="fa-solid fa-tags" aria-hidden="true"></i></span>
+        <div>
+          <h3>No license plans are available</h3>
+          <p>Ask your platform administrator to activate plans in license settings.</p>
+        </div>
+      </section>
+    } @else {
+      <div class="billing-layout">
+        <div class="plan-list" aria-label="Available license plans">
+          @for (plan of plans; track plan.code) {
+            <article
+              class="plan-card panel"
+              [class.selected]="selectedPlanCode === plan.code"
+            >
+              <span class="plan-card-top">
+                <span>
+                  <span class="plan-code">{{ plan.code }}</span>
+                  <span class="plan-title">{{ plan.name }}</span>
+                </span>
+                @if (summary?.planCode === plan.code) {
+                  <span class="plan-card-badge">Current plan</span>
+                } @else if (selectedPlanCode === plan.code) {
+                  <span class="selection-indicator" aria-hidden="true">
+                    <i class="fa-solid fa-check"></i>
+                  </span>
+                }
+              </span>
+              <span class="plan-limits">
+                <span><i class="fa-solid fa-building" aria-hidden="true"></i>{{ limitsLabel(plan.maxCompanies) }} companies</span>
+                <span><i class="fa-solid fa-user-group" aria-hidden="true"></i>{{ limitsLabel(plan.maxActiveMembers) }} active members</span>
+              </span>
+              @if (isCheckoutPlan(plan)) {
+                <span class="plan-price-grid">
+                  <span class="plan-price" [class.selected-term]="selectedPlanCode === plan.code && term === 'Monthly'">
+                    <small>Monthly</small>
+                    <strong>{{ priceLabel(plan.monthlyPriceMinorUnits, plan.priceCurrencyCode) }}</strong>
+                  </span>
+                  <span class="plan-price" [class.selected-term]="selectedPlanCode === plan.code && term === 'Annual'">
+                    <small>Annual</small>
+                    <strong>{{ priceLabel(plan.annualPriceMinorUnits, plan.priceCurrencyCode) }}</strong>
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  class="button secondary plan-select-button"
+                  [attr.aria-pressed]="selectedPlanCode === plan.code"
+                  (click)="selectPlan(plan)"
+                >
+                  {{ selectedPlanCode === plan.code ? 'Selected for checkout' : 'Choose this plan' }}
+                </button>
+              } @else {
+                <div class="plan-nonpurchase">
+                  <strong>{{ planCategoryLabel(plan) }}</strong>
+                  <p>{{ planAvailabilityDetails(plan) }}</p>
+                </div>
+              }
+            </article>
+          }
+        </div>
+
+        @if (selectedPlan; as plan) {
+          <section class="panel checkout-panel" aria-labelledby="checkout-heading">
+            <div class="checkout-heading">
+              <span class="checkout-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
+              <div>
+                <p class="eyebrow">SECURE CHECKOUT</p>
+                <h2 id="checkout-heading">Billing details</h2>
+              </div>
+            </div>
+
+            <div class="selected-summary">
+              <div>
+                <span>Selected plan</span>
+                <strong>{{ plan.name }} · {{ term }}</strong>
+              </div>
+              <div class="due-today">
+                <span>Due today</span>
+                <strong>{{ priceLabel(selectedPrice, plan.priceCurrencyCode) }}</strong>
+              </div>
+            </div>
+
+            <label class="billing-field term-field" for="billing-term">
+              <span>Billing term</span>
+              <select appSearchableSelect id="billing-term" name="term" aria-label="Billing term" [(ngModel)]="term">
+                <option value="Monthly" [disabled]="plan.monthlyPriceMinorUnits === null">Monthly</option>
+                <option value="Annual" [disabled]="plan.annualPriceMinorUnits === null">Annual</option>
+              </select>
+            </label>
+
+            @if (priceUnavailableMessage; as message) {
+              <p class="price-unavailable" role="status">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>{{ message }}
+              </p>
+            }
+
+            <form #checkoutForm="ngForm" class="checkout-form" (ngSubmit)="purchase()">
+              <div class="field-grid billing-fields">
+                <label class="billing-field">
+                  <span>Full name</span>
+                  <app-input id="customer-name" name="customerName" autocomplete="name" [(ngModel)]="customerName" required maxlength="50" />
+                </label>
+                <label class="billing-field">
+                  <span>Email address</span>
+                  <app-input id="customer-email" name="email" type="email" autocomplete="email" [(ngModel)]="customer.email" required maxlength="50" />
+                </label>
+                <label class="billing-field">
+                  <span>Phone number</span>
+                  <app-input id="customer-phone" name="phone" type="tel" autocomplete="tel" [(ngModel)]="customer.phone" required maxlength="20" />
+                </label>
+                <label class="billing-field field-wide">
+                  <span>Billing address</span>
+                  <app-input id="customer-address" name="address" autocomplete="address-line1" [(ngModel)]="customer.addressLine1" required maxlength="50" />
+                </label>
+                <label class="billing-field">
+                  <span>City</span>
+                  <app-input id="customer-city" name="city" autocomplete="address-level2" [(ngModel)]="customer.city" required maxlength="50" />
+                </label>
+                <label class="billing-field">
+                  <span>Postal code</span>
+                  <app-input id="customer-postal" name="postalCode" autocomplete="postal-code" [(ngModel)]="customer.postalCode" required maxlength="30" />
+                </label>
+                <label class="billing-field field-wide">
+                  <span>Country</span>
+                  <app-input id="customer-country" name="country" autocomplete="country-name" [(ngModel)]="customer.country" required maxlength="50" />
+                </label>
+              </div>
+
+              <button class="button primary purchase-button" type="submit" [disabled]="!checkoutForm.valid || !canPurchase">
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                {{ submitting ? 'Starting checkout…' : 'Continue to SSLCOMMERZ' }}
+              </button>
+            </form>
+            <p class="payment-note">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              One-time payment for the selected term. Your plan activates after payment verification and won’t renew automatically.
+            </p>
+          </section>
+        }
+      </div>
+    }
+  </section>
+</main>

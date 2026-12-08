@@ -84,6 +84,7 @@ public static class BillingEndpoints
             sslCommerzCallbacks.MapPost($"/{callbackKind}", async (
                 HttpRequest request,
                 ISslCommerzPaymentService service,
+                ITenantLicensePurchaseService licensePurchases,
                 IOptions<SslCommerzOptions> options,
                 CancellationToken cancellationToken) =>
             {
@@ -92,15 +93,18 @@ public static class BillingEndpoints
                 var form = await request.ReadFormAsync(cancellationToken);
                 try
                 {
-                    var result = await service.HandleCallbackAsync(
-                        callbackKind,
-                        form.ToDictionary(pair => pair.Key, pair => (string?)pair.Value.ToString()),
-                        cancellationToken);
+                    var values = form.ToDictionary(pair => pair.Key, pair => (string?)pair.Value.ToString());
+                    var transactionId = form["tran_id"].ToString();
+                    var result = transactionId.StartsWith("LIC-", StringComparison.Ordinal)
+                        ? await licensePurchases.HandleCallbackAsync(callbackKind, values, cancellationToken)
+                        : await service.HandleCallbackAsync(callbackKind, values, cancellationToken);
                     if (callbackKind == "ipn")
                         return Results.Ok(new { status = result.Status });
 
                     if (result.RedirectUrl is not null)
                         return Results.Redirect(result.RedirectUrl);
+                    if (transactionId.StartsWith("LIC-", StringComparison.Ordinal))
+                        return Results.Problem("Could not resolve the license payment return URL.", statusCode: 503);
 
                     return RedirectToPos(options.Value.PosReturnUrl, result.Status, result.TransactionId)
                         ?? Results.Problem("The POS return URL is not configured.", statusCode: 503);

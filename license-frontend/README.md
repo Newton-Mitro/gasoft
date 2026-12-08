@@ -19,4 +19,4 @@ The root `compose.yaml` builds and serves this app on port `4400` by default (`L
 
 Configure `LICENSING_PLATFORM_ADMIN_EMAILS` for the API with a comma-separated allowlist. Sign-in also requires an active membership in at least one workspace. The API remains authoritative for both checks and for all license changes.
 
-Prices are stored as minor currency units. Configuring prices does not enable checkout or payment collection.
+Prices are stored as minor currency units. Configure Starter and Business prices in BDT to offer those plans for one-time SSLCOMMERZ checkout from ERP > Administration > Plan & billing. A configured price alone does not collect payment or activate a license; workspace Owners and Admins complete checkout in ERP.

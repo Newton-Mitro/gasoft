@@ -48,6 +48,13 @@ public sealed record UpdateLicensePlanPricingRequest(
     long? AnnualPriceMinorUnits,
     string? PriceCurrencyCode);
 
+public sealed record UpdateLicensePlanRequest(
+    string Name,
+    int? MaxCompanies,
+    int? MaxActiveMembers,
+    int? TrialDays,
+    bool IsAvailable);
+
 public sealed class LicenseLimitExceededException(
     string resource,
     int current,

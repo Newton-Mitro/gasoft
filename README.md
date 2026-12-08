@@ -56,7 +56,7 @@ To use the AI assistant in the Docker setup, install and start Ollama on the hos
 
 Store customer accounts use email verification and password-reset links. In Development, emails are written to `src/Finora.Api/App_Data/logs/mail.log` (and `/app/App_Data/logs/mail.log` in Docker), so account flows can be tested without SMTP. Set `EMAIL_MAILER=smtp` and configure `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT`, `EMAIL_SMTP_USERNAME`, `EMAIL_SMTP_PASSWORD`, and `EMAIL_FROM_ADDRESS` in `.env` to send real emails. Guest checkout remains available without email configuration.
 
-To enable POS or storefront online payments, add your SSLCOMMERZ sandbox `store_id` and `store_passwd` to `.env` as `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD`. Keep `SSLCOMMERZ_SANDBOX=true` while testing and set `SSLCOMMERZ_CALLBACK_BASE_URL` to the public HTTPS origin of the API. SSLCOMMERZ must be able to reach the success, failure, cancellation, and IPN callback routes; a localhost URL is not reachable by the gateway. Customers return to the POS at `POS_URL` and to the standalone storefront at `STOREFRONT_URL`; `APP_URL` remains the main app origin. After changing gateway configuration, restart the API with `docker compose up -d api`.
+To enable POS, storefront, or workspace license payments, add your SSLCOMMERZ sandbox `store_id` and `store_passwd` to `.env` as `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD`. Keep `SSLCOMMERZ_SANDBOX=true` while testing and set `SSLCOMMERZ_CALLBACK_BASE_URL` to the public HTTPS origin of the API. SSLCOMMERZ must be able to reach the success, failure, cancellation, and IPN callback routes; a localhost URL is not reachable by the gateway. Customers return to the POS at `POS_URL` and to the standalone storefront at `STOREFRONT_URL`; `APP_URL` is the main ERP origin used for license-payment returns. To offer license checkout, configure Starter and/or Business monthly or annual prices in BDT in the License Console. Workspace Owners and Admins can then open ERP > Administration > Plan & billing, select a plan and term, and pay through SSLCOMMERZ. License purchases are one-time per term; they activate only after the API verifies the payment callback and do not renew automatically. After changing gateway configuration, restart the API with `docker compose up -d api`.
 
 Stripe can be enabled for each storefront. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `.env`, configure `STRIPE_API_BASE_URL` to the public API origin (default `http://localhost:5035`), and register `POST <API-origin>/api/v1/payments/stripe/webhook` in Stripe for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired` events. Use Stripe test keys and a test webhook secret while developing. In Docker, restart with `docker compose up -d api`; in Store settings, enable Stripe for each store that should offer it. POS payment choices are Cash, physical card swipe, bank transfer, mobile wallet, and Other; SSLCOMMERZ and Stripe checkout are not shown as POS tender choices. Stripe Checkout is hosted by Stripe; the API verifies the session and signed webhook before marking orders paid or posting POS sales. Keep secret keys server-side. For local webhook testing, run `stripe listen --forward-to localhost:5035/api/v1/payments/stripe/webhook` and set its printed signing secret as `STRIPE_WEBHOOK_SECRET`.
 
@@ -280,11 +280,11 @@ npm run test:e2e
 
 The complete stack is running in docker:
 
-ERP: http://localhost:4200
-License console: http://localhost:4400
-Storefront: http://localhost:4301
-POS: http://localhost:4300
-API: http://localhost:5036
+ERP: http://10.77.77.22:4200
+License console: http://10.77.77.22:4400
+Storefront: http://10.77.77.22:4301
+POS: http://10.77.77.22:4300
+API: http://10.77.77.22:5036
 
 Added a native, non-Docker runner:
 
@@ -296,8 +296,10 @@ It starts the API and all four Angular apps. Press Ctrl+C to stop them.
 
 Native URLs:
 
-API: http://localhost:15035
-ERP: http://localhost:14200
-License: http://localhost:14210
-Storefront: http://localhost:14301
-POS: http://localhost:14300
+API: http://10.77.77.22:15035
+ERP: http://10.77.77.22:14200
+License: http://10.77.77.22:14210
+Storefront: http://10.77.77.22:14301
+POS: http://10.77.77.22:14300
+
+Platform license administrators can manage workspaces and the plan catalog from the License console. Open **Plans** at `http://localhost:14210/plans` and select **Edit plan** to update a plan's display name, company/member limits, trial duration, or availability; select **Configure pricing** to update its prices. Plan limits apply to all workspaces using that plan. Plan codes and billing types are fixed, and the Trial plan must stay available for workspace registration.

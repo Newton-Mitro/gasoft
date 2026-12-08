@@ -8,13 +8,14 @@ import {
   LicensePlan,
   PagedResult,
   PlatformTenantLicense,
+  UpdatePlanRequest,
   UpdatePricingRequest,
 } from '../../core/license-admin.service';
 import { AdminDashboardComponent } from './admin-dashboard.component';
 
 describe('AdminDashboardComponent', () => {
   let fixture: ComponentFixture<AdminDashboardComponent>;
-  let service: Pick<LicenseAdminService, 'getTenants' | 'getTenantsPage' | 'getPlans' | 'assignLicense' | 'updatePricing'>;
+  let service: Pick<LicenseAdminService, 'getTenants' | 'getTenantsPage' | 'getPlans' | 'assignLicense' | 'updatePricing' | 'updatePlan'>;
   const tenant: PlatformTenantLicense = {
     tenantId: 7,
     tenantName: 'Northwind',
@@ -63,6 +64,7 @@ describe('AdminDashboardComponent', () => {
       getPlans: vi.fn(() => of([plan])),
       assignLicense: vi.fn((_tenantId: number, _request: AssignLicenseRequest) => of(tenant)),
       updatePricing: vi.fn((_planCode: string, _request: UpdatePricingRequest) => of(plan)),
+      updatePlan: vi.fn((_planCode: string, _request: UpdatePlanRequest) => of({ ...plan, name: 'Starter Plus', maxCompanies: 5 })),
     };
     TestBed.configureTestingModule({
       imports: [AdminDashboardComponent],
@@ -139,6 +141,35 @@ describe('AdminDashboardComponent', () => {
     expect(text).toContain('Starter');
     expect(text).toContain('Configure pricing');
     expect(text).not.toContain('Northwind');
+  });
+
+  it('updates plan name and limits from the plan editor', () => {
+    fixture.componentRef.setInput('page', 'plans');
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    const editButton = Array.from(buttons)
+      .find(button => button.textContent?.trim() === 'Edit plan');
+    expect(editButton).toBeDefined();
+    editButton?.click();
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    expect(fixture.nativeElement.textContent).toContain('Edit Starter');
+    component.planForm.name = 'Starter Plus';
+    component.planForm.maxCompanies = 5;
+    component.planForm.maxActiveMembers = 10;
+    component.savePlan();
+
+    expect(service.updatePlan).toHaveBeenCalledWith('STARTER', {
+      name: 'Starter Plus',
+      maxCompanies: 5,
+      maxActiveMembers: 10,
+      trialDays: null,
+      isAvailable: true,
+    });
+    expect(component.editingPlan()).toBeNull();
+    expect(component.plans()[0].name).toBe('Starter Plus');
+    expect(component.notice()).toContain('Starter Plus plan updated');
   });
 
   it('submits the selected paid term and custom limit override', () => {

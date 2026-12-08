@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Finora.Application.Abstractions;
+using Finora.Application.Billing;
 using Finora.Application.Licensing;
+using Finora.Infrastructure.Payments;
 
 namespace Finora.Api.Endpoints;
 
@@ -23,6 +25,78 @@ public static class TenantLicenseEndpoints
         })
         .RequireAuthorization()
         .WithName("GetTenantLicense");
+
+        app.MapGet("/api/v1/tenant/license/plans", async (
+            HttpContext context,
+            ITenantUserService users,
+            ITenantLicenseService licenses,
+            CancellationToken cancellationToken) =>
+        {
+            if (!long.TryParse(context.User.FindFirstValue("tenant_id"), out var tenantId) ||
+                !long.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+                return Results.Unauthorized();
+            var role = await users.GetActiveMembershipRoleAsync(tenantId, userId, cancellationToken);
+            if (role is not ("Owner" or "Admin")) return Results.Forbid();
+            var plans = await licenses.GetPlansAsync(cancellationToken);
+            return Results.Ok(plans.Where(plan => plan.IsAvailable));
+        })
+        .RequireAuthorization()
+        .WithName("GetAvailableTenantLicensePlans");
+
+        app.MapPost("/api/v1/tenant/license/payments/sslcommerz", async (
+            HttpContext context,
+            StartTenantLicensePaymentRequest request,
+            ITenantUserService users,
+            ITenantLicensePurchaseService purchases,
+            CancellationToken cancellationToken) =>
+        {
+            if (!long.TryParse(context.User.FindFirstValue("tenant_id"), out var tenantId) ||
+                !long.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+                return Results.Unauthorized();
+            var role = await users.GetActiveMembershipRoleAsync(tenantId, userId, cancellationToken);
+            if (role is not ("Owner" or "Admin")) return Results.Forbid();
+            try
+            {
+                return Results.Ok(await purchases.StartAsync(tenantId, userId, request, cancellationToken));
+            }
+            catch (SslCommerzPaymentValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors.ToDictionary());
+            }
+            catch (SslCommerzGatewayUnavailableException exception)
+            {
+                return Results.Problem(exception.Message, statusCode: 503);
+            }
+            catch (SslCommerzGatewayException exception)
+            {
+                return Results.Problem(exception.Message, statusCode: 502);
+            }
+            catch (LicensePlanNotFoundException exception)
+            {
+                return Results.NotFound(new { error = exception.Message });
+            }
+        })
+        .RequireAuthorization()
+        .AddEndpointFilterFactory(RequestShapeValidationEndpointFilter.Create)
+        .WithName("StartTenantLicensePurchase");
+
+        app.MapGet("/api/v1/tenant/license/payments/{transactionId}", async (
+            string transactionId,
+            HttpContext context,
+            ITenantUserService users,
+            ITenantLicensePurchaseService purchases,
+            CancellationToken cancellationToken) =>
+        {
+            if (!long.TryParse(context.User.FindFirstValue("tenant_id"), out var tenantId) ||
+                !long.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+                return Results.Unauthorized();
+            var role = await users.GetActiveMembershipRoleAsync(tenantId, userId, cancellationToken);
+            if (role is not ("Owner" or "Admin")) return Results.Forbid();
+            var status = await purchases.GetStatusAsync(tenantId, transactionId, cancellationToken);
+            return status is null ? Results.NotFound() : Results.Ok(status);
+        })
+        .RequireAuthorization()
+        .WithName("GetTenantLicensePaymentStatus");
 
         var platformLicenses = app.MapGroup("/api/v1/platform/licenses")
             .RequireAuthorization("PlatformLicenseAdmin")
@@ -113,6 +187,31 @@ public static class TenantLicenseEndpoints
             }
         })
         .WithName("UpdateLicensePlanPricing");
+
+        platformLicenses.MapPut("/plans/{planCode}", async (
+            string planCode,
+            UpdateLicensePlanRequest request,
+            HttpContext context,
+            ITenantLicenseService licenses,
+            CancellationToken cancellationToken) =>
+        {
+            if (!long.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var actorUserId))
+                return Results.Unauthorized();
+            try
+            {
+                return Results.Ok(await licenses.UpdatePlanAsync(
+                    planCode, actorUserId, request, cancellationToken));
+            }
+            catch (LicenseAssignmentValidationException exception)
+            {
+                return Results.ValidationProblem(exception.Errors);
+            }
+            catch (LicensePlanNotFoundException exception)
+            {
+                return Results.NotFound(new { error = exception.Message });
+            }
+        })
+        .WithName("UpdateLicensePlan");
 
         return app;
     }

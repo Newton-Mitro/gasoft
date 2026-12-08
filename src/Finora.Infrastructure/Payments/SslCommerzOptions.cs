@@ -10,4 +10,5 @@ public sealed class SslCommerzOptions
     public string CallbackBaseUrl { get; set; } = "";
     public string PosReturnUrl { get; set; } = "";
     public string CommerceReturnUrl { get; set; } = "";
+    public string LicenseReturnUrl { get; set; } = "";
 }

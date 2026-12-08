@@ -237,7 +237,7 @@
     <div class="panel-heading">
       <div>
         <h2>Plan catalog</h2>
-        <p>Review plan limits and set monthly or annual prices.</p>
+        <p>Edit plan names, capacity limits, availability, trial duration, and pricing.</p>
       </div>
     </div>
     <div class="plan-grid">
@@ -261,7 +261,10 @@
             <div><span>Monthly</span><strong>{{ priceLabel(plan.monthlyPriceMinorUnits, plan.priceCurrencyCode) }}</strong></div>
             <div><span>Annual</span><strong>{{ priceLabel(plan.annualPriceMinorUnits, plan.priceCurrencyCode) }}</strong></div>
           </div>
-          <button type="button" class="button button-outline button-small" (click)="openPricing(plan)">Configure pricing</button>
+          <div class="plan-actions">
+            <button type="button" class="button button-outline button-small" (click)="openPlanEditor(plan)">Edit plan</button>
+            <button type="button" class="button button-outline button-small" (click)="openPricing(plan)">Configure pricing</button>
+          </div>
         </article>
       }
     </div>
@@ -357,6 +360,49 @@
           <button type="button" class="button button-quiet" (click)="closePricing()" [disabled]="savingPricing()">Cancel</button>
           <button type="submit" class="button button-primary" [disabled]="savingPricing()">
             {{ savingPricing() ? 'Saving…' : 'Save pricing' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (editingPlan(); as plan) {
+  <div class="modal-backdrop" (click)="closePlanEditor()">
+    <section class="modal-card modal-narrow" role="dialog" aria-modal="true" aria-labelledby="plan-edit-title" (click)="$event.stopPropagation()">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">PLAN CATALOG · {{ plan.code }}</p>
+          <h2 id="plan-edit-title">Edit {{ plan.name }}</h2>
+        </div>
+        <button type="button" class="icon-close" aria-label="Close dialog" (click)="closePlanEditor()">×</button>
+      </div>
+      @if (actionError()) { <div class="alert error" role="alert">{{ actionError() }}</div> }
+      <form class="editor-form" (ngSubmit)="savePlan()">
+        <label for="edit-plan-name">Plan name</label>
+        <input id="edit-plan-name" name="planName" type="text" maxlength="100" required [(ngModel)]="planForm.name" />
+        <label for="edit-plan-companies">Company limit <span>(leave empty for unlimited)</span></label>
+        <input id="edit-plan-companies" name="maxCompanies" type="number" min="1" step="1" [(ngModel)]="planForm.maxCompanies" />
+        <label for="edit-plan-members">Active-member limit <span>(leave empty for unlimited)</span></label>
+        <input id="edit-plan-members" name="maxActiveMembers" type="number" min="1" step="1" [(ngModel)]="planForm.maxActiveMembers" />
+        @if (plan.code === 'TRIAL') {
+          <label for="edit-plan-trial-days">Trial duration <span>(days, 1–365)</span></label>
+          <input id="edit-plan-trial-days" name="trialDays" type="number" min="1" max="365" step="1" required [(ngModel)]="planForm.trialDays" />
+        }
+        <label class="checkbox-row">
+          <input type="checkbox" name="planAvailable" [(ngModel)]="planForm.isAvailable" [disabled]="plan.code === 'TRIAL'" />
+          Plan is available
+        </label>
+        @if (plan.code === 'TRIAL') {
+          <p class="field-help">Trial must remain available because new workspace registration depends on it.</p>
+        }
+        <p class="field-help">
+          Changes to plan limits apply to all workspaces using this plan. Plan code and billing type are fixed.
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="button button-quiet" (click)="closePlanEditor()" [disabled]="savingPlan()">Cancel</button>
+          <button type="submit" class="button button-primary" [disabled]="savingPlan() || !planForm.name.trim()">
+            {{ savingPlan() ? 'Saving…' : 'Save plan' }}
           </button>
         </div>
       </form>

@@ -263,7 +263,7 @@ public sealed class TenantLicenseService(
             renewalDay = continuesCurrentTerm
                 ? license.RenewalDay ?? startsFrom.Day
                 : now.Day;
-            expiresAt = AddBillingTerm(startsFrom, term!, renewalDay.Value);
+            expiresAt = TenantLicenseBilling.AddTerm(startsFrom, term!, renewalDay.Value);
         }
 
         license.PlanCode = plan.Code;
@@ -377,6 +377,85 @@ public sealed class TenantLicenseService(
         return ToDto(plan);
     }
 
+    public async Task<LicensePlanDto> UpdatePlanAsync(
+        string planCode,
+        long actorUserId,
+        UpdateLicensePlanRequest request,
+        CancellationToken cancellationToken)
+    {
+        var normalizedCode = planCode.Trim().ToUpperInvariant();
+        var plan = await db.LicensePlans.SingleOrDefaultAsync(
+            item => item.Code == normalizedCode,
+            cancellationToken)
+            ?? throw new LicensePlanNotFoundException(normalizedCode);
+        var name = request.Name.Trim();
+        var errors = new Dictionary<string, string[]>();
+        if (name.Length is < 1 or > 100)
+            errors["name"] = ["Plan name is required and must be no more than 100 characters."];
+        if (request.MaxCompanies is <= 0)
+            errors["maxCompanies"] = ["Company limit must be greater than zero or left unlimited."];
+        if (request.MaxActiveMembers is <= 0)
+            errors["maxActiveMembers"] = ["Active-member limit must be greater than zero or left unlimited."];
+        if (plan.Code == "TRIAL")
+        {
+            if (request.TrialDays is <= 0 or > 365)
+                errors["trialDays"] = ["Trial duration must be between 1 and 365 days."];
+            if (!request.IsAvailable)
+                errors["isAvailable"] = ["The Trial plan must remain available for new workspace registrations."];
+            if (request.MaxCompanies is null or <= 0)
+                errors["maxCompanies"] = ["Trial plans must allow at least one company."];
+            if (request.MaxActiveMembers is null or <= 0)
+                errors["maxActiveMembers"] = ["Trial plans must allow at least one active member."];
+        }
+        else if (request.TrialDays.HasValue)
+        {
+            errors["trialDays"] = ["Only Trial plans can have a trial duration."];
+        }
+        if (errors.Count != 0) throw new LicenseAssignmentValidationException(errors);
+
+        var now = timeProvider.GetUtcNow();
+        var previous = new
+        {
+            plan.Name,
+            plan.MaxCompanies,
+            plan.MaxActiveMembers,
+            plan.TrialDays,
+            plan.IsAvailable
+        };
+        plan.Name = name;
+        plan.MaxCompanies = request.MaxCompanies;
+        plan.MaxActiveMembers = request.MaxActiveMembers;
+        plan.TrialDays = request.TrialDays;
+        plan.IsAvailable = request.IsAvailable;
+        db.AuditLogs.Add(new AuditLog
+        {
+            TenantId = currentTenant.TenantId,
+            ActorUserId = actorUserId,
+            Action = "LicensePlanUpdated",
+            EntityType = nameof(LicensePlan),
+            EntityId = plan.Code,
+            DetailsJson = JsonSerializer.Serialize(new
+            {
+                previous = new
+                {
+                    name = previous.Name,
+                    maxCompanies = previous.MaxCompanies,
+                    maxActiveMembers = previous.MaxActiveMembers,
+                    trialDays = previous.TrialDays,
+                    isAvailable = previous.IsAvailable
+                },
+                name = plan.Name,
+                maxCompanies = plan.MaxCompanies,
+                maxActiveMembers = plan.MaxActiveMembers,
+                trialDays = plan.TrialDays,
+                isAvailable = plan.IsAvailable
+            }),
+            CreatedAt = now
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return ToDto(plan);
+    }
+
     private static EffectiveLicense ResolveEffectiveLicense(
         TenantLicense license,
         LicensePlan assignedPlan,
@@ -452,24 +531,6 @@ public sealed class TenantLicenseService(
             "PERPETUAL" => "Perpetual",
             _ => string.Empty
         };
-    }
-
-    private static DateTimeOffset AddBillingTerm(
-        DateTimeOffset startsFrom,
-        string term,
-        int renewalDay)
-    {
-        var months = term == "Monthly" ? 1 : 12;
-        var targetMonth = new DateTimeOffset(
-            startsFrom.Year,
-            startsFrom.Month,
-            1,
-            0,
-            0,
-            0,
-            startsFrom.Offset).AddMonths(months);
-        var day = Math.Min(renewalDay, DateTime.DaysInMonth(targetMonth.Year, targetMonth.Month));
-        return targetMonth.AddDays(day - 1).Add(startsFrom.TimeOfDay);
     }
 
     private static void ValidateOverrides(

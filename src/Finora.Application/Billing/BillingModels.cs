@@ -356,6 +356,24 @@ public sealed record StartSslCommerzPaymentDto(
     string TransactionId,
     string GatewayUrl);
 
+public sealed record StartTenantLicensePaymentRequest(
+    string PlanCode,
+    string Term,
+    string CustomerName,
+    SslCommerzCustomerDetails Customer);
+
+public sealed record StartTenantLicensePaymentDto(
+    string TransactionId,
+    string GatewayUrl);
+
+public sealed record TenantLicensePaymentStatusDto(
+    string TransactionId,
+    string PlanCode,
+    string BillingTerm,
+    decimal Amount,
+    string CurrencyCode,
+    string Status);
+
 public sealed record SslCommerzPaymentStatusDto(
     string Status,
     PosSaleDto? Sale);

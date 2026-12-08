@@ -22,6 +22,42 @@ export interface TenantLicenseSummary {
   daysUntilExpiry: number | null;
 }
 
+export interface TenantLicensePlan {
+  code: string;
+  name: string;
+  maxCompanies: number | null;
+  maxActiveMembers: number | null;
+  billingTerm: string;
+  trialDays: number | null;
+  isAvailable: boolean;
+  monthlyPriceMinorUnits: number | null;
+  annualPriceMinorUnits: number | null;
+  priceCurrencyCode: string | null;
+}
+
+export interface TenantLicensePurchaseRequest {
+  planCode: string;
+  term: 'Monthly' | 'Annual';
+  customerName: string;
+  customer: {
+    email: string;
+    phone: string;
+    addressLine1: string;
+    city: string;
+    postalCode: string;
+    country: string;
+  };
+}
+
+export interface TenantLicensePayment {
+  transactionId: string;
+  planCode: string;
+  billingTerm: string;
+  amount: number;
+  currencyCode: string;
+  status: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TenantLicenseService {
   constructor(private readonly api: ApiService) {}
@@ -29,6 +65,25 @@ export class TenantLicenseService {
   getSummary(): Observable<TenantLicenseSummary> {
     return this.api.get<unknown>(ENDPOINT, false).pipe(
       map(parseTenantLicenseSummary),
+    );
+  }
+
+  getPlans(): Observable<TenantLicensePlan[]> {
+    return this.api.get<TenantLicensePlan[]>(`${ENDPOINT}/plans`, false);
+  }
+
+  startPurchase(request: TenantLicensePurchaseRequest): Observable<{ transactionId: string; gatewayUrl: string }> {
+    return this.api.post<{ transactionId: string; gatewayUrl: string }>(
+      `${ENDPOINT}/payments/sslcommerz`,
+      request,
+      false,
+    );
+  }
+
+  getPaymentStatus(transactionId: string): Observable<TenantLicensePayment> {
+    return this.api.get<TenantLicensePayment>(
+      `${ENDPOINT}/payments/${encodeURIComponent(transactionId)}`,
+      false,
     );
   }
 }

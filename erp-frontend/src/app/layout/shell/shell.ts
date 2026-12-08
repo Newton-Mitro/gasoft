@@ -11,6 +11,7 @@ import { SearchableSelectDirective } from '../../shared/directives/searchable-se
 import { NotificationInboxComponent } from './notification-inbox.component';
 import { AiAssistantComponent } from '../../shared/components/ai-assistant/ai-assistant.component';
 import { appBrandingConfig } from '../../app-branding.config';
+import { ApplicationSwitcherComponent } from '../../shared/components/application-switcher/application-switcher.component';
 
 interface CompanyOption {
   id: number;
@@ -43,6 +44,7 @@ interface NavSection {
     SearchableSelectDirective,
     NotificationInboxComponent,
     AiAssistantComponent,
+    ApplicationSwitcherComponent,
   ],
   styleUrl: './shell.css',
   templateUrl: './shell.html',
@@ -164,6 +166,7 @@ export class Shell {
       label: 'ADMINISTRATION',
       links: [
         { label: 'Company settings', path: '/settings/company', icon: 'fa-gears' },
+        { label: 'Plan & billing', path: '/settings/license', icon: 'fa-credit-card', adminOnly: true },
         {
           label: 'POS register settings',
           path: '/settings/pos-register',

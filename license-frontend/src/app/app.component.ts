@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth.service';
 import { AppearanceControlComponent } from './shared/appearance-control/appearance-control.component';
 import { LicenseApplicationSwitcherComponent } from './shared/application-switcher.component';
@@ -61,8 +61,10 @@ import { LicenseApplicationSwitcherComponent } from './shared/application-switch
 })
 export class AppComponent {
   readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   signOut(): void {
     this.auth.logout();
+    void this.router.navigateByUrl('/login', { replaceUrl: true });
   }
 }

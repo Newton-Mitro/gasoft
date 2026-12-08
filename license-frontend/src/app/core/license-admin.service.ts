@@ -63,6 +63,14 @@ export interface UpdatePricingRequest {
   priceCurrencyCode: string | null;
 }
 
+export interface UpdatePlanRequest {
+  name: string;
+  maxCompanies: number | null;
+  maxActiveMembers: number | null;
+  trialDays: number | null;
+  isAvailable: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class LicenseAdminService {
   private readonly baseUrl = '/api/v1/platform/licenses';
@@ -89,5 +97,9 @@ export class LicenseAdminService {
 
   updatePricing(planCode: string, request: UpdatePricingRequest): Observable<LicensePlan> {
     return this.http.put<LicensePlan>(`${this.baseUrl}/plans/${encodeURIComponent(planCode)}/pricing`, request);
+  }
+
+  updatePlan(planCode: string, request: UpdatePlanRequest): Observable<LicensePlan> {
+    return this.http.put<LicensePlan>(`${this.baseUrl}/plans/${encodeURIComponent(planCode)}`, request);
   }
 }

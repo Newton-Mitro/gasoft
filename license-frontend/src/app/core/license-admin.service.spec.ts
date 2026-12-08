@@ -2,7 +2,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AssignLicenseRequest, LicenseAdminService } from './license-admin.service';
+import { AssignLicenseRequest, LicenseAdminService, UpdatePlanRequest } from './license-admin.service';
 
 describe('LicenseAdminService', () => {
   let service: LicenseAdminService;
@@ -51,6 +51,22 @@ describe('LicenseAdminService', () => {
     service.assignLicense(27, request).subscribe();
 
     const requestSent = http.expectOne('/api/v1/platform/licenses/tenants/27');
+    expect(requestSent.request.method).toBe('PUT');
+    expect(requestSent.request.body).toEqual(request);
+    requestSent.flush({});
+  });
+
+  it('updates plan metadata using the platform plan endpoint', () => {
+    const request: UpdatePlanRequest = {
+      name: 'Starter Plus',
+      maxCompanies: 5,
+      maxActiveMembers: 10,
+      trialDays: null,
+      isAvailable: true,
+    };
+    service.updatePlan('STARTER', request).subscribe();
+
+    const requestSent = http.expectOne('/api/v1/platform/licenses/plans/STARTER');
     expect(requestSent.request.method).toBe('PUT');
     expect(requestSent.request.body).toEqual(request);
     requestSent.flush({});

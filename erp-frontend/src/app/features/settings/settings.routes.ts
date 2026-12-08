@@ -9,6 +9,15 @@ import { adminGuard } from '../../core/auth.guard';
 
 export const SETTINGS_ROUTES: Routes = [
   {
+    path: 'settings/license',
+    loadComponent: () =>
+      import('./license/license-billing-page/license-billing.page').then(
+        module => module.LicenseBillingPageComponent,
+      ),
+    canActivate: [adminGuard],
+    data: { page: 'license-billing' },
+  },
+  {
     path: 'settings/pos-register',
     loadComponent: () =>
       import('./pos-register-settings-page/pos-register-settings.page').then(

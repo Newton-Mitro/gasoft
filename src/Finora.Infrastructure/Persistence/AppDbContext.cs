@@ -19,6 +19,7 @@ public sealed class AppDbContext(
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<LicensePlan> LicensePlans => Set<LicensePlan>();
     public DbSet<TenantLicense> TenantLicenses => Set<TenantLicense>();
+    public DbSet<TenantLicensePayment> TenantLicensePayments => Set<TenantLicensePayment>();
     public DbSet<AppNotification> Notifications => Set<AppNotification>();
     public DbSet<NotificationEmailOutbox> NotificationEmailOutbox => Set<NotificationEmailOutbox>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
@@ -496,6 +497,24 @@ public sealed class AppDbContext(
                 .HasForeignKey(x => new { x.TenantId, x.CompanyId, x.EcommerceOrderId })
                 .HasPrincipalKey(x => new { x.TenantId, x.CompanyId, x.Id })
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
+        });
+
+        builder.Entity<TenantLicensePayment>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.TransactionId).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.CreatedAt });
+            entity.Property(x => x.TransactionId).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.PlanCode).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.BillingTerm).HasMaxLength(10).IsRequired();
+            entity.Property(x => x.Amount).HasPrecision(20, 2);
+            entity.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.GatewayTransactionId).HasMaxLength(100);
+            entity.Property(x => x.ValidationId).HasMaxLength(100);
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<LicensePlan>().WithMany().HasForeignKey(x => x.PlanCode).OnDelete(DeleteBehavior.Restrict);
             entity.HasQueryFilter(x => CurrentTenantId.HasValue && x.TenantId == CurrentTenantId.Value);
         });
 

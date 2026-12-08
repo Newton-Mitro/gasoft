@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantUserService, TenantUserService>();
         services.AddScoped<ICompanyAdministrationService, CompanyAdministrationService>();
         services.AddScoped<ITenantLicenseService, TenantLicenseService>();
+        services.AddScoped<ITenantLicensePurchaseService, TenantLicensePurchaseService>();
         services.AddScoped<ICompanyDataExportService, CompanyDataExportService>();
         services.AddScoped<ITenantDataBackupService, TenantDataBackupService>();
         services.AddScoped<ITaxService, TaxService>();
@@ -69,7 +70,11 @@ public static class DependencyInjection
             .Configure(options =>
                 options.CommerceReturnUrl = configuration["Payments:SSLCOMMERZ:CommerceReturnUrl"]
                     ?? configuration["App:CommerceUrl"]
-                    ?? "http://localhost:14301");
+                    ?? "http://localhost:14301")
+            .Configure(options =>
+                options.LicenseReturnUrl = configuration["Payments:SSLCOMMERZ:LicenseReturnUrl"]
+                    ?? configuration["App:MainUrl"]
+                    ?? "http://localhost:14200");
         services.AddHttpClient<ISslCommerzGatewayClient, SslCommerzGatewayClient>(client =>
             client.Timeout = TimeSpan.FromSeconds(30))
             // The validation API requires store credentials in its query string.
